@@ -1,0 +1,19 @@
+// Terrain screenshots + checks. usage: node qa/test-terrain.mjs [view,view|all_views] [hour] [wet 0..1]   env OFF=modules to stub
+import {launch} from './lib.mjs';
+const V={avenue:[[50,1.7,60],[44,1,120]],street:[[-10,1.7,2],[40,0,0.5]],cross:[[-30,7,142],[-52,0,120]],corner:[[-52,1.8,133],[-60,0,126]],top:[[0,200,-20],[0,0,-21]],gosse:[[-190,14,-500],[-180,0,-530]],
+ bridge:[[232,1.8,-58],[300,14,-64]],bridgeside:[[290,8,20],[320,18,-62]],bridge2:[[330,9,240],[315,18,310]],deck:[[300,10.5,-52],[350,8,-62]],bridgetop:[[315,60,120],[315,0,-20]],
+ park:[[-30,16,-245],[20,0,-292]],plaza:[[8,14,-196],[8,0,-230]],parktop:[[0,230,-140],[0,0,-250]],field:[[-34,12,-146],[-10,0,-184]],green:[[46,30,500],[46,0,528]],square:[[-46,16,-72],[0,0,-30]],
+ beach:[[560,3,470],[640,0,520]],beachsea:[[600,7,560],[610,0,450]],pier:[[638,2,455],[638,1,520]],quay:[[-244,3,250],[-256,-1,290]],quaysea:[[-320,9,240],[-246,0,320]],hill:[[640,40,-300],[600,14,-370]],hillst:[[590,14,-300],[590,18,-360]],rocks:[[745,12,-300],[700,3,-240]],north:[[600,20,-520],[560,4,-440]],
+ lot:[[448,24,190],[448,0,240]],statue:[[-275,14,560],[-330,0,612]],dock:[[340,10,140],[384,0,190]],all:[[-500,420,900],[180,0,80]],high:[[200,1250,1],[200,0,0]]};
+const want=(process.argv[2]||'all_views')==='all_views'?Object.keys(V):process.argv[2].split(','),hour=+(process.argv[3]||10),wet=+(process.argv[4]||0);
+const g=await launch({q:'off='+(process.env.OFF??'buildings,props,peds,traffic,police,actors,characters,vehicles,player,camera,combat,missions,heists,activities,shops,garage,empire,ui,interiors')});
+await g.ev(([h,w,keep])=>{const G=__G;G.state.d.time=h;G.scene.traverse(o=>{if(!keep&&o.isInstancedMesh)o.visible=false});if(w)G.sky.setWeather&&G.sky.setWeather('rain',.1);G.camera.lateUpdate=()=>{};G.camera.update=G.camera.always=null;if(G.player&&G.player.object)G.player.object.visible=false},[hour,wet,process.env.OFF!==undefined]);
+await g.sim(wet?25:.5);let W=0,WT=0;
+for(const k of want){const [p,t]=V[k];await g.ev(([p,t,h])=>{const G=__G,c=G.camera3;G.state.d.time=h;c.position.set(...p);c.lookAt(...t);c.far=2200;c.updateProjectionMatrix();c.updateMatrixWorld()},[p,t,hour]);await g.shot(`qa/out/ter-${k}${hour!==10?'-n':''}${wet?'-w':''}.png`);
+ const s=await g.ev(()=>{const G=__G,c=G.camera3,f=new G.THREE.Frustum().setFromProjectionMatrix(new G.THREE.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));let n=2,t=G.terrain.water.geometry.index.count/3+6;for(const m of G.terrain.group.children)if(m.name==='ground'&&f.intersectsObject(m)){n++;t+=m.geometry.index.count/3}return[n,t]});W=Math.max(W,s[0]);WT=Math.max(WT,s[1]);console.log(k,s[0],'calls',s[1],'tris')}
+console.log('worst',W,WT);
+console.log(await g.ev(()=>{const G=__G,T=G.terrain,C=G.city;const pts={avenue:[-46,-30],bridge:[315,-62],bridgewalk:[315,-52.5],lake:[14,-290],plaza:[8,-226],beach:[560,465],river:[320,100],statue:[-330,610],boardwalk:[500,448],pier:[638,520],finger:[-270,155],in:[3000,0]};const o={};for(const k in pts)o[k]=T.surface(...pts[k]);
+  let e=0,n=0,m=0,mp=null,bad=0;for(let i=0;i<20000;i++){const x=-246+Math.random()*945,z=-636+Math.random()*1200;if(T.surface(x,z)==='water')continue;const b=G.collision.floorAt(x,z,T.surfaceY(x,z)+.6);const d=Math.abs(b-T.surfaceY(x,z));n++;e+=d;if(d>.2)bad++;if(d>m){m=d;mp=[x|0,z|0,T.surface(x,z)]}}
+  let nan=0,mi=0;for(const c of T.group.children){const p=c.geometry.attributes.position.array;for(let i=0;i<p.length;i++)if(p[i]!==p[i])nan++;mi+=c.geometry.attributes.position.count}
+  return JSON.stringify({surfaces:o,n,feetErr:{avg:+(e/n).toFixed(4),max:+m.toFixed(3),at:mp,over20cm:bad},boxes:G.collision.boxes.size,tris:T.tris,verts:mi,nan,chunks:T.group.children.length-1,water:T.water.geometry.index.count/3,manholes:T.manholes.length,lamps:T.lamps})}));
+console.log('errors',(await g.errors()).slice(0,5),g.logs.slice(0,6).join('\n').slice(0,3000));await g.close();

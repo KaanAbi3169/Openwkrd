@@ -1,0 +1,7 @@
+// Dev server: node tools/serve.mjs [port] – serves the repo as native ES modules, strict CSP like the publishing host.
+import http from 'http';import fs from 'fs';import path from 'path';import {fileURLToPath} from 'url';
+export const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const T={html:'text/html; charset=utf-8',js:'text/javascript',mjs:'text/javascript',json:'application/json',css:'text/css',webp:'image/webp',png:'image/png',jpg:'image/jpeg',glb:'model/gltf-binary',mp3:'audio/mpeg'};
+export const CSP="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src blob: 'self'";
+export function serve(port=0,root=ROOT){return new Promise(res=>{const s=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u.endsWith('/'))u+='index.html';const f=path.join(root,u);if(!f.startsWith(root)){r.writeHead(403);return r.end()}fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end('404')}r.writeHead(200,{'content-type':T[f.split('.').pop()]||'application/octet-stream','cache-control':'no-store','content-security-policy':CSP});r.end(d)})}).listen(port,()=>res({port:s.address().port,close:()=>s.close()}))})}
+if(process.argv[1]===fileURLToPath(import.meta.url)){const s=await serve(+process.argv[2]||5173);console.log('http://localhost:'+s.port)}

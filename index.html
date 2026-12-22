@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Bordstein</title>
+<meta name="claude:search" content="Bordstein is a playable 3D open-world crime game for phones and desktop browsers. You start broke in the slums of the fictional city Port Varro and work up to multimillionaire: driving, shooting, bank heists, car tuning, clothes shops, properties and missions. Third-person city sandbox with touch controls, German interface.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c0d10">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0c0d10;color:#f3efe6;font:16px/1.4 system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}#ui{position:fixed;inset:0;pointer-events:none}
+#boot{position:fixed;inset:0;display:grid;align-content:end;padding:max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:#0c0d10}
+#boot b{font-size:clamp(44px,13vw,120px);line-height:.9;letter-spacing:-.04em}#boot i{display:block;height:6px;margin-top:18px;background:#2a2c33}#boot i u{display:block;height:100%;width:0;background:#ffb21a}#boot p{margin:10px 0 0}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body><canvas id="gl"></canvas><div id="ui"></div><div id="boot"><div><b>Bordstein</b><i><u id="bar"></u></i><p id="bootmsg">Port Varro wird geladen …</p></div></div>
+<script type="module" src="./src/main.js"></script></body></html>

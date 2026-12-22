@@ -2,6 +2,10 @@
 // (memcpy of precomputed float ranges) into the instance buffers only when the camera has moved or turned noticeably.
 import * as THREE from 'three';
 export const CELL=32,GONE=-9999;
+// GLB packs are interleaved: a float view over mixed attributes shows bogus NaNs (padding / colour bytes). Unpack to plain attributes.
+export function unpack(g){const o=new THREE.BufferGeometry();for(const [n,a] of Object.entries(g.attributes)){if(!a.isInterleavedBufferAttribute){o.setAttribute(n,a.clone());continue}
+    const s=a.itemSize,T=a.data.array.constructor,r=new T(a.count*s),src=a.data.array,st=a.data.stride,of=a.offset;for(let i=0;i<a.count;i++)for(let k=0;k<s;k++)r[i*s+k]=src[i*st+of+k];o.setAttribute(n,new THREE.BufferAttribute(r,s,a.normalized))}
+  if(g.index)o.setIndex(g.index.clone());o.computeBoundingBox();o.computeBoundingSphere();return o}
 export class Instancer{
   constructor(G,parent){this.G=G;this.parent=parent;this.targets=[];this.groups=[];this.cells=new Map();this.list=[];this.last=new THREE.Vector3(1e9,0,0);this.lf=new THREE.Vector3();this.f=new THREE.Vector3();this.dirty=true;this.scale=1;this.nearK=1;this.shadowR=80;this.vis=[]}
   // ex: extra per-instance attributes {name:size}; name 'instanceColor' is three's tint
@@ -11,7 +15,7 @@ export class Instancer{
   /** data: [matrix16, extra1[], extra2[] …]. Returns a handle for hide()/show(). */
   add(g,x,z,data){const i=Math.floor(x/CELL),j=Math.floor(z/CELL),k=i*4096+j;let c=this.cells.get(k);if(!c){this.cells.set(k,c={x:(i+.5)*CELL,z:(j+.5)*CELL,m:new Map(),d:0});this.list.push(c)}let l=c.m.get(g.i);if(!l)c.m.set(g.i,l={g,items:[],n:0,a:null});l.items.push(data);g.t.total++;return{l,i:l.items.length-1,y:data[0][13]}}
   bake(){for(const c of this.list){c.e=[...c.m.values()];c.m=null;for(const l of c.e){l.n=l.items.length;const S=[16,...l.g.t.ex.map(e=>e[1])];l.a=S.map((s,q)=>{const a=new Float32Array(l.n*s);l.items.forEach((d,i)=>a.set(d[q],i*s));return a});l.items=null}}
-    for(const t of this.targets){if(!t.total&&!t.keep)continue;const cap=t.cap=t.total+24,geo=t.geo.clone();const m=t.mesh=new THREE.InstancedMesh(geo,t.mat,cap);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.renderOrder=t.order;m.castShadow=t.shadow;m.receiveShadow=!t.mat.isShaderMaterial;m.matrixAutoUpdate=false;m.name='props:'+t.id;t.at=[m.instanceMatrix];
+    for(const t of this.targets){if(!t.total&&!t.keep)continue;const cap=t.cap=t.total+24,geo=unpack(t.geo);const m=t.mesh=new THREE.InstancedMesh(geo,t.mat,cap);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.renderOrder=t.order;m.castShadow=t.shadow;m.receiveShadow=!t.mat.isShaderMaterial;m.matrixAutoUpdate=false;m.name='props:'+t.id;t.at=[m.instanceMatrix];
       for(const [n,s] of t.ex){const a=new THREE.InstancedBufferAttribute(new Float32Array(cap*s),s);a.setUsage(THREE.DynamicDrawUsage);if(n==='instanceColor')m.instanceColor=a;else geo.setAttribute(n,a);t.at.push(a)}
       m.count=0;m.visible=false;if(t.shadow){m.onBeforeShadow=()=>{m.count=t.near};m.onAfterShadow=()=>{m.count=t.n}}this.parent.add(m)}}
   hide(h){h.l.a[0][h.i*16+13]=GONE;this.dirty=true}

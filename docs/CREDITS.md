@@ -11,3 +11,6 @@
 - "Moto Sport Low-poly" by **Matheus.Filipe** (sketchfab.com/3d-models/a213e1978deb440a98bd4d3207c6e299), CC BY 4.0, modified
 - "MD-500 Defender Helicopter" by **duanesmind** (sketchfab.com), CC BY 4.0, modified (civil repaint)
 - "Speedboat / Racing Motor Boat - Low Poly" by **wallstreetgoat** (sketchfab.com/3d-models/b14f55c6133447b483a96730f3f61a24), CC BY 4.0, modified
+- Facades and shop signs (assets/facade*.webp, tools/facades.mjs): photo textures from Poly Haven (CC0); lettering rasterised from Fontsource web fonts (SIL Open Font License).
+- "Low Poly Palms Pack" by **Rusoski** (sketchfab.com/3d-models/low-poly-palms-pack-bf1cadd21a704739bc19d535ae741728), CC BY 4.0, modified
+- Street and yard props (street and props packs): **Quaternius**, CC0 1.0, recoloured

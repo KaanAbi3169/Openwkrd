@@ -90,7 +90,7 @@ export default function create(G){
   let sx=1e9,sz=0,sn='';const areaAt=(x,z)=>city.blocks.find(b=>b.open&&b.name&&x>b.x0+4&&x<b.x1-4&&z>b.z0+4&&z<b.z1-4);
   function streetName(x,z){if(Math.abs(x-sx)+Math.abs(z-sz)<2)return sn;sx=x;sz=z;const a=areaAt(x,z);if(a)return sn=a.name;if(Math.hypot(x-city.statue.x,z-city.statue.z)<40)return sn='Lotseninsel';const q=city.nearestEdge(x,z),e=q.edge;if(!e||q.dist>75)return sn=city.districtAt(x,z)?'Hafenbecken':'';if(e.bridge)return sn=e.bridge.name;const n=city.nodes[e.a];return sn=e.axis==='x'?H_NAMES[n.j]:V_NAMES[n.i]}
   const quality=()=>{const t=G.render?.quality?.tier??2;I.scale=[.6,.8,1,1.2][t]??1;I.nearK=[.5,.72,1,1.25][t]??1;I.shadowR=[0,60,75,95][t]??75;mat.u.far.value=300*I.scale;I.dirty=true};G.bus.on('quality',quality);quality();
-  const api={lamps,streetName,hitTest,knock,blast,benches,atms,items,info,root,
+  const api={cells:()=>I.list,lamps,streetName,hitTest,knock,blast,benches,atms,items,info,root,
     counts(){const o={calls:0,tris:0,by:{}};root.traverse(m=>{if(m.isInstancedMesh&&m.visible&&m.count){o.calls++;const g=m.geometry,n=(g.index?g.index.count:g.attributes.position.count)/3*m.count;o.tris+=n;o.by[m.name.slice(6)||'jets']=[m.count,Math.round(n)]}});return o},
     init(){quality()},
     update(dt){if(G.interiors?.current)return;vehicles(dt);for(let i=queue.length-1;i>=0;i--){const q=queue[i];if(G.time<q.t)continue;queue.splice(i,1);const it=q.it;if(it.state===0){it.state=2;it.time=G.time;gone.push(it);for(const h of it.h)I.hide(h);unbox(it)}G.combat?.explode?.({x:it.x,y:it.y+.5,z:it.z},5.5,130,q.by)}

@@ -57,7 +57,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
       if(wide&&!ax&&stopN++%5===0){const t=(c0+c1)/2+R.range(-6,6),[x,z]=at(t,2.75);const p=put('busstop',x,z,road,1.7,{wall:.7,dr:3.6});if(p){quad('signs',RC['po'+R.int(0,3)],{parent:p,x:1.97,y:1.2,z:-.05,yaw:PI/2,w:.98,h:1.62,glow:1.3});quad('signs',RC['po'+R.int(0,3)],{parent:p,x:1.83,y:1.2,z:-.05,yaw:-PI/2,w:.98,h:1.62,glow:1.3});
         const [px,pz]=at(t+3.1,.5);const q=put('pole',px,pz,road,.3,{dr:1});if(q)quad('signs',RC.busH,{parent:q,x:0,y:2.4,z:.05,w:.62,h:.62,glow:.35})}}
       // subway entrance near the block end of an avenue (parallel to the kerb)
-      if(wide&&!ax&&city.nodes[e.a].x<300&&bl&&!open&&subs.every(q=>Math.hypot(q[0]-mid[0],q[1]-mid[1])>150)){const [x,z]=at(c0+5.5,1.72);const p=put('subway',x,z,PI,1.5,{wall:.95,dr:2.6});if(p){subs.push([x,z]);for(const f of[0,PI])quad('signs',RC.subway,{parent:p,x:0,y:2.02,z:1.95+(f?-.045:.045),yaw:f,w:1.8,h:.45,glow:1.1});occ(x,z+3.2*1,1.2)}}
+      if(wide&&!ax&&city.nodes[e.a].x<300&&bl&&!open&&subs.every(q=>Math.hypot(q[0]-mid[0],q[1]-mid[1])>150)){const [x,z]=at(c0+5.5,1.72);const p=put('subway',x,z,PI,1.5,{wall:.95,dr:2.6});if(p){subs.push([x,z]);for(const f of[0,PI])quad('signs',RC.subway,{parent:p,x:0,y:2.02,z:1.95+(f?-.045:.045),yaw:f,w:1.8,h:.45,glow:1.1});occ(x,z-3.2,1.3);occ(x,z-1.5,1.2);occ(x,z+1.5,1.2)}}
       // trees
       const TR=parkS?[10.5,['tree1','tree1','tree2']]:TREE[d];
       if(TR)for(let t=c0+(ornate?10:13);t<c1-2;t+=TR[0]*R.range(.85,1.2)){const [x,z]=at(t,.85);const ty=R.pick(TR[1]);const p=put(ty,x,z,R.range(0,6.28),.55,{sc:R.range(.8,1.08),dr:2.2});if(p&&(d!=='sonnenberg'))add('pit',x,z,0,{})}

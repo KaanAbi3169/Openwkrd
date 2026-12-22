@@ -67,10 +67,14 @@ export class Mesher{
 }
 /** Quads that sample the per-interior canvas atlas (signs, posters, screens). */
 class Texter{
-  constructor(){this.W=1024;this.H=1024;this.x=0;this.y=0;this.rh=0;this.q=[];this.cv=null;this.keys=new Map()}
+  constructor(){this.W=1024;this.H=1024;this.top=0;this.sh=[];this.q=[];this.cv=null;this.keys=new Map()}
   ctx(){if(!this.cv){this.cv=document.createElement('canvas');this.cv.width=this.W;this.cv.height=this.H;this.g=this.cv.getContext('2d')}return this.g}
-  rect(key,w,h,draw){const k=this.keys.get(key);if(k)return k;w=Math.min(512,Math.round(w));h=Math.min(512,Math.round(h));if(this.x+w>this.W){this.x=0;this.y+=this.rh+2;this.rh=0}if(this.y+h>this.H)return this.keys.values().next().value;
-    const g=this.ctx(),r=[this.x/this.W,this.y/this.H,(this.x+w)/this.W,(this.y+h)/this.H];g.save();g.beginPath();g.rect(this.x,this.y,w,h);g.clip();g.translate(this.x,this.y);draw(g,w,h);g.restore();this.x+=w+2;this.rh=Math.max(this.rh,h);this.keys.set(key,r);return r}
+  /** shelf packer; when the atlas gets full the picture is stored smaller instead of being dropped */
+  rect(key,w,h,draw){const k=this.keys.get(key);if(k)return k;w=Math.max(4,Math.min(512,Math.round(w)));h=Math.max(4,Math.min(512,Math.round(h)));let S=null;
+    for(;;){const fit=this.sh.filter(s=>s.h>=h&&s.x+w<=this.W).sort((a,b)=>a.h-b.h);if(fit[0]&&fit[0].h<h*1.4)S=fit[0];else if(this.top+h<=this.H){S={y:this.top,h,x:0};this.sh.push(S);this.top+=h+2}else S=fit[0];
+      if(S||w<12||h<8)break;w=Math.max(4,Math.round(w*.75));h=Math.max(4,Math.round(h*.75))}
+    if(!S)return[0,0,2/this.W,2/this.H];
+    const g=this.ctx(),r=[S.x/this.W,S.y/this.H,(S.x+w)/this.W,(S.y+h)/this.H];g.save();g.beginPath();g.rect(S.x,S.y,w,h);g.clip();g.translate(S.x,S.y);draw(g,w,h);g.restore();S.x+=w+2;this.keys.set(key,r);return r}
 }
 const FACES={r:[1,0,0],l:[-1,0,0],t:[0,1,0],b:[0,-1,0],f:[0,0,1],k:[0,0,-1]};
 const propCache=new Map();

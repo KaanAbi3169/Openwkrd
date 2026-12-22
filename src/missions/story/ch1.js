@@ -9,7 +9,7 @@ export const CH1=[
    p.teleport(d.x,d.z,b.door.yaw);await m.fade(true,.01);
    const t1=m.npc('thug',{...m.door(b,.9,.9),yaw:b.door.yaw}),t2=m.npc('thug2',{...m.door(b,.9,-1),yaw:b.door.yaw},{role:'gang'});t1._cast='thug';
    const ry=b.door.yaw+Math.PI/2,mid=m.door(b,8,0),A=(k)=>m.lane(mid.x+Math.sin(ry)*k,mid.z+Math.cos(ry)*k,ry);const lane=A(-34),end=A(-2);const limo=m.crewCar('limo',lane,{friend:true,crew:1,speed:11,paint:'#0d0d10',endR:5});limo.d.pts=[lane,end];limo.d.i=1;limo.d.stop=true;
-   const tw=m.poi('penthouse');const box=m.prop('street','boxes',{...m.door(b,3.9,1.5),yaw:.5});let tv=null;
+   const tw=m.poi('penthouse');const box=m.prop('street','boxes',{...m.door(b,1.9,3.6),yaw:.5});let tv=null;
    await m.talk([
     {cam:[{...at(9,0,0),y:62},{...tw.door,y:tw.h*.55},{fov:38}]},{do:()=>m.fade(false,1.4)},{cam:[{...at(9,-6,0),y:44},{...tw.door,y:tw.h*.5},{fov:34,dur:6,ease:'inout'}]},
     ['radio','Fünf Uhr vierzig in Port Varro. Achtzehn Grad, leichte Brise, und in der Gosse riecht es wieder nach Zukunft. Oder nach Kanal.'],{cam:[at(9.4,-44,21),at(5,0,2),{fov:40}]},{cam:[at(9.4,-26,8),at(3,0,1.5),{fov:38,dur:6,ease:'inout'}]},

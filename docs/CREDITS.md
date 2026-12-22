@@ -6,10 +6,10 @@
 - "Health Clinic (Low Poly Style)" by **tikoavp** (sketchfab.com/3d-models/76bd0a2a4e324a2e91a71b4e5d721c15), CC BY 4.0, hospital bed only, modified
 - Food and interior dressing (decor pack): **Quaternius**, CC0 1.0
 - Ground textures (assets/ground.webp): **Poly Haven** (polyhaven.com), CC0 1.0: asphalt_04, asphalt_02, concrete_pavement, dirty_concrete, cobblestone_05, herringbone_pavement, granite_tile, grass_ground, sand_01, park_dirt, weathered_planks, rock_face_03
-- "Free Low Poly Vehicles Pack" by **rgsdev** (sketchfab.com), CC BY 4.0, modified
-- "Low Poly Motorcycle 001" by **roh3d** (sketchfab.com), CC BY 4.0, modified
+- "Free Low Poly Vehicles Pack" by **rgsdev** (sketchfab.com/3d-models/cb7640039e7a40679a53be705ebff50e), CC BY 4.0, modified
+- "Low Poly Motorcycle 001" by **roh3d** (sketchfab.com/3d-models/38a3b1f8cdb24a049d2430520eb9882a), CC BY 4.0, modified
 - "Moto Sport Low-poly" by **Matheus.Filipe** (sketchfab.com/3d-models/a213e1978deb440a98bd4d3207c6e299), CC BY 4.0, modified
-- "MD-500 Defender Helicopter" by **duanesmind** (sketchfab.com), CC BY 4.0, modified (civil repaint)
+- "MD-500 Defender Helicopter" by **duanesmind** (sketchfab.com/3d-models/da5daae0fe354269895b58c2ed72e2b8), CC BY 4.0, modified (civil repaint)
 - "Speedboat / Racing Motor Boat - Low Poly" by **wallstreetgoat** (sketchfab.com/3d-models/b14f55c6133447b483a96730f3f61a24), CC BY 4.0, modified
 - Facades and shop signs (assets/facade*.webp, tools/facades.mjs): photo textures from Poly Haven (CC0); lettering rasterised from Fontsource web fonts (SIL Open Font License).
 - "Low Poly Palms Pack" by **Rusoski** (sketchfab.com/3d-models/low-poly-palms-pack-bf1cadd21a704739bc19d535ae741728), CC BY 4.0, modified

@@ -6,7 +6,7 @@ export function createHud(G,ui,map){
   const mm=el('div#mm',{role:'button','aria-label':'Karte öffnen',onclick:()=>ui.openMap()},map.canvas,clock,el('div.bars',null,hp,ar,sm));
   const pb=el('button.sq',{html:icon('phone'),'aria-label':'Handy',onclick:()=>ui.openPhone()}),bdg=el('i.badge',{hidden:true,style:'font-style:normal'});pb.append(bdg);
   const sys=el('div#sys',null,pb,el('button.sq',{html:icon('pause'),'aria-label':'Pause',onclick:()=>ui.pause()}));
-  const cash=el('div#cash.num'),delta=el('div#delta.num'),stars=el('div#stars',{html:Array(5).fill(icon('star')).join('')}),wi=el('div'),wa=el('b.num'),wr=el('small.num'),wpn=el('div#wpn',null,el('div',null,wa,wr),wi);
+  const cash=el('div#cash.num'),delta=el('div#delta.num'),evade=st('var(--gold)'),stars=el('div#stars',{html:Array(5).fill(icon('star')).join('')},evade),wi=el('div'),wa=el('b.num'),wr=el('small.num'),wpn=el('div#wpn',null,el('div',null,wa,wr),wi);
   const stat=el('div#stat',null,cash,stars,wpn,delta);
   const tl=el('span'),tv=el('b.num'),timer=el('div#timer',{hidden:true},tl,tv),obj=el('div#obj',{hidden:true}),pl=el('span'),pbz=st('var(--gold)'),prog=el('div#prog',{hidden:true},pl,pbz),hint=el('div#hint',{hidden:true}),top=el('div#top',null,timer,obj,prog,hint);
   const toasts=el('div#toasts',{role:'status'});const sub=el('div#sub',{hidden:true}),act=el('button.act',{hidden:true,'data-q':1}),actIc=el('span'),actTx=el('span');act.append(actIc,actTx);
@@ -42,7 +42,7 @@ export function createHud(G,ui,map){
     if(v){const kmh=Math.round(Math.abs(v.speed||0)*3.6),M=G.vehicles.models?.[v.model]||{},ts=M.topSpeed>90?M.topSpeed/3.6:M.topSpeed||45;T(sp,kmh);const f=Math.abs(v.speed||0)/ts,gn=v.gear!=null?v.gear:v.speed<-.5?-1:kmh<1?0:1+Math.min(4,f*5|0),rp=v.rpm!=null&&v.rpm<=1.2?v.rpm:gn<1?f*3:.35+(f*5%1)*.6;T(gr,gn<0||gn==='R'?'R':gn===0?'N':gn);X(rev.i,rp);K(rev,'hot',rp>.9||(v.health??1000)<300)}
     slow-=dt;if(slow>0)return;slow=.12;
     T(cash,money(d.cash));K(cash,'big',d.cash>=1e6);{const few=subT>0&&(!!v||innerWidth<760)&&innerWidth>innerHeight;K(toasts,'few',few);if(few&&stT>0)stT=.1}X(ar.i,(p.armor||0)/100);H(ar,p.armor>0);const sa=p.stamina==null?1:p.stamina>1?p.stamina/100:p.stamina;X(sm.i,sa);H(sm,sa<.98);K(hp,'low',p.health<25&&!p.dead);
-    const n=G.police?.stars||0;H(stars,n>0);if(n!==stars._n){stars._n=n;[...stars.children].forEach((s,i)=>s.classList.toggle('on',i<n))}K(stars,'hid',n>0&&!!G.police.hidden);
+    const n=G.police?.stars||0;H(stars,n>0);if(n!==stars._n){stars._n=n;[...stars.children].forEach((s,i)=>s.classList.toggle('on',i<n))}{const hid=n>0&&!!G.police.hidden;K(stars,'hid',hid);if(hid)X(evade.i,G.police.evade)}
     const w=p.weapon||'fists';if(w!==wid){wid=w;wi.innerHTML=gunIcon(w);H(wpn,w!=='fists')}
     if(w!=='fists'){const s=d.weapons[w]||{},W=G.combat?.weapons?.[w];const mag=W&&W.mag>0,c=mag?(s.clip??Math.min(s.ammo,W.mag)):'',r=mag?s.ammo:'';const k=c+'/'+r;if(k!==ammoK){ammoK=k;T(wa,c);T(wr,mag?' '+r:'')}}
     const h=Math.floor(d.time),mi=Math.floor((d.time%1)*60/5)*5;const ck=String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0');T(clock,ck);

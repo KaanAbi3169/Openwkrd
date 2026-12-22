@@ -9,6 +9,9 @@ export function kit(G){
  K.safe=safe;
 
  /* ------------------------------------------------ thin wrappers */
+ const MK=new Set();let dim=false;const show=(h,on)=>{if(h.w)safe(()=>G.ui.updateMarker(h.id,on?{world:true,r:h.r}:{world:false,r:h.r+.001}))};
+ // shop tools: always optional
+ K.hasTool=id=>!!safe(()=>G.shops?.hasTool?.(id),false);K.useTool=id=>!!safe(()=>G.shops?.useTool?.(id),false);
  K.toast=(t,kind='info',icon)=>safe(()=>G.ui.toast(t,{kind,icon}));
  K.objective=t=>safe(()=>G.ui.objective(t||null));
  K.banner=(t,s,k)=>safe(()=>G.ui.banner(t,s,k));
@@ -22,6 +25,8 @@ export function kit(G){
  K.confirm=(t,s)=>Promise.resolve(safe(()=>G.ui.confirm?G.ui.confirm(t,s):true,true)).catch(()=>false);
  K.stars=()=>safe(()=>G.police.stars|0,0);
  K.setStars=n=>safe(()=>{if(n>K.stars())G.police.setStars(n)});
+ // dispatches officers to the place; keeps an existing higher wanted level
+ K.alarm=(p,n)=>{if(n<=K.stars())return;if(G.police.alarm)safe(()=>G.police.alarm(p,{stars:n,delay:0,silent:true}));else K.setStars(n)};
  K.crime=(t,o)=>safe(()=>G.police.crime(t,o));
  K.indoor=()=>!!G.interiors?.current||G.player.pos.x>2000;
  K.driving=()=>G.player.vehicle||null;
@@ -53,8 +58,8 @@ export function kit(G){
    actor(o){const a=safe(()=>G.actors.spawn(o),null);if(a)S.actors.push(a);return a},
    vehicle(m,x,z,yaw,o){const v=safe(()=>G.vehicles.spawn(m,x,z,yaw,{persistent:true,...o}),null);if(v)S.vehicles.push(v);return v},
    object(m){G.scene.add(m);S.list.push(()=>{m.removeFromParent();if(m.geometry&&!m.userData.shared)m.geometry.dispose()});return m},
-   marker(o){const id=safe(()=>G.ui.marker({color:'#ffb21a',world:true,blip:'dot',r:2,y:K.ground(o.x,o.z),...o}));let f=null;if(o.world!==false)f=safe(()=>G.fx.marker({x:o.x,y:o.y??K.ground(o.x,o.z),z:o.z},{color:o.color||'#ffb21a',r:o.r||2}));
-     const h={x:o.x,z:o.z,id,move(x,z,y){h.x=x;h.z=z;safe(()=>G.ui.updateMarker?.(id,{x,z,y:y??K.ground(x,z)}))},remove(){if(h.gone)return;h.gone=1;safe(()=>G.ui.removeMarker(id));safe(()=>f?.remove?.())}};S.list.push(h.remove);return h},
+   marker(o){const id=safe(()=>G.ui.marker({color:'#ffb21a',world:true,blip:'dot',r:2,y:K.ground(o.x,o.z),...o}));
+     const h={x:o.x,z:o.z,id,w:o.world!==false,r:o.r||2,move(x,z,y){h.x=x;h.z=z;safe(()=>G.ui.updateMarker?.(id,{x,z,y:y??K.ground(x,z)}))},remove(){if(h.gone)return;h.gone=1;MK.delete(h);safe(()=>G.ui.removeMarker(id))}};MK.add(h);if(dim)show(h,false);S.list.push(h.remove);return h},
    interact(o){const id=G.interact.add(o);S.list.push(()=>G.interact.remove(id));return id},
    forget(o){let i=S.actors.indexOf(o);if(i>=0)S.actors.splice(i,1);i=S.vehicles.indexOf(o);if(i>=0)S.vehicles.splice(i,1)},
    dispose(now){for(const f of S.list.splice(0).reverse())safe(f);for(const a of S.actors.splice(0)){if(now)safe(()=>G.actors.remove(a));else K.later('actor',a)}for(const v of S.vehicles.splice(0)){v.autopilot=null;if(v===G.player.vehicle)continue;if(now)safe(()=>G.vehicles.remove(v));else K.later('vehicle',v)}}};return S};
@@ -70,7 +75,10 @@ export function kit(G){
  K.dropSpot=o=>{const i=spots.indexOf(o);if(i>=0)spots.splice(i,1);G.interact.remove(o.iid);if(o.iid2)G.interact.remove(o.iid2);hide(o);blip(o,false)};
  const hide=o=>{if(o.f){safe(()=>o.f.remove());o.f=null}};
  const blip=(o,on)=>{if(on&&!o.mid&&o.blip)o.mid=safe(()=>G.ui.marker({x:o.x,y:o.y,z:o.z,color:o.color,label:o.name||(typeof o.label==='function'?o.label():o.label),blip:o.blip,world:false,r:o.r,minor:true}))||null;else if(!on&&o.mid){safe(()=>G.ui.removeMarker(o.mid));o.mid=null}};
- const spotTick=()=>{if(!spots.length||!G.player)return;const p=G.player.pos;for(let n=0;n<4;n++){const o=spots[scan=(scan+1)%spots.length];const vis=o.ok(),d=Math.hypot(o.x-p.x,o.z-p.z);blip(o,vis);if(vis&&d<75){if(!o.f)o.f=safe(()=>G.fx.marker({x:o.x,y:o.y,z:o.z},{color:o.color,r:o.vehicle?o.r:Math.min(o.r,1.1)}))||null}else if(!vis||d>90)hide(o)}};
+ // While a shop with its live preview is open our big world markers would stand in the picture: take them out, then put them back.
+ // (updateMarker only rebuilds the world cylinder when the radius changes, hence the 1 mm step.)
+ const dimTick=()=>{const on=!!safe(()=>G.shops?.current,null);if(on===dim)return;dim=on;for(const h of MK)show(h,!on);if(on)for(const o of spots)if(o.f){safe(()=>o.f.remove());o.f=null}};
+ const spotTick=()=>{dimTick();if(!spots.length||!G.player)return;const p=G.player.pos;for(let n=0;n<4;n++){const o=spots[scan=(scan+1)%spots.length];const vis=o.ok(),d=Math.hypot(o.x-p.x,o.z-p.z);blip(o,vis);if(vis&&d<75&&!dim){if(!o.f)o.f=safe(()=>G.fx.marker({x:o.x,y:o.y,z:o.z},{color:o.color,r:o.vehicle?o.r:Math.min(o.r,1.1)}))||null}else if(!vis||d>90)hide(o)}};
 
  /* ------------------------------------------------ NPC movement + brains */
  const okBody=a=>a&&!a.dead&&!(a.downUntil&&a.downUntil>G.time);
@@ -126,7 +134,7 @@ export function kit(G){
  K.road=(x0,z0,x1,z1,o)=>K.line(G.city.path(x0,z0,x1,z1),o);
  // Drives v along a K.line. opts {speed cap, onEnd, stopAtEnd, ghost (may be relocated when stuck out of sight)}
  K.autopilot=(v,P,o={})=>{const A={P,i:0,done:false,speed:o.speed||16,skill:o.skill||1,prog:0,stuck:0,rev:0,...o,
-   update(dt){const c=v.controls;if(!c||A.done||v.wrecked)return;const N=P.length;let b=1e9,bi=A.i;for(let k=0;k<14;k++){const j=P.loop?(A.i+k)%N:Math.min(N-1,A.i+k),d=(P[j].x-v.pos.x)**2+(P[j].z-v.pos.z)**2;if(d<b){b=d;bi=j}}
+   update(dt){const c=v.controls;if(!c||A.done||v.wrecked)return;v.engineOn=true;v.sleep=0;const N=P.length;let b=1e9,bi=A.i;for(let k=0;k<14;k++){const j=P.loop?(A.i+k)%N:Math.min(N-1,A.i+k),d=(P[j].x-v.pos.x)**2+(P[j].z-v.pos.z)**2;if(d<b){b=d;bi=j}}
      if(P.loop&&bi<A.i-N/2)A.lap=(A.lap||0)+1;A.i=bi;A.prog=(A.lap||0)*P.len+P[bi].s;A.off=Math.sqrt(b);
      if(!P.loop&&bi>=N-1-(o.stopAtEnd?0:1)&&A.off<(o.endR||7)){A.done=true;c.throttle=0;c.steer=0;c.brake=1;c.handbrake=true;o.onEnd&&o.onEnd(v);return}
      const sp=Math.abs(v.speed||0),la=3.2+sp*.42;let q=bi,acc=0;while(acc<la){const j=P.loop?(q+1)%N:Math.min(N-1,q+1);if(j===q)break;acc+=Math.hypot(P[j].x-P[q].x,P[j].z-P[q].z);q=j}

@@ -3,7 +3,7 @@ import {el,esc} from './dom.js';import {icon,gunIcon,iconId} from './icons.js';i
 export function createScreens(G,ui){
   const stack=[],S={stack,top:()=>stack[stack.length-1]};let pauses=0,wasPaused=false;const snd=n=>{try{G.audio?.play?.(n)}catch{}};ui.snd=snd;
   // open(element,{pause,onBack,kind}) -> {close}. pause:true freezes the world.
-  S.open=(node,o={})=>{const s={node,...o,prev:document.activeElement,closed:false};node.classList.add('scr');G.uiRoot.insertBefore(node,ui.fadeEl);stack.push(s);if(o.lock!==false)G.input.lock();
+  S.open=(node,o={})=>{const s={node,...o,prev:document.activeElement,closed:false};node.classList.add('scr');G.uiRoot.insertBefore(node,ui.fadeEl);stack.push(s);ui.dropTown?.();if(o.lock!==false)G.input.lock();
     if(o.pause){if(!pauses++)wasPaused=G.paused;G.paused=true}document.exitPointerLock&&document.pointerLockElement&&document.exitPointerLock();
     s.close=()=>{if(s.closed)return;s.closed=true;stack.splice(stack.indexOf(s),1);node.remove();if(o.lock!==false)G.input.unlock();if(o.pause&&!--pauses&&!wasPaused)G.paused=false;ui.refresh();s.onClose&&s.onClose()};
     s.back=()=>{if(o.onBack){snd('ui_back');o.onBack()}else if(o.onBack!==null){snd('ui_back');s.close()}};ui.refresh();return s};

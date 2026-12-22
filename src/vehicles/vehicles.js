@@ -73,7 +73,7 @@ export default function create(G){
   /* ---- per frame effects of one vehicle ---- */
   function effects(v,dt){const c=v.controls,l=v.lamp,night=G.sky?.night||0,k=v.M.kind,live=!v.wrecked&&!v.sunk,man=v.driver||v.remote||v._tr;const av=Math.abs(v.speed);
     l.head=damp(l.head,live&&man&&(night>.18||(G.sky?.wet||0)>.55||v.M.kind==='bike')?1:0,9,dt);if(l.head<.01)l.head=0;const bk=live&&man&&((c.brake>.1&&v.speed>.4)||(c.throttle<-.1&&v.speed>.5)||c.handbrake||(c.throttle<=0&&av<.3&&v.engineOn)||v.ax<-3);l.brake=bk?1:0;l.rev=live&&v.speed<-.25&&k==='car'?1:0;l.siren=live&&v.M.siren&&c.siren?1:0;
-    const blink=(G.time*1.45+v.id*.37)%1<.5?1:0,alarm=live&&(v.alarmUntil>G.time||v.alarm===true)&&blink;const st=v._tr?.turn??v.indicator??0;l.bl=(alarm||v.hazard&&blink||st<0&&blink)?1:0;l.br=(alarm||v.hazard&&blink||st>0&&blink)?1:0;view.lamps(v);
+    const blink=(G.time*1.45+v.id*.37)%1<.5?1:0,alarm=live&&v.alarmUntil>G.time&&blink;const st=v._tr?.turn??v.indicator??0;l.bl=(alarm||v.hazard&&blink||st<0&&blink)?1:0;l.br=(alarm||v.hazard&&blink||st>0&&blink)?1:0;view.lamps(v);
     for(let s=0;s<2;s++){if(v.doorHold[s]&&G.time>v.doorHold[s]){v.doorT[s]=0;v.doorHold[s]=0}if(v.doorA[s]!==v.doorT[s]){const d=v.doorT[s]-v.doorA[s];v.doorA[s]=Math.abs(d)<.01?v.doorT[s]:v.doorA[s]+d*Math.min(1,dt*8);v.dirty=true}}
     if(v.hornT>0||c.horn&&live){v.hornT=Math.max(0,v.hornT-dt);if(G.time>(v.hornN||0)&&v.camD<90){v.hornN=G.time+.42;snd('horn',v.pos,.75,v.M.mass>4000?.7:v.M.mass<1000?1.2:1)}}
     if(alarm&&G.time>(v.alarmN||0)&&v.camD<70){v.alarmN=G.time+.7;snd('horn',v.pos,.5,1.15)}

@@ -31,7 +31,7 @@ const CSS=`
 export function board(G,H,startKey){const K=kit(G),money=K.money;addCSS('pb-css',CSS);return new Promise(res=>{
   let i=Math.max(0,BANKS.findIndex(b=>b.key===startKey));if(!startKey)for(let n=2;n>=0;n--)if(H.unlocked(BANKS[n])){i=n;break}
   const el=h('div',{class:'pb'});let close=()=>{};const end=v=>{close();res(v)};
-  const draw=()=>{const B=BANKS[i],P=H.plan(B),pr=H.prep(B),open=H.unlocked(B),cd=H.cooldown(B);const st=el.querySelector('.pb-m')?.scrollTop||0;el.textContent='';
+  const draw=()=>{const B=BANKS[i],P=H.plan(B),pr={...H.prep(B),...(H.hasTool('drill')?{drill:true}:{})},open=H.unlocked(B),cd=H.cooldown(B);const st=el.querySelector('.pb-m')?.scrollTop||0;el.textContent='';
     el.append(h('div',{class:'pb-h'},h('b',{text:'Coup planen'}),h('i',{text:'Kasse '+money(G.state.funds())}),h('button',{class:'pb-x',text:'✕','aria-label':'Schließen',on:{click:()=>end(null)}})));
     el.append(h('div',{class:'pb-b'},BANKS.map((b,n)=>h('button',{class:(n===i?'on ':'')+(H.unlocked(b)?'':'lk'),on:{click:()=>{i=n;draw();K.sfx('ui_tap')}}},h('b',{text:b.name}),h('span',{text:!H.unlocked(b)?'Gesperrt':H.cooldown(b)>0?`Zu heiß: ${Math.ceil(H.cooldown(b))} T.`:'bis '+money(H.maxTake(b))})))));
     const m=h('div',{class:'pb-m'});m.append(h('p',{text:B.flavor}));

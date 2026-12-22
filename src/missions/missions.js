@@ -22,7 +22,7 @@ export default function create(G){
       if(failWait)failWait=null;hangup();const c=contacts.get(id);M.contact=c&&c.actor?{id:def.giver,actor:c.actor}:null;if(c){c.actor=null;dropContact(id)}
       for(const k of [...contacts.keys()])dropContact(k);
       run=new Run(G,M,def);if(o.data)run.data=o.data;M.active={id,title:def.title,phase:0};if(G.player.vehicle&&!def.inCar)G.player.exitVehicle?.({instant:true});
-      G.bus.emit('missionStart',{id,title:def.title});G.ui.banner?.(def.title,CHAPTERS[def.chapter],'mission');go(o.phase||0);return true},
+      G.bus.emit('missionStart',{id,title:def.title});run.card=[def.title,CHAPTERS[def.chapter],'mission'];go(o.phase||0);return true},
     fail(reason='Mission abgebrochen'){if(run)M._failed(run,reason)},
     /** Force success (debug / tests). */
     complete(){if(run)pass(run)},

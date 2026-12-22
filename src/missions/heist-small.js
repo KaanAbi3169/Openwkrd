@@ -1,5 +1,6 @@
 // Shop robberies: aim at a clerk -> fear meter -> bag fills. Jewellery: smash the display cases.
 import {kit} from './heist-kit.js';
+import {JAM} from './heist-data.js';
 import {clamp,wrap,makeRng} from '../core/util.js';
 
 // [min,max] loot of a full register
@@ -24,7 +25,7 @@ export default function small(G){const K=kit(G),R=makeRng((Date.now()&0xffffff)^
  function begin(){c.state='rob';c.total=Math.round(R.range(...(TILL[c.kind]||[80,300])));c.clerk.brain=K.statue();c.clerk.stop?.();K.look(c.clerk,G.player.pos.x,G.player.pos.z);K.safe(()=>c.clerk.play('HandsUp',{loop:true,fade:.15}));say('start',true);K.sfx('scream',{pos:c.clerk.pos,vol:.5});
    G.bus.emit('robberyStart',{building:c.b,kind:c.kind});
    for(const a of G.actors.list)if(a!==c.clerk&&a.kind!=='player'&&a.kind!=='cop'&&a.faction!=='player'&&K.dist(a.pos)<18&&!a.dead&&!a.hostile&&a.role!=='guard'&&!a.ally){a.brain=K.statue();K.safe(()=>a.play('HandsUp',{loop:true,fade:.2}))}}
- function alarm(delay){if(c.alarm)return;c.alarm=G.time+delay;c.loud=false}
+ function alarm(delay){if(c.alarm)return;const jam=(c.kind==='jewelry'||c.total>1000)&&K.useTool('jammer')?JAM:0;if(jam)K.toast(`Störsender läuft: ${JAM} Sekunden mehr Zeit.`,'success','clock');c.alarm=G.time+delay+jam;c.loud=false}
  function finish(){const pay=Math.round(c.total*(c.fill||1));c.state='done';c.paid=true;st().at[c.b.id]=K.day();K.progress(null);if(pay>0){G.state.earn(pay,'Überfall');K.sfx('cash');K.fx('money',G.player.pos);K.toast(`${c.b.name||'Laden'}: ${K.money(pay)} erbeutet`,'money','cash')}K.stat('robberies');K.stat('loot',pay);G.state.d.rep+=2;K.crime('robbery',{pos:doorPos(),witness:c.clerk,amount:pay});if(!c.alarmed)alarm(R.range(4,14));G.bus.emit('robbery',{building:c.b,kind:c.kind,amount:pay});
    if(c.clerk&&!c.clerk.dead&&!c.clerk.hostile){say('done',true);c.clerk.brain=K.walker(c.home.x,c.home.z,1.5,a=>{K.look(a,a.pos.x+Math.sin(c.home.yaw),a.pos.z+Math.cos(c.home.yaw))})}}
  const doorPos=()=>({x:c.b.door.x,y:c.b.door.y,z:c.b.door.z});
@@ -36,13 +37,13 @@ export default function small(G){const K=kit(G),R=makeRng((Date.now()&0xffffff)^
  function smash(k){const p=G.player;k.open=true;G.interact.remove(k.id);const v={x:k.p.x,y:(k.p.y||0)+1,z:k.p.z};K.look(p,v.x,v.z);K.safe(()=>p.play(p.weapon==='fists'?'Punch_Right':'Sword_Slash',{loop:false,upper:true,speed:1.4}));K.sfx('glass',{pos:v});K.fx('glass',v,{x:0,y:1,z:0});K.safe(()=>G.camera.shake(.15));
    if(p.weapon==='fists')K.safe(()=>G.combat.damage(p,6,{type:'cut'}));
    if(!c.got){c.siren=K.safe(()=>G.audio.loop('alarm',{vol:.6,pos:v}),null);c.S.add(()=>c&&c.siren?.stop?.()||0);const s=c.siren;c.S.add(()=>s?.stop?.());K.banner('Blitzeinbruch','Raus, bevor die Polizei da ist','heist');K.crime('robbery',{pos:doorPos(),witness:true,amount:5000});alarm(16);c.wanted=3;st().at[c.b.id]=K.day();K.stat('robberies');for(const a of G.actors.list)if(a.role==='guard'&&K.dist(a.pos)<30&&!a.dead){a.faction='enemy';a.hostile=true;K.arm(a,'pistol');a.brain=K.hostile({acc:.35})}else if(a.kind==='clerk'&&K.dist(a.pos)<30)K.safe(()=>a.play('HandsUp',{loop:true}))}
-   c.got+=k.val;G.state.earn(k.val,'Schmuck');K.sfx('pickup');const left=c.cases.filter(q=>!q.open).length;K.toast(`Schmuck ${K.money(k.val)}. ${left?left+' Vitrinen übrig':'Alles leer geräumt'}`,'money','gem');G.bus.emit('robbery',{building:c.b,kind:'jewelry',amount:k.val})}
+   c.got+=k.val;G.state.earn(k.val,'Schmuck');K.sfx('pickup');const left=c.cases.filter(q=>!q.open).length;if(R()<.2)K.safe(()=>G.shops?.giveLoot?.(R()<.5?'ring':'necklace'));K.toast(`Schmuck ${K.money(k.val)}. ${left?left+' Vitrinen übrig':'Alles leer geräumt'}`,'money','gem');G.bus.emit('robbery',{building:c.b,kind:'jewelry',amount:k.val})}
 
  return{get ctx(){return c},cooled,_begin:()=>begin(),
   update(dt){if(!c)return;c.t+=dt;if(!c.ready){if(c.t<.35)return;c.ready=true;if(!G.heists?.active)setup()}
    if(G.heists?.active&&c.state==='idle')return;
-   if(c.alarm&&!c.alarmed&&G.time>c.alarm){c.alarmed=true;K.setStars(c.wanted||(c.total>1200?2:1));K.sfx('alarm');K.toast('Stiller Alarm! Die Polizei ist unterwegs.','warn','siren')}
-   if(c.tick2){c.tick2(dt);return}const a=c.clerk;if(!a||a.dead||!TILL[c.kind])return;const f=aimedAt(a);
+   if(c.alarm&&!c.alarmed&&G.time>c.alarm){c.alarmed=true;K.alarm(doorPos(),c.wanted||(c.total>1200?2:1));K.sfx('alarm');K.toast('Stiller Alarm! Die Polizei ist unterwegs.','warn','siren')}
+   if(c.tick2){c.tick2(dt);return}const a=c.clerk;if(!a||a.dead||!TILL[c.kind])return;const f=K.aimedAt(a);
    if(c.state==='idle'){c.aim=f?c.aim+dt:0;if(c.aim>.35){if(!cooled(c.b)){if(!c.told){c.told=true;say('empty',true);K.toast('Hier ist heute nichts mehr zu holen.','info')}return}begin()}return}
    if(c.state!=='rob')return;
    if(!f&&K.dist(a.pos)>16){c.state='idle';c.aim=0;K.progress(null);alarm(3);return}

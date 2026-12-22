@@ -30,7 +30,7 @@ export default function create(G){
   ui.banner=(t,sub,kind)=>{const k=kindOf(String(t),kind),n=performance.now();if(recent[k]&&recent[k][0]===t&&n-recent[k][1]<1500)return;recent[k]=[t,n];const [c,a,b,s]=BK[k];const tape=()=>el('div.tape',{style:`--t1:${a};--t2:${b}`});push({t:s,urgent:k==='wasted'||k==='busted',node:el('div.bb',{style:`padding:0;--bc:${c}`},tape(),el('div',{style:'padding:12px 20px 14px'},el('h1',{textContent:t}),sub?el('p',{textContent:sub}):null),tape())})};
   ui.dropTown=()=>{if(bt>0&&town){bt=0;nextB()}};
   /* returns false while another banner is on screen; the HUD asks again */
-  ui.district=n=>{if(!n)return true;if(bt>0||root.classList.contains('cine')||ui.hudBusy())return false;push({t:2.4,town:true,node:el('div.town',null,el('b',{textContent:n}),el('span',{textContent:'Port Varro'}))});return true};
+  ui.district=n=>{if(!n)return true;if(bt>0||scr.stack.length||root.classList.contains('cine')||ui.hudBusy())return false;push({t:2.4,town:true,node:el('div.town',null,el('b',{textContent:n}),el('span',{textContent:'Port Varro'}))});return true};
   const soon=(k,f)=>ui.wait(.12).then(()=>{if(!recent[k]||performance.now()-recent[k][1]>4000)f()});
   G.bus.on('playerDied',()=>soon('wasted',()=>ui.banner('ERLEDIGT','Port Varro vergisst schnell.','wasted')));G.bus.on('busted',()=>soon('busted',()=>ui.banner('VERHAFTET','Alles, was du sagst, wird teuer.','busted')));
   G.bus.on('rank',e=>{ui.banner(e.rank,'Neuer Rang','rank');ui.snd('mission_pass')});

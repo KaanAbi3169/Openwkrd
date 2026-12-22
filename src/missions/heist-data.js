@@ -18,4 +18,4 @@ export const CREW=[
 export const ROLE={driver:'Fahrer',hacker:'Hacker',gunner:'Schütze'};
 export const PREP={drill:{name:'Bohrer besorgen',done:'Industriebohrer liegt bereit',sub:'Bohrt schneller und bleibt kühler.',icon:'wrench'},car:{name:'Fluchtwagen klauen',done:'Fluchtwagen getankt und getunt',sub:'Schneller Wagen, gepanzert.',icon:'car'},uniform:{name:'Uniformen organisieren',done:'Techniker-Uniformen gebügelt',sub:'Nötig für den verkleideten Weg.',icon:'shirt'},cams:{name:'Bank auskundschaften',done:'Kameras und Wachen notiert',sub:'Verrät zwei Ziffern des Tresorcodes.',icon:'camera'}};
 export const MASKS=[{id:'black',name:'Sturmhaube',c:'#17191d'},{id:'bone',name:'Knochen',c:'#e9e4d6'},{id:'red',name:'Teufel',c:'#a81f1a'},{id:'gold',name:'Goldjunge',c:'#d79a1c'}];
-export const CAP=30,CAP_CREW=15;
+export const CAP=30,CAP_CREW=15,CAP_BAG=15,JAM=25; // kg per own bag / crew bag / bought sports bag, seconds a jammer buys

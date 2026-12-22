@@ -2,7 +2,7 @@
 import {kit} from './heist-kit.js';
 import {mini} from './heist-mini.js';
 import {board,receipt} from './heist-board.js';
-import {BANKS,LOOT,APPROACH,CREW,PREP,MASKS,CAP,CAP_CREW} from './heist-data.js';
+import {BANKS,LOOT,APPROACH,CREW,PREP,MASKS,CAP,CAP_CREW,CAP_BAG,JAM} from './heist-data.js';
 import {clamp,wrap,makeRng} from '../core/util.js';
 const V3=(x,y,z)=>({x,y,z}),avg=v=>Array.isArray(v)?(v[0]+v[1])/2:v;
 
@@ -16,7 +16,8 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
   unlocked:B=>G.state.d.earned>=B.unlock&&(B.tier===0||API.rec(BANKS[B.tier-1]).n>0)||API.rec(B).n>0||!!G.state.d.flags['unlock_bank_'+B.key],
   cooldown:B=>Math.max(0,B.cool-(K.day()-API.rec(B).last)),
   maxTake:B=>B.loot.reduce((a,l)=>a+avg(l[1]),0),
-  capacity:p=>CAP+p.crew.filter(c=>crewOf(c).role!=='driver').length*CAP_CREW,
+  hasTool:K.hasTool,
+  capacity:p=>CAP+(K.hasTool('bag')?CAP_BAG:0)+p.crew.filter(c=>crewOf(c).role!=='driver').length*CAP_CREW,
   estimate:(B,p)=>{let w=API.capacity(p),v=0;for(const [,val,kg] of B.loot.slice().sort((a,b)=>avg(b[1])/b[2]-avg(a[1])/a[2])){const k=Math.min(1,w/kg);v+=avg(val)*k;w-=kg*k;if(w<=0)break}return Math.round(v*.9/1000)*1000},
   get run(){return run},get prepRun(){return prep},start,startPrep,abort,open,update,fail:r=>run?fail(r):prep&&prepEnd(false,r)};
 
@@ -24,7 +25,7 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
 
  /* ============================================================ the job */
  function start(id,o={}){if(run||prep||(!o.mission&&G.activities?.active))return false;const B=byId(id),b=G.city.buildings[id];const p=JSON.parse(JSON.stringify(o.plan||API.plan(B)));if(p.approach==='con'&&!API.prep(B).uniform&&!o.mission)p.approach='stealth';
-   const S=K.scope();run={B,b,id,plan:p,S,o,prep:{...API.prep(B)},phase:'travel',t:0,pt:0,crew:[],loot:0,weight:0,cap:API.capacity(p),lost:0,ap:p.approach,civs:[],guards:[],cops:[],stacks:[],resp:null,susp:0,alarmed:false,took:0};
+   const S=K.scope();run={B,b,id,plan:p,S,o,prep:{...API.prep(B),...(K.hasTool('drill')?{drill:true}:{})},phase:'travel',t:0,pt:0,crew:[],loot:0,weight:0,cap:API.capacity(p),lost:0,ap:p.approach,civs:[],guards:[],cops:[],stacks:[],resp:null,susp:0,alarmed:false,took:0};
    H.active={type:'bank',id,name:B.name,phase:'travel'};G.bus.emit('heistStart',{id,name:B.name,approach:p.approach});K.banner(B.name,APPROACH[p.approach].name,'heist');
    const pp=G.player.pos;
    if(run.prep.car&&!K.indoor()){const k=K.kerb(pp.x,pp.z);const f=K.freeSpot(k.x,k.z,2.6,14);run.car=S.vehicle('coupe',f.x,f.z,k.yaw,{paint:'#1b1d22',owner:'player',mods:{engine:2,armor:2,brakes:2,suspension:1,tint:1}});if(run.car)run.carMk=S.marker({x:f.x,z:f.z,color:'#2f8cff',label:'Fluchtwagen',blip:'car',r:1.5})}
@@ -36,7 +37,7 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
    S.on('interiorEnter',e=>{if(run&&e.building&&e.building.id===id&&run.phase==='travel')inside(e)});S.on('interiorExit',()=>{if(run&&['control','loot'].includes(run.phase))outside()});
    S.on('actorHurt',e=>{if(!run)return;if(e.actor===G.player&&run.loot>0&&e.type!=='fall'){const n=Math.round(run.loot*.012);run.loot-=n;run.lost+=n;K.fx('money',G.player.pos);if(G.time>(run.lt||0)){run.lt=G.time+5;K.toast(`Treffer! ${K.money(n)} aus der Tasche gefallen`,'warn','cash')}}
      if(run.guards.includes(e.actor)&&!e.actor.hostile&&!e.actor.dead)guardAlert(e.actor);if(e.by===G.player&&run.civs.includes(e.actor))scare(.5)});
-   S.on('actorDied',e=>{if(!run)return;const c=run.crew.find(q=>q.a===e.actor);if(c){K.toast(`${c.c.name} ist raus. Der Anteil verfällt.`,'warn','skull');run.cap=Math.max(CAP,run.cap-(c.c.role==='driver'?0:CAP_CREW))}});
+   S.on('actorDied',e=>{if(!run)return;const c=run.crew.find(q=>q.a===e.actor);if(c){K.toast(`${c.c.name} ist raus. Der Anteil verfällt.`,'warn','skull');run.cap=Math.max(CAP+(K.hasTool("bag")?CAP_BAG:0),run.cap-(c.c.role==='driver'?0:CAP_CREW))}});
    S.on('playerDied',()=>fail('Du bist zu Boden gegangen. Die Beute ist weg.'));S.on('busted',()=>fail('Verhaftet. Die Beute liegt jetzt in der Asservatenkammer.'));
    return true}
  const cops=[];
@@ -72,10 +73,10 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
  function inside(e){const B=run.B;anchors(e);const P=run.pts;run.mk?.remove();K.route(null);mask(true);run.inT=0;run.in=K.scope();
    for(const q of run.crew){if(q.a.vehicle)K.safe(()=>q.a.leaveVehicle({silent:true}));if(q.c.role==='driver'){q.wait=true;q.a.hidden=true;q.a.brain=null;q.a.invulnerable=true;q.a.move(0,0);K.place(q.a,2600,400)}}
    const lk=vaultLeaf();K.safe(()=>{lk?.close?.();lk?.lock?.()});
-   const here=G.actors.list.filter(a=>a!==G.player&&!a.dead&&a.faction!=='player'&&!a.ally&&K.dist(a.pos)<60&&a.pos.x>2000);   // people placed by the interior kit
+   const here=G.actors.list.filter(a=>a!==G.player&&!a.dead&&a.faction!=='player'&&!a.ally&&K.dist(a.pos,P.exit)<60&&a.pos.x>2000);   // people placed by the interior kit
    for(const a of here){if(a.role==='guard'||a.kind==='guard')run.guards.push(a);else run.civs.push(a)}
    const spots=P.spawn.concat(P.lobby||[]);
-   if(run.ap==='stealth'){for(const a of run.civs.splice(0))K.safe(()=>G.actors.remove(a));const be=P.backExit;if(be){const y=be.yaw??0,q=safePos(be.x+Math.sin(y)*1.1,be.y||0,be.z+Math.cos(y)*1.1);K.safe(()=>G.player.teleport(q.x,q.z,y,q.y))}}
+   if(run.ap==='stealth'){for(const a of run.civs.splice(0))K.safe(()=>G.actors.remove(a));const be=P.backExit;if(be){const y=be.yaw??0,q=safePos(be.x+Math.sin(y)*1.1,be.y||0,be.z+Math.cos(y)*1.1);run.warp=()=>K.safe(()=>G.player.teleport(q.x,q.z,y,q.y))}}
    else for(let i=run.civs.length,k=0;i<B.civ&&k<12;i++,k++){const s=spots[(i*2+1)%spots.length],q=safePos(s.x+R.range(-1.4,1.4),s.y||0,s.z+R.range(-1.4,1.4));const a=run.in.actor({kind:'npc',role:'civ',x:q.x,y:q.y,z:q.z,yaw:R.range(0,6)});if(a)run.civs.push(a)}
    const gp=[].concat(P.guard||[],P.teller[0]||[],P.vaultDoor,P.securityPanel,spots).filter(Boolean);
    for(let i=run.guards.length,k=0;i<B.guards&&k<10;i++,k++){const s=gp[i%gp.length],y=s.yaw||0,q=safePos(s.x+Math.sin(y)*1.2+R.range(-.6,.6),s.y||0,s.z+Math.cos(y)*1.2+R.range(-.6,.6));const a=run.in.actor({kind:'guard',role:'guard',faction:'guard',x:q.x,y:q.y,z:q.z,yaw:y,health:70+B.tier*25,armor:B.tier*20});if(a)run.guards.push(a)}
@@ -85,7 +86,7 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
    phase('control');buildLoot();
    const pn=P.securityPanel,vd=P.vaultDoor;run.pm=run.in.marker({x:pn.x,y:pn.y||0,z:pn.z,color:'#2f8cff',label:'Alarmkasten',blip:'bolt',r:.8});run.in.interact({x:pn.x,y:pn.y||0,z:pn.z,r:2,label:'Alarmkasten öffnen',when:()=>run&&!run.alarmedOff&&!run.busy,fn:panel});
    run.vm=run.in.marker({x:vd.x,y:vd.y||0,z:vd.z,color:'#ffb21a',label:'Tresor',blip:'vault',r:.9});run.in.interact({x:vd.x,y:vd.y||0,z:vd.z,r:2.6,label:()=>run.stage?'Zweite Sperre öffnen':'Tresor öffnen',when:()=>run&&!run.open&&!run.busy,fn:vaultGo});
-   if(run.ap==='loud'){K.banner('Hände hoch!','Halt die Leute mit der Waffe in Schach','heist');K.sfx('scream',{pos:G.player.pos});scare(1);run.resp=B.resp.loud+(alive('gunner')?8:0);siren();K.objective('Geiseln unten halten. Alarmkasten kappen oder direkt zum Tresor.');for(const g of run.guards)g._aim=1.1+R()*1.2}
+   if(run.ap==='loud'){K.banner('Hände hoch!','Halt die Leute mit der Waffe in Schach','heist');K.sfx('scream',{pos:G.player.pos});scare(1);run.resp=B.resp.loud+(alive('gunner')?8:0);if(K.useTool('jammer')){run.resp+=JAM;K.toast(`Störsender läuft: ${JAM} Sekunden mehr Zeit.`,'success','clock')}siren();K.objective('Geiseln unten halten. Alarmkasten kappen oder direkt zum Tresor.');for(const g of run.guards)g._aim=1.1+R()*1.2}
    else if(run.ap==='stealth')K.objective('Schleich an den Wachen vorbei zum Alarmkasten.');else{K.objective('Benimm dich. Red mit der Kasse oder geh zum Alarmkasten.');const t=P.teller[0];run.in.interact({x:t.x+Math.sin(t.yaw||0)*1.4,y:t.y||0,z:t.z+Math.cos(t.yaw||0)*1.4,r:1.8,label:'Den Techniker spielen',when:()=>run&&!run.bluffed&&!run.alarmed,fn:bluff})}}
  const doorOut=()=>({x:run.b.door.x,y:run.b.door.y,z:run.b.door.z});
 
@@ -102,7 +103,7 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
      const see=d<(p.crouch?6:9.5)&&off<.95&&K.safe(()=>G.collision.clear(g.pos,p.pos),true),hear=!p.crouch&&p.speed>4.8&&d<6;
      if(run.ap==='stealth'){if(see||hear){run.susp+=dt*(see?.75*(1.25-d/12)+.16:.35);K.look(g,p.pos.x,p.pos.z)}}else if(see&&(p.aiming||p.speed>5||(run.open&&d<5)))run.susp+=dt*(p.aiming?1.2:.22)}
    if(run.ap!=='loud'&&!run.alarmed){run.susp=clamp(run.susp+dt*(run.ap==='con'?(run.bluffed===2?.004:.01):-.16),0,1);K.progress(run.ap==='con'?'Misstrauen':'Entdeckung',run.susp);if(run.susp>=1){K.toast('Aufgeflogen!','warn','siren');trip(0);for(const g of run.guards)guardAlert(g)}}}
- function trip(delay){if(run.alarmed)return;run.alarmed=true;K.progress(null);const quiet=run.alarmedOff;run.resp=Math.min(run.resp??1e9,run.B.resp[run.ap]*(run.ap==='loud'?1:.65)+delay+(quiet?30:0));if(!quiet){siren()}scare(1);K.banner('Alarm!','Polizei in '+Math.round(run.resp)+' Sekunden','warn');if(run.ap==='con')dress();if(run.phase==='control')K.objective('Alarm! Schnell zum Tresor.')}
+ function trip(delay){if(run.alarmed)return;run.alarmed=true;if(run.ap==='loud')return;K.progress(null);const jam=K.useTool('jammer')?JAM:0;const quiet=run.alarmedOff;run.resp=Math.min(run.resp??1e9,run.B.resp[run.ap]*(run.ap==='loud'?1:.65)+delay+(quiet?30:0))+jam;if(!quiet){siren()}scare(1);K.banner('Alarm!','Polizei in '+Math.round(run.resp)+' Sekunden'+(jam?'. Dein Störsender hält sie auf.':''),'warn');if(run.ap==='con')dress();if(run.phase==='control')K.objective('Alarm! Schnell zum Tresor.')}
  function siren(){run.siren=K.safe(()=>G.audio.loop('alarm',{vol:.5}),null);const s=run.siren;K.safe(()=>G.interiors.setAlarm?.(true));run.in?.add(()=>{s?.stop?.();K.safe(()=>G.interiors.setAlarm?.(false))})}
  async function bluff(){const r0=run;const Q=[{q:'„Sie sind der Neue von der Tresorwartung?“',a:[['Klar. Türscharnier quietscht, sagt die Zentrale.',1],['Welcher Tresor?',0],['Ich? Äh. Ja. Nein. Vielleicht.',0]]},{q:'„Der Techniker kommt doch immer dienstags.“',a:[['Heute ist Dienstag. Irgendwo.',0],['Notfall. Ihr Alarm hat heute Nacht dreimal gefunkt.',1],['Dann komm ich halt nie wieder.',0]]},{q:'„Haben Sie einen Ausweis dabei?“',a:[['Liegt im Wagen. Soll ich Ihren Chef holen lassen?',1],['Den hat mein Hund gefressen.',0],['Hände hoch! Spaß.',0]]}];const q=Q[R.int(0,2)];
    const id=await K.menu({title:'An der Kasse',subtitle:q.q,items:q.a.map((x,i)=>({id:String(i),label:x[0]}))});if(run!==r0||id===null||id===undefined)return;run.bluffed=q.a[+id][1]?2:1;if(run.bluffed===2){run.susp=Math.max(0,run.susp-.4);K.sub('Kasse: „Na dann. Hinten, der Kasten.“')}else{run.susp=Math.min(.95,run.susp+.3);K.sub('Kasse: „Aha … Ich ruf da mal kurz an.“')}}
@@ -141,7 +142,7 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
  /* ---------------- police inside */
  function wave(){const B=run.B,e=run.pts.exit;let n=0;for(const a of run.cops)if(!a.dead)n++;for(let i=0;i<Math.min(B.wave,B.max-n);i++){const q=safePos(e.x+R.range(-1,1),e.y||0,e.z+R.range(-.6,.6));const a=run.in.actor({kind:'cop',role:B.tier>1?'swat':'cop',faction:'police',x:q.x,y:q.y,z:q.z,yaw:e.yaw||0,health:B.tier>1?130:95,armor:B.tier*25});if(!a)continue;K.arm(a,B.copW[i%2]);a.hostile=true;a.heist=true;a.brain=K.hostile({acc:.28+B.tier*.09,range:13,speed:3.9,see:70});run.cops.push(a)}}
  function police(dt){if(run.resp===null)return;const b=run.resp;run.resp-=dt;if(run.resp>0){if(Math.ceil(b)!==Math.ceil(run.resp))K.timer(Math.ceil(run.resp),'Polizei');return}
-   if(!run.arrived){run.arrived=true;K.timer(null);run.wt=0;K.setStars(run.B.stars);K.banner('Polizei vor der Tür','Kämpf dich raus','warn');K.sfx('wanted')}run.wt-=dt;if(run.wt<=0){run.wt=13;wave()}}
+   if(!run.arrived){run.arrived=true;K.timer(null);run.wt=0;K.alarm(doorOut(),run.B.stars);K.banner('Polizei vor der Tür','Kämpf dich raus','warn');K.sfx('wanted')}run.wt-=dt;if(run.wt<=0){run.wt=13;wave()}}
 
  /* ---------------- outside: car + drop-off */
  function outside(){const B=run.B;K.progress(null);K.timer(null);stopGrab();run.siren?.stop?.();for(const q of run.crew)q.brain.o.goal=null;run.in.dispose(true);run.in=null;run.cops.length=0;run.guards.length=0;run.civs.length=0;
@@ -155,9 +156,9 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
    const h=K.building(B.hide)||run.b,hf=K.front(h,3),hq=K.kerb(hf.x,hf.z);run.hide={x:hq.x,z:hq.z};run.S.marker({x:hq.x,z:hq.z,color:'#ffb21a',label:B.hideName,blip:'home',r:5});K.route(run.hide);phase('escape',`Bring die Beute zu ${B.hideName}.`)}
  // seat the crew driver at the wheel and the player beside them
  function chauffeur(drv,car){const P=G.player;run.chauf=true;for(const q of run.crew)if(q.a.vehicle===car)q.a.leaveVehicle({silent:true});P.leaveVehicle({silent:true});drv.a.sitIn(car,0);drv.a.brain=null;P.sitIn(car,1);G.bus.emit('enterVehicle',{vehicle:car,seat:1});let s=2;for(const q of run.crew)if(q!==drv&&!q.a.dead){q.a.sitIn(car,s++);q.brain.o.stay=car}
-   const v=17+drv.c.skill*4;K.autopilot(car,K.road(car.pos.x,car.pos.z,run.hide.x,run.hide.z,{off:2.2,vmax:v}),{speed:v,stopAtEnd:true,ghost:6});K.sub(`${drv.c.name}: ${drv.c.skill>2?'Festhalten. Und nicht aufs Polster bluten.':'Ich nehm die Abkürzung. Glaub ich.'}`)}
+   const v=17+drv.c.skill*4;K.autopilot(car,K.road(car.pos.x,car.pos.z,run.hide.x,run.hide.z,{off:2.2,vmax:v}),{speed:v,stopAtEnd:true,ghost:6,chauffeur:true});K.sub(`${drv.c.name}: ${drv.c.skill>2?'Festhalten. Und nicht aufs Polster bluten.':'Ich nehm die Abkürzung. Glaub ich.'}`)}
  function takeWheel(c){const P=G.player,q=run.crew.find(q=>q.a===c.driver);run.chauf=false;c.autopilot=null;if(P.vehicle!==c){if(q)q.a.brain=q.brain;for(const x of run.crew)x.brain.o.stay=null;return}K.toast('Übernimm das Steuer und schüttel sie ab.','info');if(q)q.a.leaveVehicle({silent:true});P.leaveVehicle({silent:true});P.sitIn(c,0);G.bus.emit('enterVehicle',{vehicle:c,seat:0});if(q){q.a.sitIn(c,1);q.a.brain=q.brain}for(const x of run.crew)x.brain.o.stay=null}
- function escape(dt){const p=G.player,c=run.car;if(run.late&&G.time>run.late){run.late=0;K.setStars(run.ap==='con'?1:2);K.toast('Der Raub wurde entdeckt. Fahndung läuft.','warn','siren')}
+ function escape(dt){const p=G.player,c=run.car;if(run.late&&G.time>run.late){run.late=0;K.alarm(doorOut(),run.ap==='con'?1:2);K.toast('Der Raub wurde entdeckt. Fahndung läuft.','warn','siren')}
    if(run.carMk&&p.vehicle){run.carMk.remove();run.carMk=null}if(run.chauf&&(p.vehicle!==c||c.autopilot?.done&&K.stars()>0))takeWheel(c);
    if(K.dist(run.hide)<8&&(!p.vehicle||K.stopped(p.vehicle,3))){if(K.stars()>0){if(!run.hot){run.hot=true;K.objective('Mit der Polizei im Schlepptau? Häng sie erst ab.')}}else{pay();return}}
    if(run.hot&&!K.stars()){run.hot=false;K.objective(`Bring die Beute zu ${run.B.hideName}.`)}}
@@ -188,7 +189,7 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
    if(!run)return;run.t+=dt;run.pt+=dt;if(run.entering&&run.enterT&&G.time>run.enterT){run.entering=false;run.enterT=0}
    // heavy bags slow you down (runs after player.update, before the next actor step)
    if(run.weight>CAP*.5&&!G.player.vehicle&&G.player.wx!==undefined){const k=1-.24*clamp((run.weight/run.cap-.4)/.6);G.player.wx*=k;G.player.wz*=k}
-   if(run.phase==='control'||run.phase==='loot'){run.inT+=dt;people(dt);if(run)police(dt);if(run&&run.phase==='loot')looting(dt)}
+   if(run.phase==='control'||run.phase==='loot'){run.inT+=dt;if(run.warp&&run.inT>.25){run.warp();run.warp=null}people(dt);if(run)police(dt);if(run&&run.phase==='loot')looting(dt)}
    else if(run.phase==='escape')escape(dt);
    if(run)for(const o of G.interact.list.values())if(o._follow){o.x=o._follow.pos.x;o.z=o._follow.pos.z;o.y=o._follow.pos.y}}
  return API}

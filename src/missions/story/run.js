@@ -23,7 +23,7 @@ export class Run{
   guard(fn){const g={fn};this.guards.push(g);return()=>{const i=this.guards.indexOf(g);if(i>=0)this.guards.splice(i,1)}}
   on(ev,f){const o=this.G.bus.on(ev,f);this.offs.push(o);return o}
   loop(f){this.loops.push(f);return()=>{const i=this.loops.indexOf(f);if(i>=0)this.loops.splice(i,1)}}
-  update(dt){if(this.dead)return;this.t+=dt;
+  update(dt){if(this.dead)return;this.t+=dt;if(this.card&&!this.cine&&this.t>.8){this.G.ui.banner?.(...this.card);this.card=null}
     if(this.timeLeft!==null&&!this.cine){this.timeLeft-=dt;const s=Math.ceil(this.timeLeft);if(s!==this._ts){this._ts=s;this.G.ui.timer?.(Math.max(0,s),this.timeLabel)}if(this.timeLeft<=0){this.fail('Zeit abgelaufen');return}}
     if(this.cine&&this.skipBtn){const b=!!this.G.ui.busy;if(b!==this._bz){this._bz=b;this.skipBtn.style.display=b?'none':''}}
     for(const d of this.drivers)d.update(dt);
@@ -129,7 +129,7 @@ export class Run{
   _case(p,color=GOLD){boxG=boxG||new THREE.BoxGeometry(.5,.34,.16);const m=new THREE.Mesh(boxG,new THREE.MeshLambertMaterial({color,emissive:color,emissiveIntensity:.35}));m.position.set(p.x,(p.y??this.G.collision.floorAt(p.x,p.z))+.7,p.z);m.userData.own=true;this.G.scene.add(m);this.meshes.add(m);return m}
   /* ---------- UI ---------- */
   obj(t){this.objText=t;this.G.ui.objective?.(t)}
-  mark(p,o={}){const id=this.G.ui.marker?.({x:p.x,y:p.y??this.G.collision.groundAt(p.x,p.z),z:p.z,color:o.color||GOLD,label:o.label||'',blip:o.blip??true,world:o.world??true,r:o.r||1.5});const m={id,p,route:o.route!==false};this.marks.add(m);if(m.route)this.G.ui.setRoute?.({x:p.x,z:p.z});return m}
+  mark(p,o={}){const id=this.G.ui.marker?.({x:p.x,y:p.y??this.G.collision.groundAt(p.x,p.z),z:p.z,color:o.color||GOLD,label:o.label||'',blip:o.blip??true,world:o.world??true,r:o.r||1.5,run:true});const m={id,p,route:o.route!==false};this.marks.add(m);if(m.route)this.G.ui.setRoute?.({x:p.x,z:p.z});return m}
   move(m,p){if(!m)return;m.p=p;this.G.ui.updateMarker?.(m.id,{x:p.x,y:p.y??0,z:p.z});if(m.route&&(!m.rt||this.t-m.rt>2)){m.rt=this.t;this.G.ui.setRoute?.({x:p.x,z:p.z})}}
   unmark(m){if(!m||!this.marks.delete(m))return;this.G.ui.removeMarker?.(m.id);if(m.route)this.G.ui.setRoute?.(null)}
   toast(t,o){this.G.ui.toast?.(t,o)}
@@ -140,9 +140,9 @@ export class Run{
   sfx(n,o){this.G.audio?.play?.(n,o)}
   async fade(b,s=.4){await this.ext(this.G.ui.fade?.(b,s),s+1)}
   /* ---------- cutscenes ---------- */
-  _cineBegin(){if(this.cine++)return;const G=this.G;this.skip=false;G.input.lock();try{G.player.control?.(false)}catch{}G.player.invulnerable=true;const el=this.bars=document.createElement('div');el.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:40';
+  _cineBegin(){if(this.cine++)return;const G=this.G;this.skip=false;G.input.lock();try{G.player.control?.(false)}catch{}G.player.invulnerable=true;const el=this.bars=document.createElement('div');el.style.cssText='position:absolute;inset:0;pointer-events:none';
     el.innerHTML='<i style="position:absolute;left:0;right:0;top:0;height:9%;background:#000;transform:translateY(-100%);transition:transform .35s"></i><i style="position:absolute;left:0;right:0;bottom:0;height:9%;background:#000;transform:translateY(100%);transition:transform .35s"></i>';
-    const b=document.createElement('button');b.className='mission-skip';b.textContent='Überspringen ▸▸';b.setAttribute('aria-label','Szene überspringen');b.style.cssText='position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));min-height:44px;padding:0 16px;border:0;border-radius:22px;background:rgba(12,13,16,.72);color:var(--ink,#f3efe6);font:600 14px var(--body,system-ui);pointer-events:auto;z-index:41';b.onclick=()=>this.skipScene();el.append(b);this.skipBtn=b;this._skl=e=>{if(this.cine&&e.target.closest?.('.skip'))this.skip=true};G.uiRoot.addEventListener('click',this._skl,true);G.uiRoot.append(el);
+    const b=document.createElement('button');b.className='mission-skip';b.textContent='Überspringen ▸▸';b.setAttribute('aria-label','Szene überspringen');b.style.cssText='position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));min-height:44px;padding:0 16px;border:0;border-radius:22px;background:rgba(12,13,16,.72);color:var(--ink,#f3efe6);font:600 14px var(--body,system-ui);pointer-events:auto;z-index:41';b.onclick=()=>this.skipScene();el.append(b);this.skipBtn=b;this._skl=e=>{if(this.cine&&e.target.closest?.('.skip'))this.skip=true};G.uiRoot.addEventListener('click',this._skl,true);G.uiRoot.prepend(el);
     requestAnimationFrame(()=>{for(const i of el.querySelectorAll('i'))i.style.transform='none'});G.uiRoot.classList.add('cine')}
   _cineEnd(){this.cine=0;const G=this.G;G.input.unlock();try{G.player.control?.(true)}catch{}G.player.invulnerable=false;G.camera.release?.();G.uiRoot.classList.remove('cine');this.bars?.remove();this.bars=null;if(this._skl){G.uiRoot.removeEventListener('click',this._skl,true);this._skl=null}}
   skipScene(){this.skip=true;this.G.ui.closeDialog?.();}
@@ -175,7 +175,7 @@ export class Run{
       const q=v?v.pos:pl.pos;if(pl.pos.x>2000&&p.x<2000)return false;if(Math.hypot(q.x-p.x,q.z-p.z)>r)return false;if(o.car&&!v||o.foot&&v)return false;if(p.y!==undefined&&!o.air&&Math.abs(q.y-p.y)>4)return false;if(o.stop&&v&&Math.abs(v.speed)>3)return false;if(o.land&&q.y-G.collision.floorAt(q.x,q.z)>3)return false;return true});
     this.unmark(tm);this.unmark(vm);end()}
   /** Extra "Einsteigen" interaction so boats, helicopters and trucks can always be entered. */
-  _board(v){if(v._bid&&this.points.has(v._bid))return;const o={x:v.pos.x,z:v.pos.z,y:undefined,r:v.model==='boat'?12:6.5,label:'Einsteigen',when:()=>!v.wrecked&&!this.dead&&!G.player.vehicle&&v._force,fn:()=>{v.locked=false;G.player.enterVehicle(v,0)}};const G=this.G;v._bid=G.interact.add(o);this.points.add(v._bid);this.loop(()=>{o.x=v.pos.x;o.z=v.pos.z;o.y=G.player.pos.y})}
+  _board(v){if(v._bid&&this.points.has(v._bid))return;const o={run:true,x:v.pos.x,z:v.pos.z,y:undefined,r:v.model==='boat'?12:6.5,label:'Einsteigen',when:()=>!v.wrecked&&!this.dead&&!G.player.vehicle&&v._force,fn:()=>{v.locked=false;G.player.enterVehicle(v,0)}};const G=this.G;v._bid=G.interact.add(o);this.points.add(v._bid);this.loop(()=>{o.x=v.pos.x;o.z=v.pos.z;o.y=G.player.pos.y})}
   /** Get into a specific vehicle. */
   async getIn(v,text,o={}){const G=this.G;if(text)this.obj(text);if(o.force)v._force=true;this._board(v);const m=this.mark(v.pos,{color:BLUE,label:o.label||'Einsteigen',r:2.2,world:o.world??true});const end=this._step({type:'getIn',v});let last=0;await this.until(()=>{if(this.t-last>.25){last=this.t;this.move(m,v.pos)}return G.player.vehicle===v});this.unmark(m);end()}
   /** Fail when the vehicle is destroyed / the actor dies / is lost. */
@@ -188,7 +188,7 @@ export class Run{
   /** Named interior anchor with fallback to the player position. */
   point(name,i=0){const c=this.G.interiors?.current;let q=c&&(c.points||{})[name];if(Array.isArray(q))q=q[i%q.length];const p=this.G.player.pos;return finite(q)?{x:q.x,z:q.z,y:q.y??p.y,yaw:q.yaw||0}:null}
   /** Stand at a point and press the button; hold>0 = takes time with a progress bar (cancelled by walking away). */
-  async use(p,label,o={}){const G=this.G;if(o.text)this.obj(o.text);const m=this.mark(p,{r:o.mr||1.2,label:o.mlabel,color:o.color,world:o.world});const s={type:'use',p,label,go:false};const end=this._step(s);let on=false,t=0;const add=()=>{s.id=G.interact.add({x:p.x,z:p.z,y:p.y,r:o.r||2,label,vehicle:!!o.vehicle,when:()=>!on&&!this.cine&&(!o.when||o.when()),fn:()=>{on=true;t=0;if(o.anim!==false&&!G.player.vehicle)G.player.play?.('Interact',{upper:true});o.start?.()}});this.points.add(s.id)};add();let an=0;
+  async use(p,label,o={}){const G=this.G;if(o.text)this.obj(o.text);const m=this.mark(p,{r:o.mr||1.2,label:o.mlabel,color:o.color,world:o.world});const s={type:'use',p,label,go:false};const end=this._step(s);let on=false,t=0;const add=()=>{s.id=G.interact.add({run:true,x:p.x,z:p.z,y:p.y,r:o.r||2,label,vehicle:!!o.vehicle,when:()=>!on&&!this.cine&&(!o.when||o.when()),fn:()=>{on=true;t=0;if(o.anim!==false&&!G.player.vehicle)G.player.play?.('Interact',{upper:true});o.start?.()}});this.points.add(s.id)};add();let an=0;
     await this.until(dt=>{if(!on)return false;if(!o.hold)return true;if(this.dist(p)>(o.r||2)+.8){on=false;G.ui.progress?.(null,null);return false}t+=dt;an+=dt;if(an>1.4){an=0;G.player.play?.('Interact',{upper:true})}G.ui.progress?.(o.plabel||label,clamp(t/o.hold));return t>=o.hold});
     G.interact.remove(s.id);this.points.delete(s.id);if(o.hold)G.ui.progress?.(null,null);this.unmark(m);end()}
   /** Kill or knock out all targets. */

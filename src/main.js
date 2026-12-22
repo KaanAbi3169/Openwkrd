@@ -31,7 +31,7 @@ async function boot(){
   const bar=document.getElementById('bar'),msg=document.getElementById('bootmsg');
   G.assets=new Assets('./assets/');await G.assets.load(MANIFEST,p=>bar.style.width=(p*80)+'%');
   const mods=await Promise.all(MODULES.map(async([id,imp])=>{if(Q.get('off')&&Q.get('off').split(',').includes(id))return[id,null];try{return[id,await imp()]}catch(e){fail(id,e);return[id,null]}}));
-  let n=0;for(const [id,m] of mods){let o=null;msg.textContent='Baue '+({terrain:'Straßen',buildings:'807 Gebäude',vehicles:'Fahrzeuge',characters:'Bewohner'}[id]||'Port Varro')+' …';if(n%4===0||id==='buildings')await new Promise(r=>setTimeout(r));if(m)try{o=await m.default(G)}catch(e){fail(id,e)}if(!o)o=STUBS[id](G);G[id]=o;G.order.push({id,o});bar.style.width=(80+20*++n/mods.length)+'%'}
+  let n=0;for(const [id,m] of mods){let o=null;msg.textContent='Baue '+({terrain:'Straßen',buildings:G.city.buildings.length+' Gebäude',vehicles:'Fahrzeuge',characters:'Bewohner'}[id]||'Port Varro')+' …';if(n%4===0||id==='buildings')await new Promise(r=>setTimeout(r));if(m)try{o=await m.default(G)}catch(e){fail(id,e)}if(!o)o=STUBS[id](G);G[id]=o;G.order.push({id,o});bar.style.width=(80+20*++n/mods.length)+'%'}
   for(const m of G.order)if(m.o.init)try{await m.o.init()}catch(e){fail(m.id,e)}   // init(): every G.<module> exists now
   document.getElementById('boot').remove();G.ready=true;G.bus.emit('ready');
   if(Q.get('auto'))G.start('new');

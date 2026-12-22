@@ -52,3 +52,15 @@ Interiors live in the same scene far away: x ≥ 3000 (floor y=0). `G.collision.
 **ui** `toast(text,{icon,kind}) objective(text|null) banner(title,sub,kind) dialog([{who,text,portrait?}])→Promise subtitle(text,secs) prompt(text) menu({title,subtitle,items:[{id,label,sub,price,disabled,img,icon}],wide,onFocus,footer})→Promise<id|null> confirm(title,text)→Promise<bool> marker({x,y,z,color,label,blip,world,r})→id updateMarker removeMarker setRoute({x,z}|null) fade(toBlack,secs)→Promise progress(label,0..1|null) timer(secs|null,label) minigame? openPhone() panel(el)→{close}`. All DOM (no canvas HUD except minimap/map). While a menu/panel is open UI calls G.input.lock()/unlock().
 
 Shared DOM look: CSS variables on :root set by ui.js — `--ink #f3efe6; --bg #0c0d10; --panel rgba(12,13,16,.82); --gold #ffb21a; --red #ff3b30; --green #34c759; --blue #2f8cff; --r 10px`, font `var(--disp)` (condensed heavy display) and `var(--body)`. Touch targets ≥44 px, respects env(safe-area-inset-*), landscape first, portrait must work.
+
+## MAP v2 – New York layout (supersedes every older map fact in this file)
+The user wants the open world to look like New York. Names stay fictional (Port Varro); no real brands, no copied landmark names. In-game text stays German.
+- Source of truth: `src/world/city.js`. Read from `G.city` / its exports; never hard-code coordinates, grid size, building ids, or the old +-480 square.
+- `BOUNDS` x -430..830, z -740..700 (north = -z). `HALF` no longer exists. Irregular grid: 10 column lines `XS`, 20 row lines `ZS`; iterate `city.nodes/edges/blocks/buildings`, do not assume a full 10x10 grid. 832 buildings.
+- `ISLAND` (Manhattan side): wide avenues N-S (`axis:'z'`), narrow cross streets every 62 m. North to south: gosse (Harlem/Bronx tenements) - Volkspark with 9-16 storey prewar buildings beside it - midtown `downtown` + `neon` (Times Square around Neonplatz) - altstadt (Village/SoHo) - financial district - Batteriepark. West edge = suedpier (Hudson piers).
+- `EAST` (Brooklyn/Queens side): sonnenberg villa hill, gartenstadt brownstone rows, hafen docks, strand with boardwalk and wide sand beach south of z=446.
+- `BRIDGES`: two suspension bridges over the East River, `{name,z,x0,x1,w,rise}`; edges carry `edge.bridge` (else null). `height(x,z)` returns the arched DECK on a bridge, `baseHeight(x,z)` the seabed/terrain. Water under a bridge is not reachable via height().
+- `AREAS` / `block.open`: 'park' (merged 3x4 blocks), 'green', 'square', 'lot', 'pier'. No roads inside them. `STATUE` = small islet in the harbour for an original colossal statue.
+- `building.floors` now reaches 58 (Varro Tower); midtown and the financial district form two skyline peaks. Tall buildings must stay cheap.
+- Look: brownstone stoops, brick tenements with zig-zag iron fire escapes, cast-iron facades, setback art-deco towers and glass towers, rooftop wooden water tanks, big LED billboards at Neonplatz, yellow taxis, steam from manholes, hydrants, overhead-arm yellow traffic lights, green street signs, subway entrances, newspaper boxes, black bin bags on kerbs.
+

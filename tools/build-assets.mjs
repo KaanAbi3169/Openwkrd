@@ -153,12 +153,15 @@ async function cars(){
 }
 function mm(a,b){const o=new Array(16).fill(0);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o}
 
-function readObj(S,file){
+// optional per-entry colour overrides: e.color '#hex' (whole model) / e.colors {materialName:'#hex'} (sRGB hex -> linear)
+const hexLin=h=>[1,3,5].map(i=>{const c=parseInt(h.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4});
+const override=(e,mn)=>{const h=(e.colors&&e.colors[mn])||e.color;return h?hexLin(h):null};
+function readObj(S,file,e={}){
   const V=[],N=[],mats={};let cur=[.8,.8,.8];const mtl=file.replace(/\.obj$/,'.mtl');
   if(fs.existsSync(mtl)){let m;for(const l of fs.readFileSync(mtl,'utf8').split('\n')){const t=l.trim().split(/\s+/);if(t[0]==='newmtl')mats[m=t.slice(1).join(' ')]=[.8,.8,.8];if(t[0]==='Kd')mats[m]=t.slice(1,4).map(Number)}}
   const map=new Map();let mn='';
   for(const l of fs.readFileSync(file,'utf8').split('\n')){const t=l.trim().split(/\s+/);
-    if(t[0]==='v')V.push(t.slice(1,4).map(Number));else if(t[0]==='vn')N.push(t.slice(1,4).map(Number));else if(t[0]==='usemtl'){mn=t.slice(1).join(' ');cur=mats[mn]||cur}
+    if(t[0]==='v')V.push(t.slice(1,4).map(Number));else if(t[0]==='vn')N.push(t.slice(1,4).map(Number));else if(t[0]==='usemtl'){mn=t.slice(1).join(' ');cur=override(e,mn)||mats[mn]||cur}
     else if(t[0]==='f'){const c=t.slice(1).map(x=>{const q=x.split('/'),a=q[0]<0?V.length+ +q[0]:q[0]-1,b=q[2]?(q[2]<0?N.length+ +q[2]:q[2]-1):-1;const k=a+'/'+b+'/'+mn;let i=map.get(k);if(i===undefined){i=S.count;map.set(k,i);S.p.push(...V[a]);S.n.push(...(N[b]||[0,1,0]));S.uv.push(0,0);S.c.push(...cur.map(lin2),255);S.s.push(0)}return i});for(let i=1;i+1<c.length;i++)S.i.push(c[0],c[i],c[i+1])}}
 }
 // "pack:Name" -> finds Name.glb/.gltf/.obj anywhere below raw/packs/pack
@@ -169,7 +172,7 @@ async function pack(name,list){
   const doc=new Document(),scene=doc.createScene(),meta={};
   for(const e of list){
     const f=find(e.file);if(!fs.existsSync(f)){console.log('MISSING',f);continue}
-    const S=new Soup();if(f.endsWith('.obj'))readObj(S,f);else for(const n of (await io.read(f)).getRoot().listNodes())if(n.getMesh())for(const pr of n.getMesh().listPrimitives()){if(pr.getMode()!==4)continue;const m=pr.getMaterial();readPrim(S,pr,n.getWorldMatrix(),{color:m?m.getBaseColorFactor():[1,1,1,1]})}
+    const S=new Soup();if(f.endsWith('.obj'))readObj(S,f,e);else for(const n of (await io.read(f)).getRoot().listNodes())if(n.getMesh())for(const pr of n.getMesh().listPrimitives()){if(pr.getMode()!==4)continue;const m=pr.getMaterial(),ov=override(e,m?m.getName():'');readPrim(S,pr,n.getWorldMatrix(),{color:ov?[...ov,1]:m?m.getBaseColorFactor():[1,1,1,1]})}
     // rotate (e.yaw in degrees), scale to e.size metres along e.axis (default y), origin bottom-centre (or centre when e.center)
     const yaw=(e.yaw||0)*Math.PI/180,cs=Math.cos(yaw),sn=Math.sin(yaw);
     for(let i=0;i<S.count;i++)for(const A of [S.p,S.n]){const x=A[i*3],z=A[i*3+2];A[i*3]=x*cs+z*sn;A[i*3+2]=-x*sn+z*cs}

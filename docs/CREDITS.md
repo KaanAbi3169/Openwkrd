@@ -2,3 +2,12 @@
 - Characters, guns, furniture, street props: **Quaternius** (quaternius.com), CC0 1.0
 - "Generic passenger car pack" by **comrade1280** (sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5), CC BY 4.0, modified
 - three.js, MIT
+- "LowPoly Gym Assets" by **matrixxy** (sketchfab.com/3d-models/3d5fe540cccc4610bce1d0b696a88bab), CC BY 4.0, modified
+- "Health Clinic (Low Poly Style)" by **tikoavp** (sketchfab.com/3d-models/76bd0a2a4e324a2e91a71b4e5d721c15), CC BY 4.0, hospital bed only, modified
+- Food and interior dressing (decor pack): **Quaternius**, CC0 1.0
+- Ground textures (assets/ground.webp): **Poly Haven** (polyhaven.com), CC0 1.0: asphalt_04, asphalt_02, concrete_pavement, dirty_concrete, cobblestone_05, herringbone_pavement, granite_tile, grass_ground, sand_01, park_dirt, weathered_planks, rock_face_03
+- "Free Low Poly Vehicles Pack" by **rgsdev** (sketchfab.com), CC BY 4.0, modified
+- "Low Poly Motorcycle 001" by **roh3d** (sketchfab.com), CC BY 4.0, modified
+- "Moto Sport Low-poly" by **Matheus.Filipe** (sketchfab.com/3d-models/a213e1978deb440a98bd4d3207c6e299), CC BY 4.0, modified
+- "MD-500 Defender Helicopter" by **duanesmind** (sketchfab.com), CC BY 4.0, modified (civil repaint)
+- "Speedboat / Racing Motor Boat - Low Poly" by **wallstreetgoat** (sketchfab.com/3d-models/b14f55c6133447b483a96730f3f61a24), CC BY 4.0, modified

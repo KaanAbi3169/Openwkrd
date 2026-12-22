@@ -1,0 +1,33 @@
+// Standalone review of interior kits (needs no interiors.js): node qa/test-kits.mjs kind[:seed[:w[:d[:district[:floor]]]]] … [--cam=x,y,z,tx,ty,tz] [--check] [--top]
+// Renders player-height + top-down shots to qa/out/kit_<kind>_*.png and runs reachability / budget checks.
+import {launch} from './lib.mjs';import fs from 'fs';
+const A=process.argv.slice(2),opt=Object.fromEntries(A.filter(a=>a.startsWith('--')).map(a=>{const [k,v]=a.slice(2).split('=');return[k,v??true]})),L=A.filter(a=>!a.startsWith('--'));
+const g=await launch({w:844,h:390});try{
+ const init=await g.ev(async files=>{const THREE=await import('three'),api=await import('/src/interiors/kit-api.js'),bld=await import('/src/interiors/kit-build.js'),mats=await import('/src/interiors/kit-mats.js');const K={},er=[];for(const f of files){try{Object.assign(K,(await import('/src/interiors/kits/'+f)).KITS)}catch(e){er.push(f+': '+(e.stack||e))}}
+  try{await __G.assets.loadAll?.()}catch{}const cv=document.createElement('canvas');cv.style.cssText='position:fixed;inset:0;z-index:99999;width:844px;height:390px';document.body.append(cv);const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});r.setSize(844,390,false);r.toneMapping=THREE.ACESFilmicToneMapping;
+  window.T={THREE,api,bld,mats,K,r};return{er,k:Object.keys(K),packs:Object.keys(__G.assets.packs),mats:Object.keys(mats)}},fs.readdirSync('src/interiors/kits').filter(f=>f!=='parts.js'));
+ if(init.er.length)console.log(init.er.join('\n'));if(!L.length)console.log(init);
+ for(const spec of L){const [kind,seed='1',w='12',d='17',district='altstadt',floor='0']=spec.split(':');
+  const res=await g.ev(([kind,seed,w,d,district,floor])=>{const {THREE,api,bld,K,r}=T;const warn=[];const ow=console.warn;console.warn=(...a)=>warn.push(a.join(' '));const b={id:9000,kind,name:'Test',district,floors:5,w:+w,d:+d,seed:+seed,h:20,fh:3.6,x:0,z:0,y:0,yaw:0,door:{x:0,z:0,y:0,yaw:0}};
+   if(T.cur)T.cur.B.dispose();const c=new api.Ctx(__G,b,+floor);let B;try{(K[kind]||K.generic)(c);B=bld.build(c)}catch(e){console.warn=ow;return{err:e.stack}}console.warn=ow;
+   const s=new THREE.Scene();s.background=new THREE.Color('#20242c');s.add(B.group);s.updateMatrixWorld(true);for(const o of c.objects){o.o.position.set(o.x,o.y,o.z);o.o.rotation.y=o.yaw;s.add(o.o)}for(let i=0;i<30;i++)for(const u of c.updates)try{u(1/30)}catch(e){warn.push('update '+e)}
+   const cap=new THREE.CapsuleGeometry(.24,1.25,4,8);for(const n of c.npcs){const m=new THREE.Mesh(cap,new THREE.MeshBasicMaterial({color:n.kind==='gang'?0xaa3322:0x3a6fae}));const low=n.sit||/sit|lie|sleep|bench/.test(n.anim||'');m.position.set(n.x,n.y+(low?.62:.87),n.z);if(low)m.scale.y=.7;m.rotation.y=n.yaw;const no=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,.3),m.material);no.position.set(0,.6,.24);m.add(no);s.add(m)}
+   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,H=0;for(const q of c.rooms){x0=Math.min(x0,q.x-q.w/2);x1=Math.max(x1,q.x+q.w/2);z0=Math.min(z0,q.z-q.d/2);z1=Math.max(z1,q.z+q.d/2);H=Math.max(H,q.y+q.h)}
+   T.cur={c,B,s,x0,x1,z0,z1,H};
+   // flood fill with step height
+   const S=.15,nx=Math.ceil((x1-x0)/S)+1,nz=Math.ceil((z1-z0)/S)+1,R=.27,vis=new Map(),Q=[],col=c.colliders.concat(B.colliders||[]);
+   const at=(x,z,y)=>{let top=-.01,bl=false;for(const k of col){const dx=x-k.x,dz=z-k.z,cs=Math.cos(k.yaw),sn=Math.sin(k.yaw),u=dx*cs-dz*sn,v=dx*sn+dz*cs;const ex=Math.max(0,Math.abs(u)-k.hx),ez=Math.max(0,Math.abs(v)-k.hz),dd=ex*ex+ez*ez;if(dd>R*R)continue;if(k.y1<=y+.45){if(dd<.0225)top=Math.max(top,k.y1)}else if(k.y0<y+1.5)bl=true}return bl?null:Math.max(top,0)};
+   const e=c.ent;const st=[e.x,e.z+.55];const key=(i,j,y)=>i+','+j+','+Math.round(y/1.4);const go=(i,j,y)=>{if(i<0||j<0||i>=nx||j>=nz)return;const k=key(i,j,y);if(vis.has(k))return;const h=at(x0+i*S,z0+j*S,y);if(h===null||h<y-1.2){vis.set(k,null);return}vis.set(k,h);Q.push([i,j,h])};go(Math.round((st[0]-x0)/S),Math.round((st[1]-z0)/S),0);const okStart=Q.length>0;while(Q.length){const [i,j,h]=Q.pop();go(i+1,j,h);go(i-1,j,h);go(i,j+1,h);go(i,j-1,h)}
+   const cells=[...vis].filter(q=>q[1]!==null).map(([k,h])=>{const [i,j]=k.split(',');return[x0+i*S,z0+j*S,h]});const near=(x,z,y,r)=>cells.some(q=>Math.abs(q[2]-y)<.9&&Math.hypot(q[0]-x,q[1]-z)<r);const bad=[];if(!okStart)bad.push('ENTRANCE BLOCKED');
+   for(const i of c.interacts)if(!near(i.x,i.z,i.y,i.r*.85)){let l=i.label;try{if(typeof l==='function')l=l()}catch{}bad.push(`interact "${l}" @${i.x.toFixed(1)},${i.y.toFixed(1)},${i.z.toFixed(1)}`)}
+   for(const [n,p] of Object.entries(c.pts))for(const q of Array.isArray(p)?p:[p])if(!near(q.x,q.z,q.y,.55))bad.push(`point ${n} @${q.x.toFixed(1)},${q.y.toFixed(1)},${q.z.toFixed(1)}`);
+   for(const n of c.npcs)if(!n.sit&&!/sit|lie|sleep|bench/.test(n.anim)&&at(n.x,n.z,n.y)===null)bad.push(`npc ${n.role} in collider @${n.x.toFixed(1)},${n.z.toFixed(1)}`);
+   for(const q of c.rooms){if(q.y<.1||1){let n=0;for(const k of cells)if(Math.abs(k[2]-q.y)<1&&Math.abs(k[0]-q.x)<q.w/2&&Math.abs(k[1]-q.z)<q.d/2)n++;if(!n)bad.push(`room ${q.name||q.i} unreachable`)}}
+   T.cur.cells=cells;let draws=0;s.traverse(o=>{if(o.isMesh)draws++});draws-=c.npcs.length*2;return{W:c.W,D:c.D,size:[x1-x0,z1-z0].map(v=>+v.toFixed(1)),tris:Math.round(B.tris),draws,npcs:c.npcs.length,inter:c.interacts.length,pts:Object.keys(c.pts).join(' '),bad,warn:[...new Set(warn)]}},[kind,seed,w,d,district,floor]);
+  console.log(spec,res.err||JSON.stringify(res));if(res.err||opt.check)continue;
+  const N=`qa/out/kit_${kind}_${seed}${floor!=='0'?'_f'+floor:''}`,view=async(n,cam,top)=>{await g.ev(([cam,top])=>{const {THREE,r,cur}=T;let C;if(top!==null){const w=cur.x1-cur.x0+1,d=cur.z1-cur.z0+1,k=Math.max(w/844*390,d);C=new THREE.PerspectiveCamera(30,844/390,.1,200);const hh=k/2/Math.tan(15*Math.PI/180);C.position.set((cur.x0+cur.x1)/2,top+hh,(cur.z0+cur.z1)/2-.01);C.up.set(0,0,1);C.lookAt((cur.x0+cur.x1)/2,0,(cur.z0+cur.z1)/2);C.near=hh+top-(top+0);C.near=hh;C.updateProjectionMatrix()}else{C=new THREE.PerspectiveCamera(66,844/390,.05,200);C.position.set(cam[0],cam[1],cam[2]);C.lookAt(cam[3],cam[4],cam[5])}C.updateMatrixWorld(true);r.setClearColor('#20242c');r.render(cur.s,C)},[cam,top]);await g.page.screenshot({path:`${N}_${n}.png`})};
+  if(opt.cam){let i=0;for(const s of opt.cam.split('/'))await view('c'+i++,s.split(',').map(Number),null)}
+  else{const q=await g.ev(()=>{const {c,x0,x1,z0,z1,H}=T.cur;return{x0,x1,z0,z1,H,e:[c.ent.x,c.ent.z]}});const r0=res;await view('in',[q.e[0],1.7,q.e[1]+.35,q.e[0],1.35,q.e[1]+6],null);await view('top',null,2.45);if(q.H>5)await view('top2',null,+(opt.y2||5.4))}
+ }
+ console.log((await g.errors()).slice(0,4),g.logs.filter(l=>/kit|interior/.test(l)).slice(0,5));
+}finally{await g.close()}

@@ -1,0 +1,9 @@
+// Balance probe: how fast do n gang members kill a passive / moving player? node qa/test-brain.mjs
+import {launch} from './lib.mjs';const g=await launch({q:process.argv[2]??'off=traffic,peds,police,missions,activities,heists,ui'});
+const run=(n,weps,mode,secs=30,hard=false)=>g.ev(([n,weps,mode,secs,hard])=>{const G=__G,node=G.city.nodes.find(n=>n.i===4&&n.j===5),X=node.x+50,Z=node.z,p=G.player;G.combat.gangs.density=0;for(const a of [...G.actors.list])if(a!==p)G.actors.remove(a);if(p.dead||p.dying)G.sim(16);p.health=100;p.armor=0;p.teleport(X,Z,Math.PI/2);p.health=100;G.timeScale=1;
+  if(!window.BX){window.BX=1;for(const [x,z] of [[14,-3],[17,3.5],[20,-1],[8,2]])G.collision.add({x:X+x,z:Z+z,hx:1,hz:.4,y0:-1,y1:G.collision.groundAt(X+x,Z+z)+1.05,yaw:Math.PI/2,tag:'prop'})}
+  const M=[];for(let i=0;i<n;i++)M.push(G.combat.gangs.spawnMember('kralle',X+22+i,Z-4+i*2.4,{weapon:weps[i%weps.length],yaw:-Math.PI/2,hard}));M[0].brain.attack(p);let shots=0;const off=G.bus.on('shot',e=>{if(e.actor.kind==='gang')shots++});const hp=[],st={};let dead=null;
+  for(let t=0;t<secs&&dead===null;t+=1/30){if(mode==='move'){const s=Math.sin(t*1.2)>0?1:-1;G.input.touchMove={x:s,y:0}}else G.input.touchMove=null;G.step(1/30);for(const m of M){const k=m.brain.state+':'+m.brain.mode;st[k]=(st[k]||0)+1}if(p.health<=0||p.dead)dead=+t.toFixed(1);if(Math.round(t*30)%90===0)hp.push(p.health|0)}off();G.input.touchMove=null;
+  return{n,weps:weps.join(),mode,dead,shots,hp:hp.join(' '),st:JSON.stringify(st)}},[n,weps,mode,secs,hard]);
+for(const a of [[1,['pistol'],'still'],[4,['pistol','smg','pistol','shotgun'],'still'],[4,['pistol','smg','pistol','shotgun'],'move'],[4,['smg2','rifle2'],'still',30,true],[3,['bat','knife','fists'],'still']])console.log(JSON.stringify(await run(...a)));
+(await g.errors()).forEach(e=>console.log('ERR',e.slice(0,300)));await g.close();

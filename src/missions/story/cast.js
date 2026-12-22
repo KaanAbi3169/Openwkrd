@@ -1,0 +1,24 @@
+// The people of BORDSTEIN. look = fixed outfit so characters are recognisable; home = where their contact marker stands.
+export const CAST={
+  mika:{name:'Mika',full:'Mika „Bordstein“ Brandt',color:'#f3efe6'},
+  hilde:{blip:'heart',name:'Oma Hilde',full:'Hildegard Brandt',color:'#ff9ec4',icon:'👵',look:{sex:'f',Head:'worker',Body:'casual',Legs:'suit',Feet:'suit',colors:{1:'#cfd0d4',3:'#b9b9bd',8:'#a5486a',13:'#3f3a4a'},scale:.92},home:{poi:'home_start',side:1.8},
+    bio:'78. Backt schlecht, rechnet gut. Hat 31 Jahre lang „irgendwo im Büro“ gearbeitet.'},
+  ede:{blip:'wrench',name:'Schrauber-Ede',full:'Edgar Pohl',color:'#ffb21a',icon:'🔧',look:{sex:'m',Head:'worker',Body:'worker',Legs:'worker',Feet:'worker',colors:{8:'#d07a1c',13:'#2c3e5a'}},home:{poi:'garage',side:3.4},
+    bio:'Tuner. Hat seinen Führerschein so oft verloren, dass das Amt eine Schublade nach ihm benannt hat.'},
+  kralle:{blip:'hand',name:'Kralle',full:'Konrad Kralik',color:'#c98bff',icon:'🪝',look:{sex:'m',Head:'punk',Body:'hoodie',Legs:'punk',Feet:'punk',colors:{8:'#4a2a66',13:'#1d1d22'}},home:{poi:'pawnshop',side:2.6},
+    bio:'Pfandleiher und kleiner König der Gosse. Nimmt alles in Zahlung. Auch Freunde.'},
+  jo:{blip:'anchor',name:'Jo Marlow',full:'Jolanda Marlow',color:'#4fd1c5',icon:'⚓',look:{sex:'f',Head:'suit',Body:'adventurer',Legs:'adventurer',Feet:'adventurer',colors:{1:'#8a2f1d',8:'#12343b',13:'#20242b'}},home:{poi:'office',side:3},
+    bio:'Erbin einer Reederei ohne Geld und mit sehr vielen Containern, über die niemand spricht.'},
+  voltage:{blip:'note',name:'DJ Voltage',full:'Valentina Voss',color:'#39e6ff',icon:'🎧',look:{sex:'f',Head:'punk',Body:'punk',Legs:'punk',Feet:'punk',colors:{1:'#22d3ee',8:'#e01e79',13:'#15151a'}},home:{poi:'club',side:3.2},
+    bio:'Legt auf und hört zu. Beides gegen Bezahlung.'},
+  brandl:{blip:'badge',name:'Kommissarin Brandl',full:'Katharina Brandl',color:'#6ea8ff',icon:'🛡️',look:{sex:'f',Head:'soldier',Body:'suit',Legs:'suit',Feet:'suit',colors:{1:'#3a2a1c',8:'#2b3a55',13:'#1b2130'}},home:{area:'Volkspark'},
+    bio:'Dezernat Organisierte Kriminalität. Entweder die letzte Ehrliche oder die Teuerste.'},
+  falkenhorst:{blip:'crown',name:'Viktor Falkenhorst',full:'Viktor Falkenhorst',color:'#ff5a4f',icon:'🦅',look:{sex:'m',Head:'suit',Body:'suit',Legs:'suit',Feet:'suit',colors:{1:'#d9d9dc',3:'#c9c9cc',8:'#20222b',13:'#20222b'}},
+    bio:'Patriarch. Ihm gehört die halbe Stadt. Die andere Hälfte schuldet ihm Miete.'},
+  bronko:{name:'Bronko',full:'Bronko',color:'#c9b79c',icon:'🔩'},
+  radio:{name:'Radio Varro',color:'#ffffff',icon:'📻'},
+  thug:{name:'Geldeintreiber',color:'#d9d9d9',icon:'👊'},guard:{name:'Wachmann',color:'#d9d9d9',icon:'🔦'},cop:{name:'Polizei',color:'#6ea8ff',icon:'🚓'},
+  guest:{name:'Kundin',color:'#d9d9d9',icon:'🍔'},debtor:{name:'Schuldner',color:'#d9d9d9',icon:'💸'},vip:{name:'Donna Benedetta',color:'#ffd86b',icon:'💎'},
+  foreman:{name:'Vorarbeiter Knut',color:'#d9d9d9',icon:'👷'},crew:{name:'Abrisstrupp',color:'#d9d9d9',icon:'🚧'},boss:{name:'Sicherheitschef Reuter',color:'#d9d9d9',icon:'🕶️'},
+};
+export const line=l=>{const c=CAST[l[0]]||{name:l[0]};return{who:c.name,text:l[1],color:c.color,portrait:c.portrait||null,icon:c.icon,id:l[0]}};

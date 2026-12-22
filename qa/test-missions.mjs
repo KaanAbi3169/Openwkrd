@@ -1,0 +1,34 @@
+// Autopilot: plays every story mission by satisfying each step in the world, fails + retries every phase once, checks clean-up and rewards.
+// usage: node qa/test-missions.mjs [id,id,...] [nofail]
+import {launch} from './lib.mjs';
+const only=(process.argv[2]||'').split(',').filter(x=>/^m\d/.test(x)),nofail=process.argv.includes('nofail');
+const g=await launch({q:'autodialog=1&nostory=1'});let bad=0;const t0=Date.now();
+await g.ev(()=>{const G=__G,V3=G.THREE.Vector3;
+  if(!G.vehicles.spawn('sedan',0,0,0)){ // vehicles module not there yet: tiny stand-in
+    console.warn('FAKE VEHICLES');const L=G.vehicles.list;Object.assign(G.vehicles,{models:{sedan:{},coupe:{},sport:{},truck:{},bus:{},limo:{},heli:{},boat:{},van:{},suv:{},wagon:{},hatchback:{},offroad:{},police:{},policesuv:{},bike1:{}},spawn(model,x,z,yaw,o={}){const v={model,yaw,speed:0,hx:1,hz:2.2,health:1000,maxHealth:1000,controls:{},occupants:[],wrecked:false,...o,pos:new V3(x,G.collision.groundAt(x,z),z),vel:new V3(),object:new G.THREE.Object3D(),damage(n){v.health-=n;if(v.health<=0)v.wrecked=true},honk(){},seatPos:(i,q)=>q.copy(v.pos),doorPos:(i,q)=>q.copy(v.pos)};L.push(v);return v},remove(v){v.removed=true;const i=L.indexOf(v);if(i>=0)L.splice(i,1)},repair(v){v.health=1000},near:(x,z,r,f)=>L.filter(v=>Math.hypot(v.pos.x-x,v.pos.z-z)<r&&(!f||f(v)))})}
+  else G.vehicles.list.length&&G.vehicles.remove(G.vehicles.list[G.vehicles.list.length-1]);
+  if(G.traffic)G.traffic.density=0;if(G.peds)G.peds.density=0;
+  const P=G.player,M=G.missions,put=(v,q,y)=>{v.pos.x=q.x;v.pos.z=q.z;v.pos.y=y??Math.max(G.collision.groundAt(q.x,q.z),G.city.SEA)+.1;v.vel?.set?.(0,0,0);v.speed=0;if(v===P.vehicle)P.pos.copy(v.pos)};
+  const tp=q=>{if(P.vehicle)P.exitVehicle({instant:true});P.teleport(q.x,q.z,0,q.y)};
+  const S={goto(s){if(s.v){if(P.vehicle!==s.v){tp({x:s.v.pos.x+2,z:s.v.pos.z,y:s.v.pos.y});s.v.locked=false;P.enterVehicle(s.v,0,{instant:true})}put(s.v,s.p,s.p.y)}else if(s.car&&P.vehicle)put(P.vehicle,s.p);else tp(s.p)},
+    getIn(s){tp({x:s.v.pos.x+2,z:s.v.pos.z,y:s.v.pos.y});P.enterVehicle(s.v,0,{instant:true})},enter(s){if(!s.go){s.go=1;tp({x:s.b.door.x+Math.sin(s.b.door.yaw),z:s.b.door.z+Math.cos(s.b.door.yaw)});G.interiors.enter(s.b,{instant:true})}},leave(){G.interiors.exit({instant:true})},
+    use(s){if(Math.hypot(P.pos.x-s.p.x,P.pos.z-s.p.z)>1.5)tp(s.p);const o=G.interact.list.get(s.id);if(o&&(!o.when||o.when()))o.fn()},eliminate(s){for(const a of s.list){if(a._isVeh){a.damage?.(5000,P);if(a.health>0)a.health=0}else if(!a.dead){a.armor=0;a.invulnerable=false;G.combat.damage(a,9999,{by:P,type:'test'});if(!a.dead){G.actors.hurt?.(a,9999,{by:P})}}}},
+    collect(s){const l=s.pts.find(l=>!l.got);if(l){if(P.vehicle)put(P.vehicle,l.p,l.p.y);else tp(l.p)}},tail(s){const v=s.u.v,e=s.u.d.pts[s.u.d.pts.length-1];put(v,e);s.u.d.i=s.u.d.pts.length-1;if(P.vehicle)put(P.vehicle,{x:e.x+30,z:e.z});else tp({x:e.x+30,z:e.z})},
+    hunt(s){s.u.v.health=60;tpNear(s.u.v.pos)},footChase(s){tp(s.a.pos)},cops(){G.police.clear()},shake(s){for(const u of s.units)u.v.health=100},race(s){if(P.vehicle)put(P.vehicle,s.pts[Math.min(s.me.i,s.pts.length-1)])},heist(s){if(!s.go){s.go=1;setTimeout(()=>{G.bus.emit('heistPass',{});G.heists.abort?.('test')},0)}},shop(){G.state.spend(20,'t')},choice(s){s.solve?.(s.items[window.__pick||0])},dialog(){}};
+  const tpNear=q=>{if(P.vehicle)put(P.vehicle,{x:q.x+5,z:q.z});else tp({x:q.x+5,z:q.z})};
+  window.census=()=>({act:G.actors.list.filter(a=>a._mission).length,veh:G.vehicles.list.filter(a=>a._mission).length,marks:[...(G.ui.map?.marks?.values()||[])].filter(m=>!m.name&&!m.group&&!/^Coup|Geldtransporter/.test(m.label||'')).length,inter:G.interiors.current?0:[...G.interact.list.values()].filter(o=>o.x<2000).length,lock:G.input.locked,inv:!!P.invulnerable,ctl:P.controllable!==false,bars:document.querySelectorAll('.mission-skip').length});
+  window.play=async(id,doFail,pick=0)=>{window.__pick=pick;G.state.d.cash=1e4;const c0=census(),cash0=G.state.funds(),log=[];const def=M.list.find(m=>m.id===id);const seen=new Set(),e0=G.errors.length;let res=null;const off=[G.bus.on('missionPass',e=>res={ok:true,rw:e.reward}),G.bus.on('missionFail',e=>{log.push('fail@'+M.run?.pi+':'+e.reason)})];
+    if(P.vehicle)P.exitVehicle({instant:true});if(!M.start(id,{force:true}))return{id,err:'start refused'};let n=0,idle=0;
+    while(!res&&n++<900){P.health=100;if(!P.vehicle)P.isDown=false;P.armor=100;G.sim(.34);await new Promise(r=>setTimeout(r,0));
+      if(!M.active){if(res)break;if(M.lastFailed&&!window.__mine){log.push('UNEXPECTED '+M.lastFailed.reason+' phase '+M.lastFailed.phase);if(++idle>4)break;M.retry();continue}}
+      window.__mine=false;const r=M.run;if(!r)continue;const pi=r.pi;if(doFail&&!seen.has(pi)&&r.t>1.2&&r.steps.size){seen.add(pi);M.fail('Test');await new Promise(r=>setTimeout(r,0));const c=census();if(c.act||c.veh||c.lock!==c0.lock||c.marks>c0.marks||c.inter>c0.inter)log.push('LEAK after fail in phase '+pi+' '+JSON.stringify([c0,c]));if(!M.retry())log.push('retry refused');window.__mine=true;if(M.run?.pi!==pi)log.push('wrong phase after retry');continue}
+      for(const s of[...r.steps]){try{(S[s.type]||(()=>log.push('no solver '+s.type)))(s)}catch(e){log.push('solver '+s.type+': '+(e.stack||e).slice(0,300))}}}
+    off.forEach(f=>f());const st=M.run?{phase:M.run.pi,obj:M.run.objText,steps:[...M.run.steps].map(s=>s.type),t:M.run.t}:null;if(!res){M.abort()}M.flush();if(P.vehicle)P.exitVehicle({instant:true});M.flush();if(G.interiors.current)G.interiors.exit({instant:true});for(let i=0;i<4;i++){G.sim(.3);await new Promise(r=>setTimeout(r,5))}
+    const extra=G.vehicles.list.filter(v=>v._mission);extra.forEach(v=>G.vehicles.remove(v));const c1=census();const paid=G.state.funds()-cash0;return{id,title:def.title,ok:!!res,paid,want:res?.rw?.cash||0,n,log,st,c0,c1,errs:G.errors.slice(e0).map(e=>e.slice(0,500))}};
+});
+const ids=await g.ev(()=>__G.missions.list.map(m=>m.id));const res=[];
+for(const id of ids){if(only.length&&!only.includes(id))continue;const r=await g.ev(([i,f])=>play(i,f),[id,!nofail]);res.push(r);
+  const leak=r.ok&&(r.c1.act||r.c1.veh||r.c1.lock!==r.c0.lock||r.c1.marks>r.c0.marks||r.c1.inter>r.c0.inter||r.c1.inv||!r.c1.ctl||r.c1.bars);const f=!r.ok||r.paid<r.want||r.log.some(l=>!/:Test$/.test(l))||r.errs?.length||leak;if(f)bad++;
+  console.log((f?'FAIL ':'ok   ')+id+' '+r.title+'  $'+r.paid+' ticks '+r.n+(f?'\n   '+JSON.stringify({err:r.err,log:r.log?.slice(0,9),st:r.st,errs:r.errs?.slice(0,4),c0:r.c0,c1:r.c1}):''))}
+const all=await g.ev(()=>__G.errors.slice(0,8).map(e=>e.slice(0,300)));if(all.length)console.log('G.errors',all);
+console.log(bad?bad+' FAILED':'ALL PASSED',Date.now()-t0+'ms');g.logs.filter(l=>!/404/.test(l)).slice(0,8).forEach(l=>console.log(l.slice(0,300)));await g.close();process.exit(bad?1:0);

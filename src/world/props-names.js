@@ -1,0 +1,3 @@
+// Street names: one per grid line. V = avenues (city.XS), H = cross streets north to south (city.ZS). Order is baked into assets/signs.webp (tools/build-signs.mjs).
+export const V_NAMES=['Westkai','Kesselavenue','Varro Avenue','Lichtavenue','Sternberg-Allee','Ostkai','Dockstraße','Lindenweg','Fuchssteig','Ostring'];
+export const H_NAMES=['Nordring','138. Straße','134. Straße','131. Straße','Parkrand Nord','110. Straße','96. Straße','81. Straße','Parkrand Süd','Kronenstraße','Neonmeile','42. Straße','14. Straße','Trödelstraße','Kesselgasse','Varrostraße','Marktgasse','Börsenstraße','Batteriestraße','Südkai'];

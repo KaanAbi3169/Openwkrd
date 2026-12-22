@@ -1,0 +1,22 @@
+// Prop catalogue. src: 'geo:<fn>' procedural (props-geo.js) or '<pack>:<mesh>'. dist = draw distance (m), box [hx,hz,h] = collision, m = mass kg,
+// knock: a car (or explosion) can tear it loose. v = minimum impact speed (m/s) to break it.
+const k=(src,dist,box,m,o={})=>({src,dist,box,m,knock:true,v:2.2,...o}),s=(src,dist,box,o={})=>({src,dist,box,m:0,knock:false,...o});
+export const TYPES={
+  lamp:k('geo:lamp',210,[.14,.14,8],150,{shadow:1,v:5}),lamp_old:k('geo:lamp_old',150,[.16,.16,4.4],90,{shadow:1,v:4}),
+  tl:k('geo:tl',190,[.16,.16,6],140,{shadow:1,v:5}),tl_arm:k('geo:tl_arm',210,[.18,.18,6],190,{shadow:1,v:5}),
+  pole:k('geo:pole',85,[.06,.06,2.7],18),namepole:k('geo:namepole',95,[.06,.06,3],22),
+  hydrant:k('geo:hydrant',70,[.18,.18,.8],70,{v:3}),bin:k('geo:bin',75,[.3,.3,.95],28),postbox:k('geo:postbox',80,[.31,.27,1.3],75),phonebox:k('geo:phonebox',110,[.5,.5,2.4],160,{v:4,shadow:1}),
+  atm:s('geo:atm',95,[.45,.33,2.1]),newsbox:k('geo:newsbox',70,[.26,.23,1.1],32,{tint:1}),bench:k('geo:bench',80,[.88,.3,.5],45),dumpster:k('geo:dumpster',110,[.98,.6,1.4],320,{tint:1,shadow:1,v:3}),
+  trashbags:k('geo:trashbags',70,null,14,{r:.6,half:[.7,.4,.35]}),bollard:k('geo:bollard',60,[.1,.1,.9],26,{v:3}),meter:k('geo:meter',60,[.1,.1,1.5],20),busstop:k('geo:busstop',130,[2,.12,2.4],420,{v:7,shadow:1,off:-.62}),
+  roofboard:s('geo:roofboard',340,null),billboard:s('geo:billboard',300,[2.8,.2,7.6],{shadow:1}),ledtower:s('geo:ledtower',400,[1.6,1.6,14],{shadow:1}),
+  container:s('geo:container',260,[1.22,3.03,2.6],{tint:1,shadow:1}),umbrella:k('geo:umbrella',120,null,9,{tint:1,shadow:1,r:.3,half:[.5,.5,1.2]}),lounger:k('geo:lounger',75,null,9,{tint:1,r:.5,half:[.32,.9,.3]}),
+  lifeguard:s('geo:lifeguard',220,[1.2,1.2,4.5],{shadow:1}),stall:k('geo:stall',120,[1.45,.95,2.4],130,{tint:1,shadow:1,v:3}),planter:k('geo:planter',75,[.5,.5,.6],240,{v:5}),pit:s('geo:pit',65,null),
+  railing:k('geo:railing',120,[1.5,.08,1.15],85,{v:7}),subway:s('geo:subway',130,null,{shadow:1}),hotdog:k('geo:hotdog',110,[.9,.5,1.5],120,{shadow:1,v:2.5}),steamstack:k('geo:steamstack',150,[.32,.32,2.9],48,{shadow:1}),
+  crane:s('geo:crane',460,null,{shadow:1}),fountain:s('geo:fountain',220,null,{shadow:1}),table:k('geo:table',70,[.5,.5,.75],26),statue:s('geo:statue',900,null,{shadow:1}),
+  cone:k('street:cone',75,null,4,{v:.5,r:.3,half:[.2,.2,.33]}),bicycle:k('street:bicycle',55,null,14,{tint:1,v:1,r:.7}),crate:k('street:crate',90,[.5,.5,1],38,{shadow:1}),pallet:k('street:pallet',60,null,18,{r:.7}),
+  boxes:k('street:boxes',65,null,10,{r:.6}),barrier:k('street:barrier',90,[.8,.25,.95],210,{v:5}),barrel:k('street:barrel',90,[.36,.36,1.05],45,{shadow:1}),tires:k('street:tires',60,null,24,{r:.6}),
+  planks:s('props:planks',60,null),pipes:s('props:pipes',80,[.5,1.9,.8]),wreck:s('props:wreck',110,[1,2.2,1.2],{shadow:1}),trash_open:k('props:trash_open',80,[.6,.6,1.3],190,{v:3}),debris:s('props:debris',60,null),
+  palm1:s('nature:palm1',75,[.17,.17,8],{veg:1,shadow:1,far:1}),palm2:s('nature:palm2',75,[.17,.17,6],{veg:1,shadow:1,far:1}),palm3:s('nature:palm3',60,null,{veg:1,far:1}),
+  tree1:s('nature:tree1',72,[.2,.2,5],{veg:1,shadow:1,far:1}),tree2:s('nature:tree2',72,[.18,.18,5],{veg:1,shadow:1,far:1}),pine:s('nature:pine',72,[.2,.2,6],{veg:1,shadow:1,far:1}),cypress:s('nature:cypress',72,[.3,.3,5],{veg:1,shadow:1,far:1}),
+  bush:s('nature:bush',60,null,{veg:1,shadow:1,far:1}),hedge:s('nature:hedge',95,[1,.35,1.05],{veg:1,shadow:1}),grass:s('nature:grass',42,null,{veg:1}),flower:s('nature:flower',46,null,{veg:1}),dune:s('nature:dune',55,null,{veg:1}),fern:s('nature:fern',42,null,{veg:1}),
+};

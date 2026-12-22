@@ -1,0 +1,7 @@
+<body style="margin:0"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><script type="module">
+// whole-file contact sheet: ?f=a,b,c (paths under raw/sfdl)
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(1500,1000);document.body.append(r.domElement);r.setScissorTest(true);
+const L=new URLSearchParams(location.search).get('f').split(','),cols=Math.ceil(Math.sqrt(L.length*1.4)),rows=Math.ceil(L.length/cols),w=1500/cols,h=1000/rows;
+for(let i=0;i<L.length;i++){const g=await new GLTFLoader().loadAsync('/raw/sfdl/'+L[i]+'.glb');const s=new T.Scene();s.background=new T.Color(0x99a4b0);s.add(new T.HemisphereLight(0xffffff,0x666666,2.4));const d=new T.DirectionalLight(0xffffff,2.5);d.position.set(3,5,4);s.add(d,g.scene);const b=new T.Box3().setFromObject(g.scene),c=b.getCenter(new T.Vector3()),S=b.getSize(new T.Vector3()),R=S.length()/2;const cam=new T.PerspectiveCamera(30,w/h,R/50,R*20);cam.position.copy(c).add(new T.Vector3(.6,.7,.8).multiplyScalar(R*3.1));cam.lookAt(c);const x=(i%cols)*w,y=1000-h*(Math.floor(i/cols)+1);r.setViewport(x,y,w,h);r.setScissor(x,y,w,h);r.render(s,cam);
+const e=document.createElement('div');e.textContent=L[i]+' '+S.toArray().map(v=>v.toFixed(1));e.style.cssText=`position:absolute;left:${x+3}px;top:${1000-y-h+2}px;font:11px sans-serif`;document.body.append(e)}window.ready=1</script></body>

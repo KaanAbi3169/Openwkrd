@@ -1,0 +1,6 @@
+// Sign, decal, graffiti + billboard atlases -> assets/signs.webp, billboards.webp, signs.json (rects in uv units). usage: node tools/build-signs.mjs
+import sharp from 'sharp';import fs from 'fs';import {createRequire} from 'module';import {serve} from './serve.mjs';import {V_NAMES,H_NAMES} from '../src/world/props-names.js';
+const {chromium}=createRequire(import.meta.url)('playwright');const s=await serve(0);const b=await chromium.launch();const p=await b.newPage();p.on('pageerror',e=>console.log('PAGE',e.message));
+await p.goto(`http://localhost:${s.port}/tools/signs.html`);await p.waitForFunction(()=>window.ready);const o=await p.evaluate(x=>window.run(x),[...V_NAMES,...H_NAMES]);await b.close();s.close();
+const w=(d,f,q)=>sharp(Buffer.from(d,'base64'),{raw:{width:1024,height:1024,channels:4}}).webp({quality:q,alphaQuality:85,exact:true}).toFile('assets/'+f);await w(o.signs,'signs.webp',80);await w(o.boards,'billboards.webp',80);
+fs.writeFileSync('assets/signs.json',JSON.stringify(Object.fromEntries(Object.entries(o.reg).map(([k,r])=>[k,r.map(x=>+(x/1024).toFixed(5))]))));for(const f of['signs.webp','billboards.webp','signs.json'])console.log(f,fs.statSync('assets/'+f).size>>10,'k');

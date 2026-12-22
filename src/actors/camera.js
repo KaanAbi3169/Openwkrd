@@ -1,3 +1,117 @@
-// PLACEHOLDER – replaced by the owning agent (docs/CONTRACT.md)
-import {STUBS} from '../stubs.js';
-export default STUBS.camera;
+// Third-person camera. Modes: foot | aim | scope | vehicle | death | cut. Positive pitch = camera above, looking down.
+// API: yaw pitch mode shake(0..1) dip(m) cut({pos,look,fov,dur,ease})->Promise release(dur) setTarget(actor|{pos}|null,{dist,height}) snap() deathCam(killer)
+import * as THREE from 'three';
+import {clamp,damp,lerp,wrap,smooth} from '../core/util.js';
+
+const EASE={linear:t=>t,inout:t=>t*t*(3-2*t),in:t=>t*t,out:t=>1-(1-t)*(1-t)};
+const vec=(p,o)=>p.isVector3?o.copy(p):Array.isArray(p)?o.set(p[0],p[1],p[2]):o.set(p.x,p.y??0,p.z);
+
+export default function create(G){
+  const cam=G.camera3,I=G.input;cam.rotation.order='YXZ';
+  const piv=new THREE.Vector3(),pos=new THREE.Vector3(),want=new THREE.Vector3(),look=new THREE.Vector3(),V=new THREE.Vector3(),q=new THREE.Quaternion(),M=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0);
+  let dist=4.2,side=.35,height=1.55,fov=60,trauma=0,dipV=0,t=0,manual=0,ready=false,back=false,scopeEl=null,scopeOn=false,aimIn=0,lastAim=null,target=null,topt={},death=null,vehYaw=0,wasVeh=null,shoulder=1,occl=1e9,blend=0;
+  const bP=new THREE.Vector3(),bQ=new THREE.Quaternion();
+  const cut={on:false,t:0,dur:0,p0:new THREE.Vector3(),l0:new THREE.Vector3(),p1:new THREE.Vector3(),l1:new THREE.Vector3(),f0:60,f1:60,ease:EASE.inout,done:null};
+  // thin poles, signs and bins must not make the camera jump
+  const solid=b=>!(b.hx<.35&&b.hz<.35)&&b.tag!=='nocam'&&b.tag!=='glass'&&b.y1-b.y0>.5;
+  const ray=(o,dx,dy,dz,max)=>{const r=G.collision.raycast(o.x,o.y,o.z,dx,dy,dz,max,solid);return r?r.t:max};
+  /** free distance from o along d (unit) for a small lens sphere: centre ray plus four feelers */
+  function freeDist(o,dx,dy,dz,max){let d=ray(o,dx,dy,dz,max+.25)-.25;const l=Math.hypot(dx,dz)||1,rx=-dz/l,rz=dx/l,w=.24;
+    for(let i=0;i<4;i++){const a=i<2?(i?w:-w):0,b=i>1?(i>2?w:-w):0;const tx=dx*max+rx*a,ty=dy*max+b,tz=dz*max+rz*a,n=Math.hypot(tx,ty,tz);d=Math.min(d,ray(o,tx/n,ty/n,tz/n,max+.12)-.12)}return Math.max(.12,d)}
+  /** keep landscape FOV, widen the vertical one in portrait so the scene is not a slit */
+  const fitFov=f=>{const a=cam.aspect||1.7;if(a>=1.2)return f;const h=2*Math.atan(Math.tan(f*Math.PI/360)*1.2);return Math.min(86,2*Math.atan(Math.tan(h/2)/a*.8)*180/Math.PI)};
+  function setScope(on){if(on===scopeOn)return;scopeOn=on;G.bus.emit('scope',{on});if(G.ui?.scope){G.ui.scope(on);return}
+    if(!scopeEl&&on){scopeEl=document.createElement('div');scopeEl.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 43vmin,#050506 43.6vmin,#050506 100%)';
+      scopeEl.innerHTML='<i style="position:absolute;left:calc(50% - 43vmin);width:86vmin;top:50%;height:1px;background:#0a0a0acc"></i><i style="position:absolute;top:calc(50% - 43vmin);height:86vmin;left:50%;width:1px;background:#0a0a0acc"></i><i style="position:absolute;left:calc(50% - 2px);top:calc(50% - 2px);width:5px;height:5px;border-radius:9px;background:#ff3b30"></i>';G.uiRoot.prepend(scopeEl)}
+    if(scopeEl)scopeEl.style.display=on?'':'none'}
+
+  function readLook(dt){const s=G.state.d.settings,k=(s.sens||1)*(fov/60)*(C.mode==='aim'?.8:1),dx=I.look.dx*k,dy=I.look.dy*k*(s.invertY?-1:1);
+    if(dx||dy){C.yaw=wrap(C.yaw-dx);C.pitch+=dy;manual=C.mode==='vehicle'?1.7:1.4;aimIn=0}else manual=Math.max(0,manual-dt);return Math.hypot(dx,dy)}
+
+  // ground below the lens; under a bridge the deck is not the ground
+  const under=p=>{const y=G.collision.groundAt(p.x,p.z);if(y>p.y+3&&p.x<2900&&G.city.baseHeight){const b=G.city.baseHeight(p.x,p.z);if(b<y-3)return b}return y};
+  function place(dt){ // apply cam from pivot + yaw/pitch/dist/side
+    const y=C.yaw+(back?Math.PI:0),p=C.pitch,sy=Math.sin(y),cy=Math.cos(y),cp=Math.cos(p),sp=Math.sin(p);
+    // shoulder shift, itself blocked by walls
+    let sx=side*shoulder;if(Math.abs(sx)>.02){const sg=Math.sign(sx),f=ray(piv,-cy*sg,0,sy*sg,Math.abs(sx)+.22)-.22;sx=sg*clamp(f,0,Math.abs(sx))}
+    want.set(piv.x-cy*sx,piv.y,piv.z+sy*sx);
+    const dx=-sy*cp,dy=sp,dz=-cy*cp,free=freeDist(want,dx,dy,dz,dist);
+    if(!ready||free<occl)occl=ready?damp(occl,free,occl-free>.5?45:28,dt):free;else occl=damp(occl,free,4.5,dt);
+    const d=Math.min(occl,free+.05,dist);
+    pos.set(want.x+dx*d,want.y+dy*d,want.z+dz*d);
+    const g=under(pos)+.28;let lift=0;if(pos.y<g){lift=g-pos.y;pos.y=g}
+    if(pos.x<2900){const w=(G.terrain?.waterHeight?.(pos.x,pos.z)??G.city.SEA)+.3;if(pos.y<w){lift+=w-pos.y;pos.y=w}}
+    cam.position.copy(pos);cam.rotation.set(-p-Math.atan2(lift*.6,Math.max(1,d)),wrap(y+Math.PI),0);
+    C.free=d;ready=true}
+  function finish(dt,f,k=8){fov=damp(fov,f,k,dt);
+    if(blend>0){blend=Math.max(0,blend-dt/.45);const e=EASE.inout(blend);cam.position.lerp(bP,e);cam.quaternion.slerp(bQ,e)}
+    // shake: rotational, squared trauma, smooth noise
+    if(trauma>0){const s=trauma*trauma,n=(a,b)=>Math.sin(t*a+b)*.6+Math.sin(t*a*1.7+b*3.1)*.4;cam.rotateZ(n(31,1)*s*.07);cam.rotateX(n(37,4)*s*.055);cam.rotateY(n(29,7)*s*.055);trauma=Math.max(0,trauma-dt*1.5)}
+    const ff=fitFov(fov);if(Math.abs(cam.fov-ff)>.02){cam.fov=ff;cam.updateProjectionMatrix()}}
+  const startBlend=()=>{if(ready&&!cut.on){blend=1;bP.copy(cam.position);bQ.copy(cam.quaternion)}};
+
+  function foot(dt,a){const s=G.state.d.settings,inside=!!G.interiors?.current,aim=!!a.aiming,scoped=!!a.scoped,sprint=a.sprinting&&a.speed>5;
+    const m=scoped?'scope':aim?'aim':'foot';if(m!==C.mode){if(C.mode==='vehicle'){occl=1.5;startBlend()}C.mode=m;if(m!=='foot'){lastAim=null}}
+    shoulder=s.lefty?-1:1;const moved=readLook(dt);
+    C.pitch=clamp(C.pitch,-1.05,1.2);
+    // aim magnetism for touch: strong while snapping on, then soft; any look input wins
+    if(aim&&!scoped&&a.autoAim&&I.lastDevice!=='kb'&&moved<.02*dt*60){if(a.autoAim!==lastAim){lastAim=a.autoAim;aimIn=.4}G.actors.bodyPos(a.autoAim,V);V.sub(cam.position);const ty=Math.atan2(V.x,V.z),tp=-Math.atan2(V.y,Math.hypot(V.x,V.z));const k=aimIn>0?11:3.2;aimIn=Math.max(0,aimIn-dt);const e=1-Math.exp(-k*dt);C.yaw=wrap(C.yaw+wrap(ty-C.yaw)*e);C.pitch+=(clamp(tp,-1,1.1)-C.pitch)*e}
+    else if(!aim&&!manual&&a.speed>1.2&&!a.lock&&!a.dead){ // gentle drift behind the runner
+      const r=wrap(a.yaw-C.yaw),k=(I.lastDevice==='kb'?.35:1)*(sprint?1.5:1);C.yaw=wrap(C.yaw+Math.sin(r)*k*dt*clamp(a.speed/5));C.pitch=damp(C.pitch,.16,.5*k,dt)}
+    else if(a.lock&&!manual){const r=wrap(Math.atan2(a.lock.pos.x-a.pos.x,a.lock.pos.z-a.pos.z)-C.yaw);if(Math.abs(r)>.5)C.yaw=wrap(C.yaw+r*1.6*dt)}
+    back=I.is('lookback')&&!aim;
+    if(scoped){piv.set(a.pos.x+Math.sin(C.yaw)*.25,a.pos.y+(a.crouch?1.1:1.62),a.pos.z+Math.cos(C.yaw)*.25);cam.position.copy(piv);const sw=.0022;cam.rotation.set(-C.pitch+Math.sin(t*1.1)*sw,wrap(C.yaw+Math.PI+Math.sin(t*.7)*sw),0);a.object.visible=false;occl=.4;setScope(true);finish(dt,C.scopeFov,14);return}
+    setScope(false);
+    const hd=a.swimming?1.75:a.isDown?.8:a.crouch?1.12:inside?1.5:1.58;height=damp(height,hd,9,dt);dipV=damp(dipV,0,7,dt);
+    let rise=0;if(a.camRise&&a.motion&&G.time<a.camRise.t+a.camRise.dur+.3){const r=a.camRise;rise=EASE.inout(clamp((G.time-r.t)/r.dur))*r.h}const tx=a.pos.x,ty=a.pos.y+a.stepOff+rise+height-dipV,tz=a.pos.z;
+    if(!ready||Math.abs(piv.x-tx)+Math.abs(piv.z-tz)>7)piv.set(tx,ty,tz);else{piv.x=damp(piv.x,tx,24,dt);piv.z=damp(piv.z,tz,24,dt);piv.y=damp(piv.y,ty,a.grounded?13:22,dt)}
+    dist=damp(dist,aim?(inside?1.55:1.95):inside?2.7:sprint?4.9:a.swimming?4.8:4.2,aim?13:6,dt);side=damp(side,aim?.58:inside?.3:.32,aim?13:6,dt);
+    place(dt);if(C.free<.75)a.object.visible=false;
+    finish(dt,aim?(G.combat?.weapons?.[a.weapon]?.zoom||44):inside?64:sprint?68:60,aim?13:6)}
+
+  function vehicle(dt,a){const v=a.vehicle;if(C.mode!=='vehicle'||wasVeh!==v){startBlend();if(wasVeh!==v)vehYaw=v.yaw;C.mode='vehicle';wasVeh=v;setScope(false)}
+    const sp=v.speed||0,as=Math.abs(sp),big=clamp((v.hz-2)/3,0,2.2),air=v.model==='heli',bike=v.hx<.6,boat=v.model==='boat';shoulder=1;
+    const moved=readLook(dt);C.pitch=clamp(C.pitch,air?-.7:-.35,1.15);
+    const aiming=(I.is('aim')||I.is('fire'))&&a.autoAim;
+    if(aiming&&!manual){G.actors.bodyPos(a.autoAim,V);const r=wrap(Math.atan2(V.x-cam.position.x,V.z-cam.position.z)-C.yaw);C.yaw=wrap(C.yaw+r*(1-Math.exp(-3*dt)))}
+    else if(manual<=0||(as>9&&manual<.7&&!moved)){ // settle behind: blend of heading and travel direction
+      let h=v.yaw;if(sp>4&&v.vel){const r=wrap(Math.atan2(v.vel.x,v.vel.z)-v.yaw);h=v.yaw+clamp(r,-.6,.6)*.55}
+      const st=(v.controls?.steer||0);h-=0*st;const k=as<1.2?(vehT<1.2?2.5:.0):lerp(1.4,4.4,clamp(as/18));C.yaw=wrap(C.yaw+wrap(h-C.yaw)*(1-Math.exp(-k*dt)));if(as>1.2||vehT<1.2)C.pitch=damp(C.pitch,(air?.2:.17)+big*.03,1.8,dt)}
+    vehT+=dt;back=I.is('lookback');
+    const vh=v.height||v.h||1.45,f=clamp(as/50),la=Math.min(1.7,as*.05)*Math.sign(sp||1);height=damp(height,vh*.55+.62+big*.35,6,dt);dipV=damp(dipV,0,7,dt);
+    const tx=v.pos.x+Math.sin(v.yaw)*la*(back?-1:1),ty=v.pos.y+height-dipV,tz=v.pos.z+Math.cos(v.yaw)*la*(back?-1:1);
+    if(!ready||Math.abs(piv.x-tx)+Math.abs(piv.z-tz)>14)piv.set(tx,ty,tz);else{piv.x=damp(piv.x,tx,32,dt);piv.z=damp(piv.z,tz,32,dt);piv.y=damp(piv.y,ty,11,dt)}
+    // compensate the follow lag so the car never outruns the lens
+    dist=damp(dist,(air?9.5:boat?8.5:bike?4.4:3.1+v.hz*1.45)+big*1.4+f*1.1,4,dt);side=damp(side,0,8,dt);
+    if(as>30)trauma=Math.max(trauma,clamp((as-30)*.006,0,.2));
+    place(dt);finish(dt,61+17*smooth(6,52,as)+(v.nitroActive?7:0),4)}
+  let vehT=0;
+
+  function deathView(dt,a){C.mode='death';setScope(false);death.t+=dt/Math.max(.05,G.timeScale||1);const e=death.t;C.yaw=wrap(C.yaw+.1*dt/Math.max(.05,G.timeScale||1));C.pitch=damp(C.pitch,.5,1.2,dt/Math.max(.05,G.timeScale||1));back=false;
+    const y=a.pos.y+.5;if(!ready)piv.set(a.pos.x,y,a.pos.z);piv.x=damp(piv.x,a.pos.x,10,dt);piv.y=damp(piv.y,y+1.15,6,dt);piv.z=damp(piv.z,a.pos.z,10,dt);dist=lerp(2.9,6.2,EASE.out(clamp(e/4)));side=damp(side,0,5,dt);place(dt);finish(dt,52,4)}
+
+  function follow(dt,o){const p=o.pos||o;C.mode='target';readLook(dt);C.pitch=clamp(C.pitch,-.4,1.2);setScope(false);back=false;const ty=p.y+(topt.height??1.4);if(!ready||piv.distanceToSquared(V.set(p.x,ty,p.z))>200)piv.copy(V);else piv.set(damp(piv.x,p.x,20,dt),damp(piv.y,ty,12,dt),damp(piv.z,p.z,20,dt));if(!manual&&o.yaw!=null&&(o.speed||0)>1)C.yaw=wrap(C.yaw+wrap(o.yaw-C.yaw)*(1-Math.exp(-2*dt)));dist=damp(dist,topt.dist??(o.hz?3.1+o.hz*1.45:4.2),5,dt);side=damp(side,0,5,dt);place(dt);finish(dt,topt.fov??58)}
+
+  function stepCut(dt){C.mode='cut';setScope(false);cut.t+=dt;const u=cut.dur>0?clamp(cut.t/cut.dur):1,e=cut.ease(u);pos.lerpVectors(cut.p0,cut.p1,e);look.lerpVectors(cut.l0,cut.l1,e);const g=G.collision.groundAt(pos.x,pos.z)+.2;if(pos.y<g)pos.y=g;
+    cam.position.copy(pos);M.lookAt(pos,look,UP);cam.quaternion.setFromRotationMatrix(M);fov=lerp(cut.f0,cut.f1,e);ready=false;blend=0;finish(dt,fov,60);if(u>=1&&cut.done){const f=cut.done;cut.done=null;f()}}
+
+  G.bus.on('vehicleHit',e=>{const v=G.player?.vehicle;if(e&&v&&e.vehicle===v&&!e.actor)C.shake(clamp((e.impulse||0)*.035,0,.75))});
+  G.bus.on('enterVehicle',()=>{vehT=0;manual=0});
+
+  const C={syncsSeats:true,yaw:0,pitch:.16,mode:'foot',free:4,scopeFov:16,get fov(){return fov},
+    shake(n){trauma=clamp(trauma+(n||0),0,1)},dip(m){dipV=Math.min(.5,dipV+m)},
+    /** cinematic move from the current view (or cut instantly with dur 0). Holds until the next cut() or release(). */
+    cut({pos:p,look:l,fov:f,dur=0,ease='inout'}={}){const first=!cut.on;if(cut.done){const d=cut.done;cut.done=null;d()}
+      if(first){cut.p0.copy(cam.position);cam.getWorldDirection(V);cut.l0.copy(cam.position).addScaledVector(V,8)}else{cut.p0.copy(pos);cut.l0.copy(look)}
+      if(p)vec(p,cut.p1);else cut.p1.copy(cut.p0);if(l)vec(l,cut.l1);else cut.l1.copy(cut.l0);cut.f0=fov;cut.f1=f||fov;cut.t=0;cut.dur=dur;cut.ease=typeof ease==='function'?ease:EASE[ease]||EASE.inout;cut.on=true;
+      return new Promise(r=>{cut.done=r;if(!(dur>0)){pos.copy(cut.p1);look.copy(cut.l1)}})},
+    /** back to gameplay; smooth=true glides instead of cutting */
+    release(smooth_=false){const was=cut.on;cut.on=false;if(cut.done){const d=cut.done;cut.done=null;d()}target=null;death=null;if(was){ready=false;if(smooth_===true){blend=1;bP.copy(cam.position);bQ.copy(cam.quaternion)}}},
+    setTarget(o,opts={}){target=o&&o!==G.player?o:null;topt=opts;if(o&&o.yaw!=null)C.yaw=o.yaw},
+    snap(){ready=false;occl=1e9;blend=0;manual=0;const p=G.player;if(p){C.yaw=p.yaw;C.pitch=.16;wasVeh=null}},
+    deathCam(by){death={t:0};if(by&&by.pos&&by!==G.player){C.yaw=Math.atan2(G.player.pos.x-by.pos.x,G.player.pos.z-by.pos.z)+Math.PI+.35}C.pitch=.12;occl=3},
+    lateUpdate(dt){t+=dt;try{G.actors.syncSeats?.(dt)}catch(e){console.error('[seats]',e)}const a=G.player;if(!a)return;if(cut.on){stepCut(dt);return}if(target){follow(dt,target);return}if(death){deathView(dt,a);return}if(a.vehicle)vehicle(dt,a);else{if(wasVeh){wasVeh=null}foot(dt,a)}},
+    always(dt){if(G.paused&&cut.on){t+=dt;stepCut(dt)}},
+    onStart(){cut.on=false;target=null;death=null;C.snap();C.lateUpdate(1/60)},
+  };
+  return C}

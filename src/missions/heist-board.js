@@ -1,0 +1,50 @@
+// Planning board + result sheets (DOM). board(G,H) resolves with the player's decision.
+import {kit} from './heist-kit.js';
+import {h,addCSS,mount} from './heist-mini.js';
+import {BANKS,APPROACH,CREW,ROLE,PREP,MASKS,LOOT} from './heist-data.js';
+import {clamp} from '../core/util.js';
+const CSS=`
+.pb{position:fixed;inset:0;z-index:58;background:#1b1a17;color:var(--ink,#f3efe6);font-family:var(--body,system-ui,sans-serif);display:grid;grid-template:auto 1fr auto/196px 1fr;pointer-events:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+.pb *,.rs *{box-sizing:border-box}.pb button,.rs button{font:inherit;color:inherit;border:0;text-align:left;cursor:pointer;touch-action:manipulation}
+.pb-h{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:8px 14px;background:#0f0f0e}.pb-h b{font:900 28px/.95 var(--disp,Impact,sans-serif);flex:1}.pb-h i{font-style:normal;font-size:14px;color:#a9a69d}
+.pb-x{width:44px;height:44px;border-radius:8px;background:#2b2a27!important;text-align:center!important;font-size:19px!important;padding:0;flex:none}
+.pb-b{background:#141412;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:auto;overscroll-behavior:contain}
+.pb-b button{border-radius:8px;padding:9px 11px;background:#24231f;min-height:58px;position:relative}.pb-b button.on{background:var(--gold,#ffb21a);color:#17130a}.pb-b b{display:block;font:800 19px/1 var(--disp,sans-serif)}.pb-b span{font-size:13px;line-height:1.2;display:block;margin-top:3px;opacity:.85}.pb-b button.lk:not(.on){color:#8b877c}
+.pb-m{overflow:auto;padding:10px 14px 14px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.pb-m p{margin:0 0 10px;font-size:15px;line-height:1.35;color:#d3cec1;max-width:62ch}
+.pb-m h4{margin:14px 0 6px;font:800 19px/1 var(--disp,sans-serif);color:var(--ink,#f3efe6)}
+.pb-g{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(172px,1fr))}
+.pb-c{border-radius:8px;background:#2a2925;padding:9px 11px;min-height:62px;display:block;width:100%;border:2px solid transparent!important}.pb-c b{display:block;font:800 18px/1.05 var(--disp,sans-serif)}.pb-c span{display:block;font-size:13px;line-height:1.25;color:#bdb8aa;margin-top:3px}.pb-c.on{border-color:var(--gold,#ffb21a)!important;background:#38321f}.pb-c.ok{border-color:#2f7d47!important}.pb-c.ok b:after{content:" ✓";color:var(--green,#34c759)}.pb-c:disabled{opacity:.5}
+.pb-c em{font-style:normal;float:right;font:800 16px/1.1 var(--disp,sans-serif);color:var(--gold,#ffb21a);margin-left:8px}
+.pb-s{display:inline-flex;gap:3px;margin-top:5px}.pb-s u{width:20px;height:6px;border-radius:2px;background:#4a483f}.pb-s u.f{background:var(--gold,#ffb21a)}
+.pb-k{display:flex;gap:7px;flex-wrap:wrap}.pb-k button{min-height:44px;border-radius:8px;background:#2a2925;padding:6px 12px 6px 7px;display:flex;gap:8px;align-items:center;font-size:15px;border:2px solid transparent!important}.pb-k button.on{border-color:var(--gold,#ffb21a)!important}.pb-k i{width:26px;height:28px;border-radius:12px 12px 14px 14px;display:block;position:relative}.pb-k i:before,.pb-k i:after{content:"";position:absolute;top:10px;width:7px;height:5px;border-radius:50%;background:#0a0a0a}.pb-k i:before{left:4px;background:#fff;box-shadow:11px 0 0 #fff}.pb-k i:after{display:none}
+.pb-f{grid-column:1/3;background:#0f0f0e;display:flex;gap:16px;align-items:center;padding:8px 14px}.pb-f div{line-height:1.1}.pb-f small{display:block;font-size:13px;color:#a9a69d}.pb-f b{font:900 23px/1 var(--disp,sans-serif)}.pb-f s{flex:1}
+.pb-go{min-height:50px;border-radius:9px;background:var(--gold,#ffb21a)!important;color:#17130a!important;font:900 22px/1 var(--disp,sans-serif)!important;padding:0 22px!important;box-shadow:0 4px 0 #9a6500}.pb-go:disabled{background:#3a382f!important;color:#97917f!important;box-shadow:none}
+.rs{position:fixed;inset:0;z-index:59;display:flex;align-items:center;justify-content:center;background:rgba(6,6,7,.72);pointer-events:auto;font-family:var(--body,system-ui,sans-serif);color:#1d1b16;padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))}
+.rs-p{background:#efe9da;width:min(100%,420px);max-height:100%;overflow:auto;border-radius:4px;padding:14px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.6);clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),97% 100%,94% calc(100% - 7px),91% 100%,88% calc(100% - 7px),85% 100%,82% calc(100% - 7px),79% 100%,76% calc(100% - 7px),73% 100%,70% calc(100% - 7px),67% 100%,64% calc(100% - 7px),61% 100%,58% calc(100% - 7px),55% 100%,52% calc(100% - 7px),49% 100%,46% calc(100% - 7px),43% 100%,40% calc(100% - 7px),37% 100%,34% calc(100% - 7px),31% 100%,28% calc(100% - 7px),25% 100%,22% calc(100% - 7px),19% 100%,16% calc(100% - 7px),13% 100%,10% calc(100% - 7px),7% 100%,4% calc(100% - 7px),0 100%)}
+.rs-p b.t{display:block;font:900 27px/1 var(--disp,sans-serif)}.rs-p span.s{font-size:14px;color:#5c574a;display:block;margin:2px 0 8px}
+.rs-r{display:flex;gap:10px;justify-content:space-between;font-size:16px;line-height:1.3;padding:4px 0;font-variant-numeric:tabular-nums;border-bottom:1px dotted #a79f8b}.rs-r.me{background:#ffd98a;margin:0 -8px;padding:4px 8px;font-weight:700}.rs-r.sum{border:0;font:900 26px/1.1 var(--disp,sans-serif);padding-top:9px}.rs-r .n{color:#a3271d}
+.rs-p button{width:100%;min-height:48px;margin:10px 0 8px;border-radius:8px;background:#1d1b16;color:#efe9da;text-align:center!important;font:900 20px/1 var(--disp,sans-serif)}
+@media (orientation:portrait){.pb{grid-template:auto auto 1fr auto/1fr}.pb-h,.pb-f{grid-column:1}.pb-b{flex-direction:row;overflow-x:auto}.pb-b button{min-width:150px}.pb-f{flex-wrap:wrap;gap:8px 18px}.pb-f s{display:none}.pb-go{width:100%;text-align:center!important}.pb-h b{font-size:26px}}
+@media (max-height:420px){.pb-h{padding:5px 14px}.pb-f{padding:5px 14px}.rs-p{padding:10px 16px 14px}.rs-r{font-size:15px;padding:2px 0}}`;
+
+export function board(G,H,startKey){const K=kit(G),money=K.money;addCSS('pb-css',CSS);return new Promise(res=>{
+  let i=Math.max(0,BANKS.findIndex(b=>b.key===startKey));if(!startKey)for(let n=2;n>=0;n--)if(H.unlocked(BANKS[n])){i=n;break}
+  const el=h('div',{class:'pb'});let close=()=>{};const end=v=>{close();res(v)};
+  const draw=()=>{const B=BANKS[i],P=H.plan(B),pr=H.prep(B),open=H.unlocked(B),cd=H.cooldown(B);const st=el.querySelector('.pb-m')?.scrollTop||0;el.textContent='';
+    el.append(h('div',{class:'pb-h'},h('b',{text:'Coup planen'}),h('i',{text:'Kasse '+money(G.state.funds())}),h('button',{class:'pb-x',text:'✕','aria-label':'Schließen',on:{click:()=>end(null)}})));
+    el.append(h('div',{class:'pb-b'},BANKS.map((b,n)=>h('button',{class:(n===i?'on ':'')+(H.unlocked(b)?'':'lk'),on:{click:()=>{i=n;draw();K.sfx('ui_tap')}}},h('b',{text:b.name}),h('span',{text:!H.unlocked(b)?'Gesperrt':H.cooldown(b)>0?`Zu heiß: ${Math.ceil(H.cooldown(b))} T.`:'bis '+money(H.maxTake(b))})))));
+    const m=h('div',{class:'pb-m'});m.append(h('p',{text:B.flavor}));
+    if(!open)m.append(h('p',{text:`Dafür kennt dich noch niemand. Verdiene insgesamt ${money(B.unlock)}${B.tier?` und räum vorher die ${BANKS[B.tier-1].name} aus`:''}. Stand: ${money(G.state.d.earned)}.`}));
+    else{
+      m.append(h('h4',{text:'Vorgehen'}),h('div',{class:'pb-g'},Object.entries(APPROACH).map(([k,a])=>{const bad=a.need&&!pr[a.need];return h('button',{class:'pb-c '+(P.approach===k?'on':''),disabled:bad,on:{click:()=>{P.approach=k;K.sfx('ui_tap');draw()}}},h('b',{text:a.name}),h('span',{text:bad?'Erst Uniformen organisieren.':a.sub}))})));
+      m.append(h('h4',{text:'Vorbereitung'}),h('div',{class:'pb-g'},Object.entries(PREP).map(([k,a])=>h('button',{class:'pb-c '+(pr[k]?'ok':''),disabled:!!pr[k],on:{click:()=>end({action:'prep',bank:B,kind:k})}},h('em',{text:pr[k]?'':'Los'}),h('b',{text:pr[k]?a.done:a.name}),h('span',{text:a.sub})))));
+      m.append(h('h4',{text:'Crew'}),h('div',{class:'pb-g'},CREW.map(c=>h('button',{class:'pb-c '+(P.crew.includes(c.id)?'on':''),on:{click:()=>{const had=P.crew.includes(c.id);P.crew=P.crew.filter(q=>CREW.find(x=>x.id===q).role!==c.role);if(!had)P.crew.push(c.id);K.sfx('ui_tap');draw()}}},h('em',{text:c.cut+' %'}),h('b',{text:c.name}),h('span',{text:ROLE[c.role]+'. '+c.bio}),h('span',{class:'pb-s'},[1,2,3].map(n=>h('u',{class:n<=c.skill?'f':''})))))));
+      m.append(h('h4',{text:'Maske'}),h('div',{class:'pb-k'},MASKS.map(k=>h('button',{class:P.mask===k.id?'on':'',on:{click:()=>{P.mask=k.id;draw()}}},h('i',{css:'background:'+k.c}),k.name))))}
+    el.append(m);const cut=P.crew.reduce((a,c)=>a+CREW.find(x=>x.id===c).cut,0),est=H.estimate(B,P);
+    el.append(h('div',{class:'pb-f'},h('div',{},h('small',{text:'Tragbare Beute'}),h('b',{text:open?'~'+money(est):'?'})),h('div',{},h('small',{text:'Crew-Anteil'}),h('b',{text:cut+' %'})),h('div',{},h('small',{text:'Für dich'}),h('b',{css:'color:var(--gold,#ffb21a)',text:open?'~'+money(est*(1-cut/100)):'?'})),h('s'),h('button',{class:'pb-go',disabled:!open||cd>0,text:cd>0?`Noch ${Math.ceil(cd)} Tage warten`:'Coup starten',on:{click:()=>end({action:'start',bank:B,plan:P})}})));
+    m.scrollTop=st};
+  draw();close=mount(G,el);G._board={el,end,select:n=>{i=n;draw()},draw}})}
+
+/** Receipt style result. rows:[{label,value,neg,me}] total */
+export function receipt(G,{title,sub,rows,total,totalLabel='Bleibt',button='Weiter'}){addCSS('pb-css',CSS);const K=kit(G);return new Promise(res=>{const el=h('div',{class:'rs'},h('div',{class:'rs-p'},h('b',{class:'t',text:title}),sub?h('span',{class:'s',text:sub}):null,rows.map(r=>h('div',{class:'rs-r'+(r.me?' me':'')},h('span',{text:r.label}),h('span',{class:r.neg?'n':'',text:typeof r.value==='number'?(r.neg?'−':'')+K.money(Math.abs(r.value)):r.value}))),total!==undefined?h('div',{class:'rs-r sum'},h('span',{text:totalLabel}),h('span',{text:typeof total==='number'?K.money(total):total})):null,h('button',{text:button,on:{click:()=>end()}})));const close=mount(G,el);let d=false;const end=()=>{if(d)return;d=true;close();if(G._receipt===o)G._receipt=null;res()};const o=G._receipt={el,end}})}

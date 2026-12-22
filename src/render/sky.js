@@ -32,12 +32,12 @@ const WX={clear:[.41,  0,   1,    2600, .00095,  0,  0,  2.2, 0],
 const NEXT={clear:[['clear',3.5],['cloudy',4],['fog',.6]],cloudy:[['clear',5],['rain',3],['storm',.9],['fog',.7]],rain:[['cloudy',4],['clear',2],['storm',1]],fog:[['clear',3],['cloudy',2]],storm:[['rain',3],['cloudy',3]]};
 const SUNRISE=5.8,SUNSET=20.1;
 
-function noiseTex(){ // tileable: r = billowy fbm, g = finer fbm, b = streaks (cirrus), a = 1
+function noiseTex(){ // tileable: r = billowy fbm, g = finer fbm, b = curled isotropic wisps (cirrus; must stay isotropic: a stretched pattern on the cloud plane converges into rays), a = 1
   const N=256,rng=makeRng(77),out=new Uint8Array(N*N*4);
   const layer=(px,py)=>{const g=new Float32Array(px*py);for(let i=0;i<g.length;i++)g[i]=rng();return(u,v)=>{const x=u*px,y=v*py,i=Math.floor(x),j=Math.floor(y);let a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);const I=(i+1)%px,J=(j+1)%py;return(g[j*px+i]*(1-a)+g[j*px+I]*a)*(1-b)+(g[J*px+i]*(1-a)+g[J*px+I]*a)*b}};
-  const A=[4,8,16,32,64].map(p=>layer(p,p)),B=[16,32,64,128].map(p=>layer(p,p)),C=[[3,12],[6,32],[12,80]].map(p=>layer(...p));
-  for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++){const u=x/N,v=y/N;let a=0,w=.5,s=0;for(const f of A){const n=f(u,v);a+=(1-Math.abs(n*2-1)*.55-(1-n)*.45)*w;s+=w;w*=.52}a/=s;let b=0;w=.5;s=0;for(const f of B){b+=f(u,v)*w;s+=w;w*=.5}b/=s;let c=0;w=.5;s=0;for(const f of C){c+=f(u,v)*w;s+=w;w*=.55}c/=s;
-    out[k++]=clamp((a-.28)*1.9)*255;out[k++]=clamp((b-.2)*1.65)*255;out[k++]=clamp((c-.25)*2)*255;out[k++]=255}
+  const A=[4,8,16,32,64].map(p=>layer(p,p)),B=[16,32,64,128].map(p=>layer(p,p)),C=[5,11,23,47].map(p=>layer(p,p)),D=[layer(4,4),layer(4,4)];
+  for(let y=0,k=0;y<N;y++)for(let x=0;x<N;x++){const u=x/N,v=y/N;let a=0,w=.5,s=0;for(const f of A){const n=f(u,v);a+=(1-Math.abs(n*2-1)*.55-(1-n)*.45)*w;s+=w;w*=.52}a/=s;let b=0;w=.5;s=0;for(const f of B){b+=f(u,v)*w;s+=w;w*=.5}b/=s;const wu=(u+D[0](u,v)*.22)%1,wv=(v+D[1](u,v)*.22)%1;let c=0;w=.5;s=0;for(const f of C){c+=(1-Math.abs(f(wu,wv)*2-1))*w;s+=w;w*=.55}c/=s;
+    out[k++]=clamp((a-.28)*1.9)*255;out[k++]=clamp((b-.2)*1.65)*255;out[k++]=clamp((c-.35)*1.9)*255;out[k++]=255}
   const t=new THREE.DataTexture(out,N,N);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t}
 
 const SKY_VS=`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;gl_Position.z*=.999999;}`;
@@ -54,7 +54,7 @@ void main(){vec3 d=normalize(vD);float h=max(d.y,0.);vec3 hz=bdFogColor(uFogColo
  if(d.y>.012){vec2 uv=d.xz/(d.y+.13)*.12+uOff;vec4 n1=texture2D(tN,uv),n2=texture2D(tN,uv*3.1+uOff*.7);float n=n1.r*.72+n2.g*.28;float th=1.-uCover;
   a=smoothstep(th,th+.24,n);vec2 sd=uSunD.xz*.012+vec2(1e-4);float m=texture2D(tN,uv+sd).r*.72+n2.g*.28;float lit=clamp(.62+(n-m)*3.2-(n-th)*.55,0.,1.);
   cc=mix(uShade,uLit,lit)+uSunC*pow(s,10.)*(1.-a*.75)*.10*veil*uDisc;
-  vec2 cu=mat2(.8,.6,-.6,.8)*uv;float ci=texture2D(tN,cu*vec2(1.1,1.5)+uOff*.35+.37).b*.6+texture2D(tN,cu*vec2(2.7,3.4)+.11).b*.4;ci=smoothstep(.42,.95,ci)*.34*(1.-uDark);c=mix(c,uLit*.96+glow*.5,ci*smoothstep(.03,.25,d.y));
+  vec2 cu=mat2(.8,.6,-.6,.8)*uv;float ci=texture2D(tN,cu*.8+uOff*.35+.37).b*.6+texture2D(tN,cu*2.3+.11).b*.4;ci=smoothstep(.56,1.,ci)*.30*(1.-uDark);c=mix(c,uLit*.96+glow*.5,ci*smoothstep(.03,.25,d.y));
   cc=mix(hz,cc,smoothstep(.0,.2,d.y)*.8+.18);a*=smoothstep(.012,.085,d.y)*.96;}
  float clr=1.-a;
  if(uStars>.01&&d.y>0.){vec3 q=d*120.,ip=floor(q),fp=fract(q)-.5;float r=h31(ip);if(r>.955){float st=smoothstep(.27,.0,length(fp-(vec3(h31(ip+7.),h31(ip+3.),h31(ip+11.))-.5)*.4));float br=pow((r-.955)/.045,3.);st*=.12+br*1.7;st*=.75+.25*sin(uTime*(2.+r*3.)+r*900.);c+=vec3(.82,.9,1.)*st*uStars*clr*smoothstep(.02,.3,d.y);}}

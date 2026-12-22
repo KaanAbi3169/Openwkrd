@@ -1,0 +1,13 @@
+// Shared helpers for the heist/activity tests: use(label) walks to a matching interaction and triggers it, solve() finishes mini-games.
+import {launch} from './lib.mjs';
+export const OFF='&off=peds,police,props,traffic,buildings,terrain,sky';
+export async function start({off=OFF,...o}={}){const g=await launch({q:'nostory=1'+off,...o});await g.sim(.5,.05);
+ await g.ev(()=>{window.E=[];for(const n of ['heistStart','heistPhase','heistPass','heistFail','heistEnd','heistPrep','activityEnd','robbery','collectible','stuntJump','streetEvent','raceEnd'])__G.bus.on(n,e=>E.push([n,e&&(e.phase||e.reason||e.ok||e.take||e.amount||e.n||e.type||e.name)]));
+  window.lab=o=>typeof o.label==='function'?o.label():o.label;window.find=re=>[...__G.interact.list.values()].find(o=>(!o.when||o.when())&&new RegExp(re).test(lab(o)||''));
+  window.tp=(x,z,y)=>{const p=__G.player;if(p.vehicle)p.leaveVehicle({silent:true});p.teleport(x,z,0,y)};
+  window.use=re=>{const o=find(re);if(!o)return'MISSING '+re+' have: '+[...__G.interact.list.values()].filter(o=>!o.when||o.when()).map(lab).slice(0,30).join('|');if(!o.vehicle)tp(o.x,o.z,o.y);o.fn(o);return lab(o)||re};
+  window.mini=()=>__G.heists.mini.current;window.pick=i=>{const b=[...document.querySelectorAll('#ui .menu .list button')];if(!b[i])return'NOMENU';b[i].click();return b[i].textContent}});
+ g.use=async re=>{const r=await g.ev(re=>use(re),re);await g.page.waitForTimeout(60);if(/^MISSING/.test(r))throw Error(r);return r};
+ g.solve=async(file)=>{for(let i=0;i<20&&!await g.ev(()=>!!mini());i++)await g.page.waitForTimeout(50);if(!await g.ev(()=>!!mini()))throw Error('no mini-game');if(file)await g.shot(file);await g.ev(()=>mini().solve());for(let i=0;i<400&&await g.ev(()=>!!mini());i++){await g.ev(()=>{const c=mini();if(c&&!c.ended)c.solve();__G.step(1/20)});await g.page.waitForTimeout(2)}await g.page.waitForTimeout(40)};
+ g.st=()=>g.ev(()=>{const r=__G.heists.banks.run;return{act:__G.heists.active,stars:__G.police.stars,hp:__G.player.health|0,cash:__G.state.d.cash,run:r&&{phase:r.phase,loot:r.loot,w:+r.weight.toFixed(1),resp:r.resp&&+r.resp.toFixed(1),susp:+r.susp.toFixed(2),guards:r.guards.map(a=>[a.dead?'x':a.hostile?'H':a.surr?'S':'-',a.health|0].join('')),civs:r.civs.length,cops:r.cops.length,crew:r.crew.map(q=>[q.c.id,q.a.dead?'x':q.a.health|0,q.a.vehicle?1:0,q.a.pos.x|0].join(':'))},E:E.map(e=>e.join(':'))}});
+ g.done=async()=>{const e=await g.errors(),l=g.logs.filter(l=>!/404/.test(l));if(e.length||l.length)console.log('ERRORS',e.map(x=>String(x).slice(0,400)),l.slice(0,8));else console.log('no errors');await g.close()};return g}

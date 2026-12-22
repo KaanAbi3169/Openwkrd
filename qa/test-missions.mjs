@@ -16,7 +16,7 @@ await g.ev(()=>{const G=__G,V3=G.THREE.Vector3;
     collect(s){const l=s.pts.find(l=>!l.got);if(l){if(P.vehicle)put(P.vehicle,l.p,l.p.y);else tp(l.p)}},tail(s){const v=s.u.v,e=s.u.d.pts[s.u.d.pts.length-1];put(v,e);s.u.d.i=s.u.d.pts.length-1;if(P.vehicle)put(P.vehicle,{x:e.x+30,z:e.z});else tp({x:e.x+30,z:e.z})},
     hunt(s){s.u.v.health=60;tpNear(s.u.v.pos)},footChase(s){tp(s.a.pos)},cops(){G.police.clear()},shake(s){for(const u of s.units)u.v.health=100},race(s){if(P.vehicle)put(P.vehicle,s.pts[Math.min(s.me.i,s.pts.length-1)])},heist(s){if(!s.go){s.go=1;setTimeout(()=>{G.bus.emit('heistPass',{});G.heists.abort?.('test')},0)}},shop(){G.state.spend(20,'t')},choice(s){s.solve?.(s.items[window.__pick||0])},dialog(){}};
   const tpNear=q=>{if(P.vehicle)put(P.vehicle,{x:q.x+5,z:q.z});else tp({x:q.x+5,z:q.z})};
-  window.census=()=>({act:G.actors.list.filter(a=>a._mission).length,veh:G.vehicles.list.filter(a=>a._mission).length,marks:[...(G.ui.map?.marks?.values()||[])].filter(m=>!m.name&&!m.group&&!/^Coup|Geldtransporter/.test(m.label||'')).length,inter:G.interiors.current?0:[...G.interact.list.values()].filter(o=>o.x<2000).length,lock:G.input.locked,inv:!!P.invulnerable,ctl:P.controllable!==false,bars:document.querySelectorAll('.mission-skip').length});
+  window.census=()=>({act:G.actors.list.filter(a=>a._mission).length,veh:G.vehicles.list.filter(a=>a._mission).length,marks:[...(G.ui.map?.marks?.values()||[])].filter(m=>m.run).length,inter:[...G.interact.list.values()].filter(o=>o.run).length,lock:G.input.locked,inv:!!P.invulnerable,ctl:P.controllable!==false,bars:document.querySelectorAll('.mission-skip').length});
   window.play=async(id,doFail,pick=0)=>{window.__pick=pick;G.state.d.cash=1e4;const c0=census(),cash0=G.state.funds(),log=[];const def=M.list.find(m=>m.id===id);const seen=new Set(),e0=G.errors.length;let res=null;const off=[G.bus.on('missionPass',e=>res={ok:true,rw:e.reward}),G.bus.on('missionFail',e=>{log.push('fail@'+M.run?.pi+':'+e.reason)})];
     if(P.vehicle)P.exitVehicle({instant:true});if(!M.start(id,{force:true}))return{id,err:'start refused'};let n=0,idle=0;
     while(!res&&n++<900){P.health=100;if(!P.vehicle)P.isDown=false;P.armor=100;G.sim(.34);await new Promise(r=>setTimeout(r,0));
@@ -27,7 +27,7 @@ await g.ev(()=>{const G=__G,V3=G.THREE.Vector3;
     const extra=G.vehicles.list.filter(v=>v._mission);extra.forEach(v=>G.vehicles.remove(v));const c1=census();const paid=G.state.funds()-cash0;return{id,title:def.title,ok:!!res,paid,want:res?.rw?.cash||0,n,log,st,c0,c1,errs:G.errors.slice(e0).map(e=>e.slice(0,500))}};
 });
 const ids=await g.ev(()=>__G.missions.list.map(m=>m.id));const res=[];
-for(const id of ids){if(only.length&&!only.includes(id))continue;const r=await g.ev(([i,f])=>play(i,f),[id,!nofail]);res.push(r);
+for(const id of ids){if(only.length&&!only.includes(id))continue;const r=await g.ev(([i,f,p])=>play(i,f,p),[id,!nofail,+(process.argv.find(a=>a.startsWith('pick='))||'pick=0').slice(5)]);res.push(r);
   const leak=r.ok&&(r.c1.act||r.c1.veh||r.c1.lock!==r.c0.lock||r.c1.marks>r.c0.marks||r.c1.inter>r.c0.inter||r.c1.inv||!r.c1.ctl||r.c1.bars);const f=!r.ok||r.paid<r.want||r.log.some(l=>!/:Test$/.test(l))||r.errs?.length||leak;if(f)bad++;
   console.log((f?'FAIL ':'ok   ')+id+' '+r.title+'  $'+r.paid+' ticks '+r.n+(f?'\n   '+JSON.stringify({err:r.err,log:r.log?.slice(0,9),st:r.st,errs:r.errs?.slice(0,4),c0:r.c0,c1:r.c1}):''))}
 const all=await g.ev(()=>__G.errors.slice(0,8).map(e=>e.slice(0,300)));if(all.length)console.log('G.errors',all);

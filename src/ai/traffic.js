@@ -17,7 +17,7 @@ const PAINT=['#e8e8e6','#c9ccd0','#8d9298','#2b2d31','#17181b','#7d1f22','#b3261
 const SHADY=['#7a5a3c','#6d6f5a','#8b8e86','#7d2a22','#4a5f72','#a59a78','#5c5148','#9a9da0'];
 const FLASH=['#d81e2c','#f2c200','#f4f4f4','#0f1012','#ff6a13','#0c8f8f','#1446c8','#6b1fb0'];
 const BUSY={gosse:.75,altstadt:.85,sonnenberg:.45,hafen:.7,downtown:1.1,gartenstadt:.65,suedpier:.65,strand:.85,neon:.9};
-const MOVING=[9,13,18,22],PARKED=[8,12,16,20],DRIVERS=[2,3,5,7];
+const MOVING=[11,16,20,22],PARKED=[8,12,16,20],DRIVERS=[2,3,5,7];
 const S=14,SMP=3;                                   // path samples ahead / spacing in m
 
 export default function create(G){
@@ -26,7 +26,7 @@ export default function create(G){
   const T={density:1,cars,parked,loose,lanes:L,enabled:true,stats:{spawned:0,jams:0,uturns:0,abandoned:0,dyn:0}};
   const P={x:0,z:0,yaw:0},Q={x:0,z:0,yaw:0},SP={x:0,y:0,z:0};
   const sx=new Float32Array(S),sz=new Float32Array(S),syaw=new Float32Array(S);
-  const sirens=[];let scanSpot=0,tSpawn=0,tPark=0,tSiren=0,fill=0,hornGap=0,nid=1,lastPX=0,lastPZ=0;
+  const sirens=[];let scanSpot=0,tSpawn=0,tPark=0,tSiren=0,fill=0,burst=0,hornGap=0,nid=1,lastPX=0,lastPZ=0;
   const mass=v=>v.hz>3.4?2:1;
   const tier=()=>clamp(G.render?.quality?.tier??1,0,3)|0;
   const hourF=()=>{const h=G.state.d.time;return h<5?.3:h<7?.6:h<10?1:h<15?.85:h<20?1.05:h<23?.7:.45};
@@ -67,10 +67,12 @@ export default function create(G){
     if(c.e.lanes>1&&Math.random()<.4&&!isBig(c)){const w=L.pick(L.options(c.e,to,c.lane,true));if(w.l1!==c.lane)c.next=w}}
   const isBig=c=>c.v.hz>3.4;
   function spawnCar(near){const p=G.player.pos,sp=G.player.vehicle?Math.abs(G.player.vehicle.speed||0):0;
-    for(let k=0;k<18;k++){const a=Math.random()*6.283,r=near?30+Math.random()*120:70+Math.random()*(90+sp*1.2);const x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(x<B0.x0||x>B0.x1||z<B0.z0||z>B0.z1||city.height(x,z)<city.SEA)continue;
-      const q=city.nearestEdge(x,z),e=q.edge,from=Math.random()<.5?e.a:e.b,to=city.other(e,from),lane=e.lanes>1&&Math.random()<.5?1:0;
+    for(let k=0;k<(near?30:18);k++){const front=near&&Math.random()<.55,a=Math.random()*6.283,r=front?26+Math.random()*75:near?30+Math.random()*120:70+Math.random()*(90+sp*1.2);let x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(!front&&Math.random()<.5){const h=city.nearestEdge(p.x,p.z).edge,o=(Math.random()<.5?-1:1)*(near?r:70+Math.random()*80),n=nodes[h.a];if(h.axis==='x'){x=p.x+o;z=n.z}else{x=n.x;z=p.z+o}}  // half of them on the player's own street
+      if(x<B0.x0||x>B0.x1||z<B0.z0||z>B0.z1||city.height(x,z)<city.SEA)continue;
+      if(front&&!eye.inCone(x,z,0))continue;
+      const q=city.nearestEdge(x,z),e=q.edge,toA=(nodes[e.a].x-p.x)**2+(nodes[e.a].z-p.z)**2<(nodes[e.b].x-p.x)**2+(nodes[e.b].z-p.z)**2,from=Math.random()<.68===toA?e.b:e.a,to=city.other(e,from),lane=e.lanes>1&&Math.random()<.5?1:0;
       const lo=L.across(nodes[from],e.axis)+7,hi=e.len-L.across(nodes[to],e.axis)-13;const t=clamp(from===e.a?q.t:e.len-q.t,lo,hi);city.lanePoint(e,from,t,lane,P);
-      const d=Math.hypot(P.x-p.x,P.z-p.z);if(d<(near?24:62)||d>210)continue;if(!near&&eye.seen(P.x,P.z)&&!(sp>16&&d>150))continue;
+      const d=Math.hypot(P.x-p.x,P.z-p.z);if(d<(near?24:62)||d>210)continue;if(!near&&eye.seen(P.x,P.z)&&d<(sp>16?150:135))continue;
       const di=city.districtAt(P.x,P.z);let id=model(di);if(!id)return null;if(Math.random()<.012&&G.vehicles.models.ambulance)id='ambulance';if((id==='bus'||id==='truck')&&e.lanes<2&&Math.random()<.6)continue;
       if(!free(P.x,P.z,id==='bus'||id==='truck'?13:9))continue;
       const v=G.vehicles.spawn(id,P.x,P.z,P.yaw,{paint:paint(di,id),role:'traffic'});if(!v)return null;
@@ -257,18 +259,18 @@ export default function create(G){
     G.bus.on('vehicleHit',e=>{const v=e&&e.vehicle;if(!v)return;const imp=e.impulse||0;const kick=(x,o)=>{if(!x)return;const c=x._tr;if(c&&imp>1.2&&!(o&&o._tr&&o._tr.mode==='rail'&&imp<3))shock(c,o,imp,e.actor);if(x._park!==undefined&&x.alarm&&imp>2.5)T.alarm(x)};kick(v,e.other);if(e.other&&e.other.pos)kick(e.other,v)});
     G.bus.on('vehicleDestroyed',e=>{const c=e&&e.vehicle&&e.vehicle._tr;if(c){dropDriver(c);release(c)}});
     G.bus.on('actorDied',e=>{const c=e&&e.actor&&e.actor.traffic;if(c&&!c.gone){c.driver=null;c.hasDriver=false;release(c)}})};
-  T.onStart=()=>{for(let i=cars.length-1;i>=0;i--)kill(cars[i]);for(let i=parked.length-1;i>=0;i--)unpark(i,true);for(let i=loose.length-1;i>=0;i--){const v=loose[i].v;if(!v.persistent&&v!==G.player.vehicle)G.vehicles.remove(v)}loose.length=0;fill=1.2};
+  T.onStart=()=>{for(let i=cars.length-1;i>=0;i--)kill(cars[i]);for(let i=parked.length-1;i>=0;i--)unpark(i,true);for(let i=loose.length-1;i>=0;i--){const v=loose[i].v;if(!v.persistent&&v!==G.player.vehicle)G.vehicles.remove(v)}loose.length=0;fill=1.2;burst=3};
 
   T.update=dt=>{const p=G.player&&G.player.pos;if(!p||!T.enabled||!G.vehicles.spawn)return;hornGap-=dt;
     for(let i=alarms.length-1;i>=0;i--){const a=alarms[i];if(a.v.alarmUntil<G.time||a.v.wrecked){try{a.s&&a.s.stop()}catch{}alarms.splice(i,1)}}
     if(p.x>2500||p.x<-2500)return;                                        // player is in an interior: the street is frozen
-    if(Math.hypot(p.x-lastPX,p.z-lastPZ)>60)fill=1;lastPX=p.x;lastPZ=p.z;fill=Math.max(0,fill-dt);
+    if(Math.hypot(p.x-lastPX,p.z-lastPZ)>60){fill=1;burst=3}lastPX=p.x;lastPZ=p.z;fill=Math.max(0,fill-dt);
     if((tSiren-=dt)<0){tSiren=.4;sirens.length=0;for(const v of G.vehicles.list)if(v.controls&&v.controls.siren&&(Math.abs(v.speed||0)>3||v===G.player.vehicle))sirens.push(v)}
     // population
-    if((tSpawn-=dt)<0||fill>0){tSpawn=.22;const want=targetMoving();if(cars.length<want)spawnCar(fill>0);
-      const sp=G.player.vehicle?Math.abs(G.player.vehicle.speed||0):0,far=sp>14?165:185;
+    if((tSpawn-=dt)<0||fill>0){tSpawn=.22;const want=targetMoving();if(burst>0&&--burst<2)for(let i=0;i<14&&cars.length<want;i++)spawnCar(true);else if(cars.length<want)spawnCar(fill>0);
+      const sp=G.player.vehicle?Math.abs(G.player.vehicle.speed||0):0,far=sp>14?165:140;
       for(let i=cars.length-1;i>=0;i--){const c=cars[i],v=c.v,d=Math.hypot(v.pos.x-p.x,v.pos.z-p.z);if(d>250||v.wrecked&&d>90||(d>far||cars.length>want+2&&d>80)&&!eye.seen(v.pos.x,v.pos.z))kill(c)}}
-    if((tPark-=dt)<0||fill>0){tPark=.3;const want=Math.round(PARKED[tier()]*clamp(T.density,.2,1));if(parked.length<want)park(fill>0);
+    if((tPark-=dt)<0||fill>0){tPark=.3;const want=Math.round(PARKED[tier()]*clamp(T.density,.2,1));for(let i=fill>0?5:1;i>0&&parked.length<want;i--)park(fill>0);
       for(let i=parked.length-1;i>=0;i--){const q=parked[i],d=Math.hypot(q.v.pos.x-p.x,q.v.pos.z-p.z);if((q.v.pos.x-q.x)**2+(q.v.pos.z-q.z)**2>2.2||q.v.wrecked)unpark(i,false,120);else if(d>165||d>115&&!eye.seen(q.v.pos.x,q.v.pos.z))unpark(i,true)}
       for(let i=loose.length-1;i>=0;i--){const l=loose[i],v=l.v;if(!G.vehicles.list.includes(v)||v.persistent||v.owner==='player'){loose.splice(i,1);continue}if(v===G.player.vehicle||v.driver){l.t=0;continue}l.t+=.3;const d=Math.hypot(v.pos.x-p.x,v.pos.z-p.z),recent=G.player.lastVehicle===v;
         if((d>(recent?260:120)||l.t>(recent?1e9:40)&&d>45||l.t>25&&onLane(v)&&d>28&&!recent)&&!eye.seen(v.pos.x,v.pos.z)){if(l.a&&l.a.homeCar)l.a.homeCar=null;loose.splice(i,1);G.vehicles.remove(v)}}}

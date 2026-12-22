@@ -47,8 +47,9 @@ export class Anim{
     else if(key==='air'){if(L.air!=='fall'&&this.keyT<.5&&L.air!=='dive')sample(B,rig.clip('jump'),.12+this.keyT,false);else{sample(B,rig.clip('fall'),this.time,true);if(L.air!=='fall'){sample(F2,rig.clip('jump'),.5,false);mix(B,F2,B,ease((this.keyT-.5)/.35))}}}
     else if(key==='swim'){this.v+=(Math.hypot(L.speed,L.strafe)-this.v)*kd(6);const w=ease((this.v-.3)/.9);this.sw=(this.sw||0)+dt*clamp(this.v/1.6,.6,1.6);if(w<1)sample(B,rig.clip('tread'),this.time,true);if(w>0){sample(w<1?F2:B,rig.clip('swim'),this.sw,true);if(w<1)mix(B,B,F2,w)}}
     else if(key==='drive'||key==='bike'){this.steer+=(clamp(L.steer||0,-1,1)-this.steer)*kd(10);sample(B,rig.clip(key),(this.steer+1)/2,false);if(key==='bike'&&Math.abs(L.speed)<.6&&this.keyT>.4){B[PL]+=.16;B[PL+1]+=.0;}
-      if(L.seatY!=null)this.yOff=L.seatY-(key==='drive'?.26:.76)}
-    else{const n=key.startsWith('pose:')?key.slice(5):key,c=rig.clip(n)||rig.clip('idle');sample(B,c,c.dur<=1&&c.n===2?0:this.time,true);if(L.seatY!=null&&L.sit)this.yOff=L.seatY-.45;if(L.seatY!=null&&L.drive)this.yOff=L.seatY-(n==='bike_passenger'?.76:.26)}
+      // motorbike seat anchors (vehicles seatPos) lie .36 below the saddle surface
+      if(L.seatY!=null)this.yOff=L.seatY-(key==='drive'?.26:.40)}
+    else{const n=key.startsWith('pose:')?key.slice(5):key,c=rig.clip(n)||rig.clip('idle');sample(B,c,c.dur<=1&&c.n===2?0:this.time,true);if(L.seatY!=null&&L.sit)this.yOff=L.seatY-.45;if(L.seatY!=null&&L.drive)this.yOff=L.seatY-(n==='bike_passenger'?.40:.26)}
     // full-body action
     const A=this.act;let root=null;if(A){A.t+=dt*A.sp;if(!A.force&&A.loop&&Math.hypot(L.speed,L.strafe)>.5&&key==='stand')this.stop('full')}
     if(this.act){const A=this.act;A.w=A.fade>0?Math.min(1,A.w+dt/A.fade):1;const D=A.c.dur;let w=ease(A.w);if(!A.loop&&!A.hold&&!(ROOT[A.name]&&ROOT[A.name].atEnd)&&A.t>D-.16)w*=clamp((D-A.t)/.16);

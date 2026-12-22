@@ -20,7 +20,7 @@ export function createControls(G,ui){
   C.layout=()=>{const k=scale(),side=lefty()?'left':'right',opp=lefty()?'right':'left',port=innerWidth<innerHeight;const T=mode==='car'?CAR:mode==='heli'?HELI:FOOT;const safe=`max(6px,env(safe-area-inset-${side}))`;
     for(const id in B){const t=T[id];if(!t)continue;const e=B[id],d=Math.max(44,Math.round(t[2]*k));e.style.width=e.style.height=d+'px';e.style[opp]='auto';e.style[side]=`calc(${safe} + ${Math.round(t[0]*k-d/2)}px)`;e.style.bottom=`calc(max(6px,env(safe-area-inset-bottom)) + ${Math.round(t[1]*k-d/2)}px)`}
     const d=Math.round((port?70:78)*k);['left','right'].forEach((id,i)=>{const e=B[id];e.style.width=e.style.height=d+'px';const n=lefty()?1-i:i;e.style[side]='auto';e.style[opp]=`calc(max(10px,env(safe-area-inset-${opp})) + ${n*(d+10)}px)`;e.style.bottom='calc(max(14px,env(safe-area-inset-bottom)) + 14px)'});
-    S(L,'--op',cfg().btnOpacity??.85);sx=lefty()?innerWidth-96:96;sy=innerHeight-(port?104:92);home()};
+    G.uiRoot.classList.toggle('lefty',lefty()&&ui.dev==='touch');S(L,'--op',cfg().btnOpacity??.85);sx=lefty()?innerWidth-96:96;sy=innerHeight-(port?104:92);home()};
   const home=()=>{stick.style.transform=`translate(${sx}px,${sy}px)`;nub.style.transform='';stick.style.opacity=.6};
   const steer=()=>{I.touchSteer=steerR-steerL};
   const setSprint=v=>{if(v===sprintOn)return;sprintOn=v;v?down('sprint'):up('sprint');K(stick,'run',v);K(B.sprint,'on',v)};
@@ -75,13 +75,15 @@ export function createControls(G,ui){
     for(let i=0;i<g.buttons.length;i++)prev[i]=v(i)};
 
   /* ---- per frame: which buttons make sense right now ---- */
-  let acc=0,wIcon='',mIcon='',lastVeh=null;C.near=null;
+  let acc=0,wIcon='',mIcon='',nv=null;C.near=null;
   C.show=v=>{if(v===visible)return;visible=v;K(L,'off',!v);if(!v)C.releaseAll()};
   C.update=(dt)=>{const p=G.player;if(!p)return;const v=p.vehicle;acc-=dt;const md=!v?'foot':/heli/.test(v.model)?'heli':'car';
     if(md!==mode){C.releaseAll();mode=md;acc=0;const st=md==='car'&&cfg().steer!=='stick';for(const k in B)H(B[k],k==='left'||k==='right'?st:(md==='car'?CAR:md==='heli'?HELI:FOOT)[k]);H(stick,!st);C.layout()}
     if(!G.input.is('aim')&&aimOn){aimOn=false;held.aim=0;K(B.aim,'on',false)}
+    if(nv&&nv!==v){nv.controls.nitro=false;nv=null}
+    if(v&&v.nitroMax&&v.controls&&(p.seat||0)===0){nv=v;v.controls.nitro=!G.input.locked&&G.input.is('nitro');S(B.nitro,'--n',Math.round((v.nitro||0)*50)*2+'%');K(B.nitro,'burn',v.nitroActive);K(B.nitro,'low',v.nitro<.05)}
     if(acc>0)return;acc=.15;const w=p.weapon||'fists',W=G.combat?.weapons?.[w]||{},gun=w!=='fists'&&!/fist|melee/.test(W.type||'')&&!/knife|bat/.test(w);
     if(w!==wIcon){wIcon=w;B.weapon.innerHTML=gunIcon(w)}const fi=gun?'fire':'fist';if(fi!==mIcon){mIcon=fi;B.fire.innerHTML=icon(fi)}
-    if(md==='foot'){let near=null;try{const l=G.vehicles.near(p.pos.x,p.pos.z,5.2,q=>!q.wrecked);let b=1e9;for(const q of l){const d=(q.pos.x-p.pos.x)**2+(q.pos.z-p.pos.z)**2;if(d<b){b=d;near=q}}}catch{}C.near=near;H(B.enter,!!near);const thr=/grenade|rocket/.test(w);H(B.aim,gun);H(B.reload,gun&&!thr);if(!gun&&aimOn)C.setAim(false);H(B.weapon,Object.keys(G.state.d.weapons).length>1)}
-    else{C.near=null;const M=v.mods||{},pol=/police|ambulance/.test(v.model);H(B.nitro,md==='car'&&!!M.nitro);H(B.siren,md==='car'&&pol);H(B.fire,gun&&!/sniper|rocket|rifle|shotgun/.test(w)||md==='heli'&&!!v.armed);H(B.handbrake,md==='car'&&!/boat/.test(v.model));H(B.radio,!/bike/.test(v.model))}};
+    if(md==='foot'){let near=null;try{const l=G.vehicles.near(p.pos.x,p.pos.z,5.2,q=>!q.wrecked);let b=1e9;for(const q of l){const d=(q.pos.x-p.pos.x)**2+(q.pos.z-p.pos.z)**2;if(d<b){b=d;near=q}}}catch{}C.near=near;H(B.enter,!!near&&!p.entering);const thr=/grenade|rocket/.test(w);H(B.aim,gun);H(B.reload,gun&&!thr);if(!gun&&aimOn)C.setAim(false);H(B.weapon,Object.keys(G.state.d.weapons).length>1)}
+    else{C.near=null;const M=v.mods||{},pol=/police|ambulance/.test(v.model);H(B.nitro,md==='car'&&!!(v.nitroMax??M.nitro));H(B.siren,md==='car'&&pol);H(B.fire,gun&&!/sniper|rocket|rifle|shotgun/.test(w)||md==='heli'&&!!v.armed);H(B.handbrake,md==='car'&&!/boat/.test(v.model));H(B.radio,!/bike/.test(v.model))}};
   C.always=dt=>pad(Math.min(dt,.05)||.016);C.held=held;return C}

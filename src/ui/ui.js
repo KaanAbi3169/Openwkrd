@@ -25,10 +25,12 @@ export default function create(G){
   /* ---- banners ---- */
   const BK={pass:['#ffb21a','#ffb21a','#14120c',4],fail:['#ff6a5e','#d42a20','#f3efe6',3.6],wasted:['#ff6a5e','#d42a20','#f3efe6',4],busted:['#7fb2ff','#2458b8','#f3efe6',4],rank:['#ffb21a','#c9c4b7','#ffb21a',3.6],mission:['#f3efe6','#c9c4b7','#6d6a62',3],warn:['#ffb21a','#ffb21a','#14120c',3]};
   const kindOf=(t,k)=>/erledigt/i.test(t)?'wasted':/verhaftet/i.test(t)?'busted':{good:'pass',success:'pass',ok:'pass',dead:'wasted',bad:'fail',error:'fail',heist:'warn',info:'mission'}[k]||(BK[k]?k:'mission');
-  const bq=[];let bt=0;const recent={};const nextB=()=>{const b=bq.shift();if(!b){ban.hidden=true;return}ban.className='layer';ban.replaceChildren(b.node);ban.hidden=false;bt=b.t;b.snd&&ui.snd(b.snd)};
+  const bq=[];let bt=0,town=false;const recent={};const nextB=()=>{const b=bq.shift();town=!!(b&&b.town);if(!b){ban.hidden=true;return}ban.className='layer';ban.replaceChildren(b.node);ban.hidden=false;bt=b.t;b.snd&&ui.snd(b.snd)};
   const push=b=>{if(bq.length>3)bq.shift();bq.push(b);if(bt<=0)nextB();else if(b.urgent){bt=0;bq.splice(bq.indexOf(b),1);bq.unshift(b);nextB()}};
   ui.banner=(t,sub,kind)=>{const k=kindOf(String(t),kind),n=performance.now();if(recent[k]&&recent[k][0]===t&&n-recent[k][1]<1500)return;recent[k]=[t,n];const [c,a,b,s]=BK[k];const tape=()=>el('div.tape',{style:`--t1:${a};--t2:${b}`});push({t:s,urgent:k==='wasted'||k==='busted',node:el('div.bb',{style:`padding:0;--bc:${c}`},tape(),el('div',{style:'padding:12px 20px 14px'},el('h1',{textContent:t}),sub?el('p',{textContent:sub}):null),tape())})};
-  ui.district=n=>{if(!n||bt>0||ui.hudBusy())return;push({t:2.4,node:el('div.town',null,el('b',{textContent:n}),el('span',{textContent:'Port Varro'}))})};
+  ui.dropTown=()=>{if(bt>0&&town){bt=0;nextB()}};
+  /* returns false while another banner is on screen; the HUD asks again */
+  ui.district=n=>{if(!n)return true;if(bt>0||root.classList.contains('cine')||ui.hudBusy())return false;push({t:2.4,town:true,node:el('div.town',null,el('b',{textContent:n}),el('span',{textContent:'Port Varro'}))});return true};
   const soon=(k,f)=>ui.wait(.12).then(()=>{if(!recent[k]||performance.now()-recent[k][1]>4000)f()});
   G.bus.on('playerDied',()=>soon('wasted',()=>ui.banner('ERLEDIGT','Port Varro vergisst schnell.','wasted')));G.bus.on('busted',()=>soon('busted',()=>ui.banner('VERHAFTET','Alles, was du sagst, wird teuer.','busted')));
   G.bus.on('rank',e=>{ui.banner(e.rank,'Neuer Rang','rank');ui.snd('mission_pass')});
@@ -46,7 +48,7 @@ export default function create(G){
     onStart(mode){title.merge();title.apply();hud.reset();map.setWaypoint(null);title.resetTips();if(mode==='new'&&!G.state.d.flags.sms)G.state.d.flags.sms=[{f:'Oma',t:'Der Schlüssel liegt unterm Blumentopf. Im Kühlschrank ist noch Suppe. Und such dir endlich was Anständiges, oder wenigstens was Einträgliches.',d:1,h:8}];hud.badge(phone.unread())},
     update(dt){hud.update(dt);title.tips(dt);if((saveT-=dt)<0){saveT=150;autosave()}},
     always(dt){const rd=dt/(G.timeScale||1);for(const w of [...waits])if((w.t-=rd)<=0)w.f();if(lazyQ.length)try{lazyQ.shift()()}catch(e){console.warn('[ui.lazy]',e)}for(const f of ui.ticks)f(rd);ctl.always(rd);hud.always(rd);if(bt>0){bt-=rd;if(bt<.35)ban.classList.add('gone');if(bt<=0){bt=0;nextB()}}
-      if(!G.started){title.fly(rd);return}const cut=G.camera?.mode==='cut',free=!ui.busy&&!cut;const hide=scr.stack.some(s=>['photo','map','pause','menu','dialog'].includes(s.kind))||cut||G.player?.dead||map.full.open;
+      if(!G.started){title.fly(rd);return}const cine=root.classList.contains('cine'),cut=cine||G.camera?.mode==='cut',free=!ui.busy&&!cut;const hide=scr.stack.some(s=>['photo','map','pause','menu','dialog'].includes(s.kind))||cut||G.player?.dead||map.full.open;
       const showH=!hide,photo=scr.stack.some(s=>s.kind==='photo');for(const c of hud.bits)K(c,'hideme',!showH);K(hud.toasts,'hideme',photo);{const mv=ui.menuView;K(hud.toasts,'mn',!!mv);if(mv)S(hud.toasts,'--mx',mv.x.toFixed(3))}K(hud.el,'off',false);
       const on=free&&!G.input.locked&&ui.dev==='touch'&&!G.player?.dead&&!G.paused;ctl.show(on);if(!ui.busy&&!G.paused)ctl.update(rd);if(map.full.draw)map.full.draw()}});
   return ui}

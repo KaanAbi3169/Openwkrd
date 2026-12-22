@@ -14,7 +14,7 @@ export function createHud(G,ui,map){
   const bot=el('div#bot',null,sub,el('div#act2',null,speedo,act)),cross=el('div#cross',{hidden:true,html:[0,90,180,270].map(a=>`<i style="--a:${a}deg"></i>`).join('')+'<u></u>'}),hit=el('div#hit',{html:[45,135,225,315].map(a=>`<i style="--a:${a}deg"></i>`).join('')}),vig=el('div#vig'),dm=[0,1,2].map(()=>el('div.dmg')),tags=el('div');
   const node=el('div.layer#hud',null,vig,tags,...dm,cross,hit,mm,street,sys,stat,el('div#mid',null,top,toasts),bot);const Hd={el:node,toasts,bits:[mm,street,sys,stat,top,bot,cross,hit,vig,tags,...dm],act,vig};
   act.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();ui.snd('ui_tap');G.input.tap('interact')});
-  let dsum=0,dt0=0,stT=0,lastSt='',lastDi='',subT=0,tEnd=null,tVal=0,tShown=-1,slow=0,wid='',ammoK='',clk='',objT='',prompt=null,actK='',dmg=[],lastHp=null,radioN='',spread=9;
+  let diT=0,dsum=0,dt0=0,stT=0,lastSt='',lastDi='',subT=0,tEnd=null,tVal=0,tShown=-1,slow=0,wid='',ammoK='',clk='',objT='',prompt=null,actK='',dmg=[],lastHp=null,radioN='',spread=9;
   G.bus.on('money',e=>{if(!e||!e.delta)return;dsum=dt0>0?dsum+e.delta:e.delta;dt0=2.2;T(delta,(dsum>0?'+':'')+money(dsum));K(delta,'neg',dsum<0);K(delta,'on',true)});
   G.bus.on('hitmarker',e=>{hit.classList.remove('on');K(hit,'kill',!!(e&&e.kill));void 0;requestAnimationFrame(()=>hit.classList.add('on'))});
   G.bus.on('playerHurt',e=>{const f=e&&e.from;S(vig,'opacity','1');vig._t=.18;if(!f)return;const d=dm.reduce((a,b)=>(a._l||0)<(b._l||0)?a:b);d._l=1.1;d._x=f.x;d._z=f.z});
@@ -46,10 +46,10 @@ export function createHud(G,ui,map){
     const w=p.weapon||'fists';if(w!==wid){wid=w;wi.innerHTML=gunIcon(w);H(wpn,w!=='fists')}
     if(w!=='fists'){const s=d.weapons[w]||{},W=G.combat?.weapons?.[w];const mag=W&&W.mag>0,c=mag?(s.clip??Math.min(s.ammo,W.mag)):'',r=mag?s.ammo:'';const k=c+'/'+r;if(k!==ammoK){ammoK=k;T(wa,c);T(wr,mag?' '+r:'')}}
     const h=Math.floor(d.time),mi=Math.floor((d.time%1)*60/5)*5;const ck=String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0');T(clock,ck);
-    if(!map.place().inside){const s=map.street(p.pos.x,p.pos.z);if(s&&s!==lastSt){lastSt=s;T(street,s);stT=3.5;K(street,'on',true)}const di=map.district(p.pos.x,p.pos.z);if(di!==lastDi){const f=!lastDi;lastDi=di;if(!f||!G.Q.get('auto'))ui.district(di)}}if(stT>0&&(stT-=.12)<=0)K(street,'on',false);
+    if(!map.place().inside){const s=map.street(p.pos.x,p.pos.z);if(s!==lastSt){lastSt=s;if(s){T(street,s);stT=3.5;K(street,'on',true)}else if(stT>0)stT=.1}const di=map.district(p.pos.x,p.pos.z);if(di===lastDi)diT=0;else{ui.dropTown();if((diT+=.12)>.9||!lastDi){if(!lastDi&&G.Q.get('auto')||ui.district(di)){lastDi=di;diT=0}}}}if(stT>0&&(stT-=.12)<=0)K(street,'on',false);
     if(p.pos.x>1500){const b=G.interiors?.current;const nm=b&&(b.building?.name||b.name);if(nm&&nm!==lastSt){lastSt=nm;T(street,nm);stT=4;K(street,'on',true)}}
-    H(speedo,!!v);if(v){T(vn,G.vehicles.models?.[v.model]?.name||'');const rn=G.audio?.radio?.name?.()||'';if(rn&&rn!==radioN&&radioN)ui.toast(rn,{icon:'radio'});radioN=rn}else radioN='';
-    const cur=G.interact.current;let lb=prompt||(cur?G.interact.label():''),ic='hand',key='E';if(cur&&/betreten|verlassen/i.test(lb))ic='door';if(!lb&&ui.dev!=='touch'&&!v&&ui.controls.near){lb=(ui.controls.near.driver?'Fahrer rauswerfen':'Einsteigen');ic='car';key='F'}
+    H(speedo,!!v);if(v){const fl=!v.wrecked&&!!v.tyres&&(!v.tyres[0]||!v.tyres[1]||!v.tyres[2]||!v.tyres[3]);K(vn,'bad',fl);T(vn,fl?'Reifen platt':G.vehicles.models?.[v.model]?.name||'');const rn=G.audio?.radio?.name?.()||'';if(rn&&rn!==radioN&&radioN)ui.toast(rn,{icon:'radio'});radioN=rn}else radioN='';
+    const cur=G.interact.current;let lb=prompt||(cur?G.interact.label():''),ic='hand',key='E';if(cur&&/betreten|verlassen/i.test(lb))ic='door';if(G.player.entering)lb='';else if(!lb&&ui.dev!=='touch'&&!v&&ui.controls.near){lb=(ui.controls.near.driver?'Fahrer rauswerfen':'Einsteigen');ic='car';key='F'}
     const k=lb+ic+ui.dev;if(k!==actK){actK=k;H(act,!!lb);if(lb){actIc.innerHTML=ui.dev==='mouse'?`<kbd class="keycap">${key}</kbd>`:ui.dev==='pad'?`<kbd class="keycap">${key==='E'?'▼':'Y'}</kbd>`:icon(ic);T(actTx,lb)}}};
   Hd.always=dt=>{for(const t of [...toasts.children]){t._l-=dt;if(t._l<=0&&!t._o){t._o=1;t.classList.add('out');t._l=0}if(t._o&&(t._o+=dt)>1.3)t.remove()}};
   Hd.reset=()=>{ui.objective(null);ui.timer(null);ui.progress(null,null);ui.subtitle(null);lastDi='';lastSt='';prompt=null};

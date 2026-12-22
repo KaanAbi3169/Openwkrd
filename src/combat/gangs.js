@@ -15,7 +15,7 @@ export function createGangs(G,C){
   const turfAt=(x,z)=>x>2900?null:owner(G.city.districtAt(x,z));
   const test=(a,b)=>b===G.player?a.warUnit||a.raider||hostile(a.faction)||a.grudge:b.kind==='gang'&&b.faction!==a.faction||(b.ally&&(a.warUnit||a.raider));
   /** opts: weapon, hard, health, armor, raider, warUnit, brain (combat brain overrides) */
-  function spawnMember(f,x,z,o={}){const K=FACTIONS[f];if(!K)return null;const pick=l=>l[Math.random()*l.length|0];const pool=o.hard?K.hard:K.weapons;const weapon=o.weapon||pick(pool);let look=null;try{look=G.characters.randomLook?.(G.city.districtAt(x,z),undefined,'gang')||{}}catch{look={}}
+  function spawnMember(f,x,z,o={}){const K=FACTIONS[f];if(!K)return null;const pick=l=>l[Math.random()*l.length|0];const pool=o.hard?K.hard:K.weapons;const weapon=o.weapon||pick(pool);let look=null;try{look=G.characters.randomLook?.(G.city.districtAt(x,z),undefined,'gang',f)||{}}catch{look={}}
     // gang colours on top / trousers
     look={...look,colors:{...(look.colors||{})}};for(const k of [8,9])look.colors[k]=k===8?K.color:K.dark;look.gang=f;
     const a=G.actors.spawn({kind:'gang',role:'gang',faction:f,look,x,z,y:o.y,yaw:o.yaw??Math.random()*6.28,health:o.health||(o.hard?130:100),armor:o.armor??(o.hard?35:0),weapon});if(!a)return null;a.raider=!!o.raider;a.warUnit=!!o.warUnit;

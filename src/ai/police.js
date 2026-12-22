@@ -27,7 +27,7 @@ export default function create(G){
   const tier=()=>clamp(G.render?.quality?.tier??1,0,3)|0;
   S.shout=(c,k)=>{if(G.time<sayT)return;sayT=G.time+2.6+Math.random()*1.6;const l=pick(LINES[k]);call(()=>c.a.say?.(l));if(dist2(c.a.pos.x,c.a.pos.z,G.player.pos.x,G.player.pos.z)<30)call(()=>G.audio?.speak?.(l,{pos:c.a.pos,role:'cop'}))};
   S.shoutNear=(a,k)=>{let b=null,d=22;for(const c of K.cops)if(alive(c.a)&&c.a!==a){const q=dist2(c.a.pos.x,c.a.pos.z,a.pos.x,a.pos.z);if(q<d){d=q;b=c}}if(b)S.shout(b,k)};
-  S.hitTyre=(v,i,spike)=>{const f=v.popTyre||v.burstTyre||v.hitTyre;if(f)call(()=>f.call(v,i));else{v.damage?.(spike?25:12,{type:'tyre'})}if(spike)call(()=>G.audio?.play?.('glass',{pos:v.pos,vol:.5,rate:.6}))};
+  S.hitTyre=(v,i,spike)=>{const f=v.shootTyre||v.popTyre;if(f)call(()=>f.call(v,i));else{v.damage?.(spike?25:12,{type:'tyre'})}if(spike)call(()=>G.audio?.play?.('glass',{pos:v.pos,vol:.5,rate:.6}))};
   /** Can an officer at (x,y,z) looking along (fx,fz) see the player? */
   S.canSee=(x,y,z,fx,fz,range,ok=true,alert=true)=>{const p=G.player;if(!ok||p.dead)return false;if((x>2900)!==(p.pos.x>2900))return false;const dx=p.pos.x-x,dz=p.pos.z-z,d=Math.hypot(dx,dz);
     if(disguised)range*=.3;else if(S.stars<=0||S.hidden){range*=1-.3*clamp(G.sky?.night??0);if(p.crouch)range*=.55}

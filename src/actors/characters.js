@@ -46,11 +46,12 @@ export default function create(G){
     for(let i=0;i<n;i++){p.pos[i*3]=P.getX(i)*100;p.pos[i*3+1]=P.getZ(i)*100;p.pos[i*3+2]=-P.getY(i)*100;p.nor[i*4]=N.getX(i)*127;p.nor[i*4+1]=N.getZ(i)*127;p.nor[i*4+2]=-N.getY(i)*127;p.slot[i]=re[S.getX(i)]??S.getX(i);
       for(let k=0;k<4;k++){p.si[i*4+k]=I.getComponent(i,k);p.sw[i*4+k]=Math.round(W.getComponent(i,k)*255)}}
     p.idx=g.index?Uint16Array.from(g.index.array):Uint16Array.from({length:n},(_,i)=>i);parts.set(key,p);return p}
+  const head=(l,s,lo)=>{const q=part(`${s}_${l.Head}_Head${lo?'_lo':''}`),b=s==='m'&&(!lo||l.Beard==='full')&&l.Beard||'';return q&&(l.Hat||l.Mask||b)?cached(['h',s,l.Head,lo,l.Hat==='headphones'?'':!!l.Hat,l.Mask||'',b].join(),()=>mask(q,{...l,Beard:b},s)):q};
   const keyOf=(l,lo)=>[l.sex,...PARTS.map(p=>l[p]||''),l.Hat||'',l.Glasses||'',l.Chain||'',l.Watch?1:0,l.Mask||'',l.Gloves||0,l.Vest||'',l.Badge?1:0,l.sex==='m'&&l.Beard||'',lo].join('|');
   function geometry(l,lo){const k=keyOf(l,lo);let g=geos.get(k);if(g){g.userData.used=tick;return g}
     const s=l.sex,sf=lo?'_lo':'',L=[],body=part(`${s}_${l.Body}_Body`);
     for(const p of PARTS){if(!l[p])continue;const q=part(`${s}_${l[p]}_${p}${sf}`);if(!q)continue;
-      if(p==='Head')L.push(l.Hat||l.Mask||l.Beard?cached(['h',s,l.Head,lo,l.Hat==='headphones'?'':!!l.Hat,l.Mask||'',l.Beard||''].join(),()=>mask(q,l,s)):q);else if(p==='Body'){const long=l.Gloves==='long';L.push(l.Gloves?cached(['g',s,l.Body,lo,long].join(),()=>gloves(q,long?.2:.575)):q);if(l.Vest)L.push(vest(l,s))}else if(p==='Bag'){L.push(cached('bag'+lo,()=>pack(q)),vest({Body:l.Body,Vest:'straps'},s))}
+      if(p==='Head')L.push(head(l,s,lo));else if(p==='Body'){const long=l.Gloves==='long';L.push(l.Gloves?cached(['g',s,l.Body,lo,long].join(),()=>gloves(q,long?.2:.575)):q);if(l.Vest)L.push(vest(l,s))}else if(p==='Bag'){L.push(cached('bag'+lo,()=>pack(q)),vest({Body:l.Body,Vest:'straps'},s))}
       else{const c=p==='Legs'&&s==='f'&&LOW[l.Feet]&&SHORT[l.Legs];if(c)L.push(cached('c'+l.Legs+lo,()=>calves(part((c[1]?'f_casual_Legs':'f_dress_Legs')+sf),...c)));L.push(q)}}
     if(l.Hat)L.push(accessory('hat',l.Hat,s));else if(l.Mask==='ski')L.push(accessory('ski','ski',s));if(l.Glasses&&!lo)L.push(accessory('glasses',l.Glasses,s));if(l.Chain)L.push(accessory('chain',l.Chain===true?'chain':l.Chain,s,body));if(l.Watch&&!lo)L.push(accessory('watch','watch',s,body));if(l.Badge&&!lo)L.push(accessory('badge','badge',s,body));
     let n=0,m=0;for(const q of L){n+=q.n;m+=q.idx.length}const pos=new Float32Array(n*3),nor=new Int8Array(n*4),si=new Uint8Array(n*4),sw=new Uint8Array(n*4),sl=new Uint8Array(n),idx=n>65535?new Uint32Array(m):new Uint16Array(m);let a=0,b=0;
@@ -110,7 +111,7 @@ export default function create(G){
   const DEF={m:{Head:'suit',Body:'casual',Legs:'casual',Feet:'casual'},f:{Head:'casual',Body:'casual',Legs:'casual',Feet:'casual'}};
   function norm(l){l=l||{};const s=l.sex==='f'?'f':'m',o={...l,sex:s,colors:{...l.colors}};for(const p of ['Head','Body','Legs','Feet'])if(!meta[`${s}_${o[p]}_${p}`])o[p]=DEF[s][p];if(o.Bag){o.Bag=typeof o.Bag==='string'&&meta[`${s}_${o.Bag}_Bag`]?o.Bag:s==='m'?'adventurer':null}return o}
   // convert the raw parts in small slices so the first crowd does not hitch
-  let queue=null;const warm=()=>{if(!queue){queue=[];for(const k in meta){queue.push(k+'_lo')}for(const k in meta)queue.push(k)}const t=performance.now();while(queue.length&&performance.now()-t<1.2)part(queue.shift())};
+  let queue=null;const warm=()=>{if(!queue){queue=[];for(const k in meta){queue.push(k+'_lo')}for(const k in meta)queue.push(k);for(const s of ['m','f'])for(const v of ['tactical','hivis','armor'])queue.push(()=>vest({Body:'casual',Vest:v},s));for(const h of ['suit','hoodie','beach','casual'])for(const lo of [true,false])for(const b of lo?['full']:['stubble','goatee','full'])queue.push(()=>head({sex:'m',Head:h,Beard:b},'m',lo))}const t=performance.now();while(queue.length&&performance.now()-t<1.2){const q=queue.shift();typeof q==='string'?part(q):q()}};
   const api={update(){if(!queue||queue.length)warm()},create:l=>new Model(l),randomLook,ITEMS,LOOKS,apply,remove,previewLook,ROOT,rigs,list,material:mat,
     /** all playable names */
     clips:()=>[...Object.keys(Rig.defs),...G.assets.rigs.m.animations.map(a=>a.name)],LOOPS,UPPER,

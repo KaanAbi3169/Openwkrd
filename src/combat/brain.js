@@ -1,8 +1,10 @@
 // Reusable combat AI. const b=createCombatBrain({...}); actor.brain=b.  Works for gangs, guards, cops, bodyguards.
 // opts: faction, accuracy 0..1 (.5), aggression 0..1 (.5), cover true, weapon (default actor.weapon), leash m (home radius, 0 = none), home {x,z},
-//       hostile(actor,other)->bool, fov rad (2.2), sight m (42), grenades n, retreatAt health fraction, canSurrender, patrol [{x,z}], barks:{spot,…}, onLost(actor,lastPos), onSpot(actor,target), idle(actor,dt)
+//       hostile(actor,other)->bool, fov rad (2.2), sight m (42), grenades n, hunt (always finds the player), retreatAt health fraction, canSurrender, patrol [{x,z}], barks:{spot,…}, onLost(actor,lastPos), onSpot(actor,target), idle(actor,dt)
 // state: idle | search | fight | retreat | flee | surrender.  Methods: alert(pos,by) attack(target) calm() onHurt(actor,e)
 import {clamp,wrap} from '../core/util.js';
+import {createField} from './field.js';
+let field=null;const W1={x:0,z:0,u:0,v:0};
 const BARK={
   spot:['Da ist er!','Schnappt ihn!','Der gehört uns!','Falsche Gegend, Freundchen!'],lost:['Wo ist er hin?','Verloren!','Sucht alles ab!'],reload:['Lade nach!','Magazin leer!','Gebt mir Deckung!'],
   flank:['Ich geh außen rum!','Von der Seite!','Beschäftigt ihn!'],grenade:['Granate!','Fang!','Achtung, Knallfrosch!'],hurt:['Mich hat’s erwischt!','Verdammt!','Ich blute!'],retreat:['Rückzug!','Zu heiß hier!','Weg hier!'],
@@ -11,10 +13,10 @@ const P={},Q={},A={x:0,y:0,z:0},B={x:0,y:0,z:0};
 let G=null,C=null;
 const S={barkAt:0,shooters:[],coverBudget:0,grenadeAt:0,claims:new Map(),list:new Set()};
 /** wired once by combat.js */
-export function setupBrains(g,c){G=g;C=c;
+export function setupBrains(g,c){G=g;C=c;field=createField(g);
   g.bus.on('noise',e=>{for(const b of S.list){const a=b.actor;if(!a||a.dead||a.removed||a===e.by||b.state==='surrender')continue;const d=Math.hypot(a.pos.x-e.pos.x,a.pos.z-e.pos.z);if(d<e.r*(b.o.hearing||.75))b.hear(e.pos,e.by,d)}});
   g.bus.on('actorDied',e=>{const by=e.by;for(const b of S.list){const a=b.actor;if(!a||a.dead||a===e.actor)continue;if(b.target===e.actor){b.target=null;b.pickT=0;if(by===a)b.bark('kill',.6)}else if(e.actor.faction===a.faction&&by&&Math.hypot(a.pos.x-e.actor.pos.x,a.pos.z-e.actor.pos.z)<30&&!e.actor.silentKill)b.provoke(by)}});
-  return{state:S,update(dt){S.coverBudget=2;for(const b of S.list)if(!b.actor||b.actor.dead||b.actor.removed||b.actor.brain!==b){S.claims.delete(b);S.list.delete(b)}for(let i=S.shooters.length-1;i>=0;i--){const s=S.shooters[i];if(G.time>s.until||s.b.actor.dead)S.shooters.splice(i,1)}}}}
+  return{state:S,update(dt){field.update();S.coverBudget=2;for(const b of S.list)if(!b.actor||b.actor.dead||b.actor.removed||b.actor.brain!==b){S.claims.delete(b);S.list.delete(b)}for(let i=S.shooters.length-1;i>=0;i--){const s=S.shooters[i];if(G.time>s.until||s.b.actor.dead)S.shooters.splice(i,1)}}}}
 const maxShooters=()=>2+Math.min(2,Math.floor((G.state.d.earned||0)/60000));  // attack tokens against the player: 2 early, 4 for a kingpin
 
 export function createCombatBrain(opts={}){return new Brain(opts)}
@@ -92,6 +94,8 @@ class Brain{
   fight(a,dt){const t=this.target,o=this.o;if(!t){this.state='search';this.searchT=6;a.aiming=false;a.crouch=false;return}
     const W=C.weapons[a.weapon]||C.weapons.fists,d=Math.hypot(t.pos.x-a.pos.x,t.pos.z-a.pos.z),ago=G.time-this.last.t,yaw=Math.atan2(t.pos.x-a.pos.x,t.pos.z-a.pos.z);
     if(this.see)this.seeT+=dt;else{this.seeT=0;this.shots=Math.max(0,this.shots-dt*1.5)}
+    // hunters (raiders, war units, opts.hunt) know where the player is and walk the flow field when there is no line of sight
+    if(t===G.player&&(a.raider||a.warUnit||o.hunt)){if(!this.see){field.want();if(ago>1.6&&d<75&&this.mode!=='peek'&&field.dir(a.pos.x,a.pos.z,W1)){this.cov=null;S.claims.delete(this);this.mode='move';a.crouch=a.aiming=a.blocking=false;const h=Math.atan2(W1.x-a.pos.x,W1.z-a.pos.z);a.move(Math.sin(h)*4.8,Math.cos(h)*4.8);a.face?.(h);if(ago>8){this.last.x=t.pos.x;this.last.y=t.pos.y;this.last.z=t.pos.z;this.last.t=G.time-2}return}}}
     if(ago>11){this.lose(a);return}
     if(o.leash&&o.home&&Math.hypot(a.pos.x-o.home.x,a.pos.z-o.home.z)>o.leash+6&&!this.see){this.state='idle';this.target=null;a.target=null;a.aiming=false;return}
     if(W.type==='melee'){this.brawl(a,t,d,yaw,dt);return}

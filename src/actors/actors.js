@@ -80,7 +80,7 @@ export default function create(G){
     fallAnim(v,cause){const m=this.model,rag=m.ragdoll&&this.dist<45&&v&&(Math.hypot(v.x,v.z)>1.2||v.y>1);if(rag){this.object.rotation.y=this.yaw;m.ragdoll({x:v.x*.45,y:clamp((v.y||0)*.35,0,2),z:v.z*.45});return}
       const f=v?Math.sin(this.yaw)*(v.x||0)+Math.cos(this.yaw)*(v.z||0):0;this.play(f>.3?'fall_front':'fall_back',{loop:false,hold:true,fade:.1,speed:this.dead?1.2:1.5})}
     /** throw the body with a velocity impulse (m/s) */
-    ragdoll(imp,secs){if(this.vehicle)return;this.motion=null;if(imp){this.vel.x+=imp.x||0;this.vel.y=Math.max(this.vel.y,imp.y||0);this.vel.z+=imp.z||0;if((imp.y||0)>.5){this.grounded=false;this.airT=.2;this.standOn=null}}
+    ragdoll(imp,secs){if(this.vehicle||this.removed)return;this.motion=null;if(imp){this.vel.x+=imp.x||0;this.vel.y=Math.max(this.vel.y,imp.y||0);this.vel.z+=imp.z||0;if((imp.y||0)>.5){this.grounded=false;this.airT=.2;this.standOn=null}}
       const s=Math.hypot(this.vel.x,this.vel.z);if(!this.dead&&(!this.isDown||this.getUpUntil)){this.fallAnim(imp||this.vel);this.anim='down';this.isDown=true;this.getUpUntil=0}this.knockDown(secs??1.4+Math.min(2,s*.12))}
     sitIn(v,seat=0){if(!v)return false;if(this.vehicle)this.leaveVehicle({silent:true});v.occupants=v.occupants||[];const o=v.occupants[seat];if(o&&o!==this)return false;
       v.occupants[seat]=this;if(seat===0)v.driver=this;this.vehicle=v;this.seat=seat;this.motion=null;this.isDown=false;this.getUpUntil=0;this.vel.set(0,0,0);this.wx=this.wz=0;this.swimming=false;this.grounded=true;this.stepOff=0;this.aiming=false;this.anim='sit';this.crouch=false;say(()=>this.model.hold?.(null));this.resetPose();this.object.rotation.set(0,v.yaw,0);return true}
@@ -104,6 +104,7 @@ export default function create(G){
   /* ---------------- damage ---------------- */
   function hurt(a,n,{by=null,type='hit',dir=null,pos=null,silent=false}={}){
     if(!a||a.dead||a.removed||a.invulnerable||!(n>0))return 0;
+    if(!(a instanceof Actor))return foreign(a,n,{by,type,dir,pos});
     if(a.rollUntil>t&&(type==='bullet'||type==='melee'||type==='hit'))return 0;
     if(a.armor>0&&type!=='fall'&&type!=='drown'){const s=Math.min(a.armor,n*.7);a.armor-=s;n-=s}
     a.health=Math.max(0,a.health-n);a.lastHurt=t;a.lastHurtBy=by;
@@ -113,7 +114,10 @@ export default function create(G){
       G.audio?.play?.(a.look?.sex==='f'?'hurt_f':'hurt_m',{pos:a.pos,vol:.7});if(a.kind==='ped'&&Math.random()<.35)a.say(PAIN[Math.random()*PAIN.length|0],1.4)}
     if(type==='explosion'&&!a.vehicle){V.set(dir?.x||0,0,dir?.z||0);if(V.lengthSq()<.01)V.set(Math.sin(a.yaw+3),0,Math.cos(a.yaw+3));V.normalize().multiplyScalar(4+n*.05);V.y=4+n*.03;a.ragdoll(V)}
     return n}
-  function die(a,by,cause,dir){if(a.dead)return;a.dead=true;a.health=0;a.diedAt=t;a.aiming=false;a.wx=a.wz=0;a.motion=null;
+  /** not an Actor: vehicles take it themselves, plain stand-ins only lose health */
+  function foreign(o,n,src){if(typeof o.damage==='function'){o.damage(n,src);return n}
+    if(typeof o.health!=='number')return 0;o.health=Math.max(0,o.health-n);G.bus.emit('actorHurt',{actor:o,amount:n,...src});if(o.health<=0){o.dead=true;G.bus.emit('actorDied',{actor:o,by:src.by,cause:src.type})}return n}
+  function die(a,by,cause,dir){if(!a||a.dead||a.removed)return;if(!(a instanceof Actor)){foreign(a,1e9,{by,type:cause,dir});return}a.dead=true;a.health=0;a.diedAt=t;a.aiming=false;a.wx=a.wz=0;a.motion=null;
     if(a.vehicle){const v=a.vehicle;if(v.driver===a&&v.controls){v.controls.throttle=0;v.controls.steer=(Math.random()-.5)*.5;v.controls.horn=Math.random()<.4}}
     else{if(dir&&!(cause==='fall')){const k=cause==='explosion'?7:cause==='shotgun'?4:1.6;a.vel.x+=(dir.x||0)*k;a.vel.z+=(dir.z||0)*k;if(cause==='explosion'){a.vel.y=5;a.grounded=false;a.airT=.2}}
       if(a.anim!=='down'||a.model.down==null&&!a.isDown)a.fallAnim(dir?{x:(dir.x||0)*(cause==='melee'?1:cause==='explosion'?8:3.4),y:cause==='explosion'?5:.4,z:(dir.z||0)*(cause==='melee'?1:cause==='explosion'?8:3.4)}:null,cause);a.anim='dead'}

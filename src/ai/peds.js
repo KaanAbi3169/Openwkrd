@@ -18,14 +18,15 @@ export default function create(G){
   const {city}=G,W=makeWalk(G),eye=makeEye(G),all=[],tmp=[],B0=city.bounds;
   const P={density:1,all,enabled:true,walk:W,ACT,stats:{spawned:0,calls:0,robbed:0,medics:0}};
   const tier=()=>clamp(G.render?.quality?.tier??1,0,3)|0;
-  let pathD=null,tSpawn=0,fill=0,barkCd=0,lastPX=0,lastPZ=0,bodies=[],medT=0,chatI=0,shooters=0,shotScan=0;
+  let pathD=null,tSpawn=0,fill=0,burst=0,barkCd=0,lastPX=0,lastPZ=0,bodies=[],medT=0,chatI=0,shooters=0,shotScan=0;
   const wet=()=>G.sky?.wet||0,night=()=>{const h=G.state.d.time;return h>=20||h<5},dayT=()=>{const h=G.state.d.time;return h>6&&h<20};
   // open areas people stroll through: park, square, green + the beach
   const areas=city.blocks.filter(b=>/park|square|green/.test(b.open||'')).map(b=>({type:b.open,x0:b.x0+SIDEWALK+1,x1:b.x1-SIDEWALK-1,z0:b.z0+SIDEWALK+1,z1:b.z1-SIDEWALK-1}));
   areas.push({type:'beach',x0:425,x1:680,z0:450,z1:496});
+  const sqA=areas.find(a=>a.type==='square');
   const inA=(a,x,z)=>x>a.x0&&x<a.x1&&z>a.z0&&z<a.z1,distA=(a,x,z)=>Math.hypot(Math.max(a.x0-x,0,x-a.x1),Math.max(a.z0-z,0,z-a.z1));
   const dry=(x,z)=>city.height(x,z)>city.SEA+.35&&!((G.terrain?.waterHeight?.(x,z)??-99)>city.height(x,z)+.05);
-  const target=()=>{const p=G.player.pos,d=city.districtAt(p.x,p.z),h=G.state.d.time;let f=h<5?.35:h<7?.5:h<10?.9:h<19?1:h<23?.8:.5;if(d==='neon')f=night()?1.2:.95;if(d==='strand')f=night()?.45:1.1;if(wet()>.4)f*=.65;return Math.round(CAP[tier()]*clamp(BASE[d]*f,.2,1)*clamp(P.density,0,1.5))};
+  const target=()=>{const p=G.player.pos,d=city.districtAt(p.x,p.z),h=G.state.d.time;let f=h<5?.35:h<7?.5:h<10?.9:h<19?1:h<23?.8:.5;if(d==='neon')f=night()?1.2:.95;if(d==='strand')f=night()?.45:1.1;if(wet()>.4)f*=.65;const sq=sqA&&distA(sqA,p.x,p.z)<30&&h>8;return Math.min(26,Math.round((CAP[tier()]+(sq?6:0))*clamp(BASE[d]*f*(sq?1.3:1),.2,1)*clamp(P.density,0,1.5)))};
   const near=(a,r)=>{const p=G.player.pos;return (a.pos.x-p.x)**2+(a.pos.z-p.z)**2<r*r};
   const say=(p,s,force)=>{const a=p.a;if(!s||a.dead||!force&&(barkCd>0||p.sayCd>G.time)||!near(a,force?26:13))return false;barkCd=force?.35:3.2;p.sayCd=G.time+(force?2.2:14);a.say?.(s);return true};
   const bark=(p,key,force)=>(force||barkCd<=0&&p.sayCd<=G.time)&&near(p.a,force?26:13)?say(p,pick(key),force):false;
@@ -45,20 +46,20 @@ export default function create(G){
   function drop(p,del=true){const i=all.indexOf(p);if(i>=0)all.splice(i,1);if(p.mate){if(p.mate.mate===p)p.mate.mate=null;p.mate=null}p.a.ped=null;p.car=null;if(p.a.brain&&p.a.brain.ped===p)p.a.brain=null;if(del&&!p.a.removed)G.actors.remove(p.a)}
 
   /* ---------- spawning ---------- */
-  const spotOK=(x,z,seenOk)=>{for(let i=0;i<all.length;i++)if((all[i].a.pos.x-x)**2+(all[i].a.pos.z-z)**2<3)return false;return dry(x,z)&&(seenOk||!eye.seen(x,z,16))};
+  let front=false;const spotOK=(x,z,seenOk)=>{if(front&&!eye.inCone(x,z,0))return false;for(let i=0;i<all.length;i++)if((all[i].a.pos.x-x)**2+(all[i].a.pos.z-z)**2<3)return false;return dry(x,z)&&(seenOk||!eye.seen(x,z,16))};
   const DOORS={night:new Set(['club','bar','casino','casino_small']),lean:new Set(['apartment','apartment_poor','bar','kiosk','office','cafe','restaurant','warehouse','workshop','hotel','clothing','pawnshop','house','burger'])},dl=[];
   const doorNear=(set,r0,r1)=>{const p=G.player.pos;dl.length=0;for(const b of city.buildings){const dx=b.door.x-p.x,dz=b.door.z-p.z,d=dx*dx+dz*dz;if(d>r0*r0&&d<r1*r1&&set.has(b.kind))dl.push(b)}return dl.length?one(dl):null};
   const facade=(b,side,out)=>{const s=Math.sin(b.door.yaw),c=Math.cos(b.door.yaw);return{x:b.door.x+c*side+s*out,z:b.door.z-s*side+c*out}};
   const crowd=id=>{let c=0;for(const p of all)if(p.job===id)c++;return c};
-  function routeFrom(p,e,side){const en=W.ends(e,side),i=chance(.5)?1:0;p.to=W.corner[en[i]];p.prev=en[1-i];p.cross=null}
+  function routeFrom(p,e,side){const en=W.ends(e,side),q=G.player.pos,c0=W.corner[en[0]],c1=W.corner[en[1]],i=chance(.65)===((c1.x-q.x)**2+(c1.z-q.z)**2<(c0.x-q.x)**2+(c0.z-q.z)**2)?1:0;p.to=W.corner[en[i]];p.prev=en[1-i];p.cross=null}
   function areaPed(r0,r1,seenOk){const p=G.player.pos;for(const a of areas){if(distA(a,p.x,p.z)>r1*.7)continue;if(a.type==='beach'&&(!dayT()||wet()>.3)||a.type!=='square'&&night()&&chance(.7))continue;
-      const share=a.type==='square'?.6:a.type==='green'?.35:.6;let n=0;for(const q of all)if(q.area===a)n++;if(n>=target()*share)continue;
-      for(let k=0;k<8;k++){const an=rnd(0,6.283),r=rnd(r0,r1),x=p.x+Math.sin(an)*r,z=p.z+Math.cos(an)*r;if(!inA(a,x,z)||a.type==='park'&&pathD&&pathD(x,z)>(k>4?4:0)||!spotOK(x,z,seenOk||r>70))continue;
+      const share=a.type==='square'?.8:a.type==='green'?.35:.6;let n=0;for(const q of all)if(q.area===a)n++;if(n>=target()*share)continue;
+      for(let k=0;k<8;k++){const an=rnd(0,6.283),r=a.type==='square'?rnd(Math.min(r0,18),44):rnd(r0,r1),x=p.x+Math.sin(an)*r,z=p.z+Math.cos(an)*r;if(!inA(a,x,z)||a.type==='park'&&pathD&&pathD(x,z)>(k>4?4:0)||!spotOK(x,z,seenOk||r>70))continue;
         const jog=a.type==='park'&&dayT()&&chance(.4),n=make({x,z,st:'area',role:a.type==='beach'?'beach':jog?'sport':a.type==='square'&&night()?'club':'civ'});if(!n)return null;n.area=a;n.t=rnd(5,30);
         if(jog){n.jog=true;n.spd=rnd(2.9,3.6);n.act='walk'}else n.act=a.type==='square'?one(['walk','walk','walk','text','phone','stand','cheer','dance','drink']):a.type==='beach'?one(['lie','lie','sit','walk','walk','dance','drink']):one(['walk','walk','walk','beg','phone','stand','squat','eat']);if(n.act==='sit')n.act='beg';return n}}
     return null}
   function populate(seenOk){const p=G.player.pos,d=city.districtAt(p.x,p.z),day=dayT(),fast=G.player.vehicle&&Math.abs(G.player.vehicle.speed||0)>9,r0=seenOk?9:fast?45:22,r1=fast?105:72;
-    if(chance(.6)){const q=areaPed(r0,r1,seenOk);if(q)return q}
+    if(chance(sqA&&distA(sqA,p.x,p.z)<30?.85:.6)){const q=areaPed(r0,r1,seenOk);if(q)return q}
     const r=Math.random();
     if(night()&&/neon|strand|altstadt|downtown/.test(d)&&r<.5){const b=doorNear(DOORS.night,r0*.6,r1);if(b&&crowd(b.id)<(b.kind==='club'?7:3)){const q=facade(b,rnd(-5,5),rnd(1.3,SIDEWALK-.5));if(spotOK(q.x,q.z,seenOk)){const n=make({x:q.x,z:q.z,role:'club',st:'act'});if(n){n.job=b.id;n.act=b.kind==='club'?one(['dance','dance','dance','smoke','text','hips']):one(['smoke','stand','phone','dance','drink']);n.t=rnd(25,70)}return n}}}
     if(r<.12){const q=city.sidewalkNear(p.x,p.z,r0,r1);if(q&&spotOK(q.x,q.z,seenOk)){const a=rnd(0,6.28),s=Math.sin(a)*.6,c=Math.cos(a)*.6,u=make({x:q.x+s,z:q.z+c,yaw:wrap(a+Math.PI),st:'chat'}),v=u&&make({x:q.x-s,z:q.z-c,yaw:wrap(a),st:'chat'});if(u&&v){u.mate=v;v.mate=u;u.t=v.t=rnd(25,80);u.lead=true}return u}}
@@ -193,14 +194,14 @@ export default function create(G){
     bus.on('vehicleHit',e=>{if(e.vehicle&&(e.impulse||0)>4)P.notice(e.vehicle.pos,22)});
     bus.on('playerRespawn',()=>{for(const p of all)if(p.st==='fight'||p.st==='shoot')endFight(p)})};
   P.clear=(x,z,r=30)=>{for(let i=all.length-1;i>=0;i--){const p=all[i];if(p&&(x===undefined||(p.a.pos.x-x)**2+(p.a.pos.z-z)**2<r*r))drop(p)}};
-  P.onStart=()=>{P.clear();bodies.length=0;fill=1.5};
+  P.onStart=()=>{P.clear();bodies.length=0;fill=1.5;burst=3};
 
   P.update=dt=>{const p=G.player&&G.player.pos;if(!p||!P.enabled)return;barkCd-=dt;if((shotScan-=dt)<0){shotScan=.25;shooters=0}
-    if(p.x>2500)return;if(Math.hypot(p.x-lastPX,p.z-lastPZ)>50)fill=1.2;lastPX=p.x;lastPZ=p.z;fill=Math.max(0,fill-dt);
+    if(p.x>2500)return;if(Math.hypot(p.x-lastPX,p.z-lastPZ)>50){fill=1.2;burst=3}lastPX=p.x;lastPZ=p.z;fill=Math.max(0,fill-dt);
     for(let i=all.length-1;i>=0;i--){const q=all[i];if(!q)continue;const a=q.a;if(a.removed){drop(q,false);continue}if(q.fear>0&&q.st==='walk')q.fear=Math.max(0,q.fear-dt*.02);
       if(q.frame===G.frame)q.miss=0;else if(++q.miss>8&&!a.dead)step(q,dt);                                  // fallback actor module without brains
     }
-    if((tSpawn-=dt)<0||fill>0){tSpawn=.18;const want=target();if(all.length<want)populate(fill>0);
+    if((tSpawn-=dt)<0||fill>0){tSpawn=.18;const want=target();if(burst>0&&--burst<2){for(let i=0;i<60&&all.length<want;i++){front=i%2===0;populate(true)}front=false}else if(all.length<want)populate(fill>0);
       const fast=G.player.vehicle&&Math.abs(G.player.vehicle.speed||0)>12;for(let i=all.length-1;i>=0;i--){const q=all[i];if(!q)continue;const a=q.a,d=dist2(a.pos.x,a.pos.z,p.x,p.z);if(a.dead){drop(q,false);continue}if((q.job==='medic'||q.st==='call')&&d<140)continue;if(d>150||d>(fast?78:98)&&!eye.seen(a.pos.x,a.pos.z)||all.length>want+3&&d>45&&!eye.seen(a.pos.x,a.pos.z))drop(q)}}
     if((medT-=dt)<0){medT=2;for(let i=bodies.length-1;i>=0;i--)if(bodies[i].a.removed||G.time-bodies[i].t>65)bodies.splice(i,1);
       if(bodies.length&&G.traffic?.dispatch&&(G.police?.stars||0)<3)for(const b of bodies)if(!b.sent&&G.time-b.t>9&&dist2(b.a.pos.x,b.a.pos.z,p.x,p.z)<90){sendMedics(b);if(b.sent)b.a.keepCorpse=true;break}}};

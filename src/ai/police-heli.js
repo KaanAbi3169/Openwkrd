@@ -2,7 +2,7 @@
 import {clamp,damp,angDamp,wrap,dist2} from '../core/util.js';
 const FLOOR=26;                                   // lowest hover height above the street
 export default function createHeli(G,S){
-  const T=G.THREE,H={v:null,los:false,crashing:false};let cone=null,disc=null,laser=null,snd=null,t=0,planT=0,cool=0,losT=0,aimT=0,sweep=0,leaving=0;const goal={x:0,z:0},aim={x:0,y:0,z:0},vel={x:0,y:0,z:0};
+  const T=G.THREE,H={v:null,los:false,crashing:false};let cone=null,disc=null,laser=null,t=0,planT=0,cool=0,losT=0,aimT=0,sweep=0,leaving=0;const goal={x:0,z:0},aim={x:0,y:0,z:0},vel={x:0,y:0,z:0};
   const sniper={kind:'cop',faction:'police',role:'sniper',id:-5,pos:new T.Vector3(),vel:new T.Vector3(),look:{},dead:false,weapon:'sniper'};
   const up=new T.Vector3(0,-1,0),dv=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
   /** Tallest static thing within r metres: rotors must clear it. */
@@ -18,15 +18,15 @@ export default function createHeli(G,S){
   const beam=(m,ox,oy,oz,tx,ty,tz,w)=>{dv.set(tx-ox,ty-oy,tz-oz);const l=dv.length()||1;m.position.set(ox,oy,oz);m.quaternion.setFromUnitVectors(up,dv.multiplyScalar(1/l));m.scale.set(w,l,w);m.visible=true};
   const hide=()=>{if(cone)cone.visible=disc.visible=laser.visible=false};
   H.spawn=()=>{if(H.v||cool>0||!G.vehicles.models?.heli)return false;const g=S.target,an=Math.random()*6.283;const x=g.x+Math.sin(an)*190,z=g.z+Math.cos(an)*190;const v=G.vehicles.spawn('heli',x,z,Math.atan2(g.x-x,g.z-z),{role:'police',persistent:true,owner:'police',paint:'#16202e'});if(!v)return false;
-    visuals();H.v=v;H.crashing=false;v.kinematic=true;v.locked=true;v.engineOn=true;H.x=x;H.z=z;H.y=top(x,z,16)+30;H.yaw=v.yaw;vel.x=vel.y=vel.z=0;planT=0;aimT=0;leaving=0;aim.x=g.x;aim.y=g.y;aim.z=g.z;put(0);snd=G.audio?.loop?.('heli',{pos:v.pos,vol:.9});return true};
-  H.remove=()=>{hide();snd?.stop?.();snd=null;const v=H.v;H.v=null;H.los=false;H.crashing=false;if(v&&G.vehicles.list.includes(v))G.vehicles.remove(v)};
-  function put(){const v=H.v;v.pos.set(H.x,H.y,H.z);v.vel?.set?.(vel.x,vel.y,vel.z);v.yaw=H.yaw;v.speed=vel.x*Math.sin(H.yaw)+vel.z*Math.cos(H.yaw);if(v.object){v.object.position.copy(v.pos);v.object.rotation.set(H.pitch||0,H.yaw,H.roll||0,'YXZ')}}
+    visuals();H.v=v;H.crashing=false;v.kinematic=true;v.locked=true;v.engineOn=true;H.x=x;H.z=z;H.y=top(x,z,16)+30;H.yaw=v.yaw;vel.x=vel.y=vel.z=0;planT=0;aimT=0;leaving=0;aim.x=g.x;aim.y=g.y;aim.z=g.z;put(0);return true};
+  H.remove=()=>{hide();const v=H.v;H.v=null;H.los=false;H.crashing=false;if(v&&G.vehicles.list.includes(v))G.vehicles.remove(v)};
+  function put(){const v=H.v;v.pos.set(H.x,H.y,H.z);v.vel?.set?.(vel.x,vel.y,vel.z);v.yaw=H.yaw;v.speed=vel.x*Math.sin(H.yaw)+vel.z*Math.cos(H.yaw);v.roll=H.roll||0;if(v.object?.matrixAutoUpdate){v.object.position.copy(v.pos);v.object.rotation.set(H.pitch||0,H.yaw,H.roll||0,'YXZ')}}
   // Pick a hover point near the target that sees it and needs little height; streets and the river beat roof tops.
   function plan(){const g=S.hidden&&S.search?S.search:S.target;const lx=g.x+(S.hidden?0:S.target.vx*1.6),lz=g.z+(S.hidden?0:S.target.vz*1.6);let best=1e9;for(let i=0;i<9;i++){const an=i?Math.random()*6.283:Math.atan2(goal.x-lx,goal.z-lz),r=i?16+Math.random()*26:Math.max(14,Math.min(40,dist2(goal.x,goal.z,lx,lz)));const x=lx+Math.sin(an)*r,z=lz+Math.cos(an)*r,h=Math.max(top(x,z,8)+9,S.target.y+FLOOR);a.set(x,h,z);b.set(lx,S.target.y+1.2,lz);let s=h*1.1+dist2(x,z,H.x,H.z)*.35-(i?0:8);if(!G.collision.clear(a,b,0))s+=90;if(s<best){best=s;goal.x=x;goal.z=z}}}
   H.update=dt=>{t+=dt;if(cool>0)cool-=dt;const v=H.v;if(!v){if(S.stars>=5&&!S.inside)H.spawn();return}
     if(!G.vehicles.list.includes(v)){H.v=null;H.remove();cool=45;return}
     if((v.wrecked||v.health<=0)&&!H.crashing){H.crashing=true;hide();vel.y=Math.min(vel.y,0);H.spin=(Math.random()<.5?-1:1)*4;v.persistent=false}
-    if(H.crashing){vel.y-=9*dt;H.x+=vel.x*dt;H.z+=vel.z*dt;H.y+=vel.y*dt;H.yaw+=H.spin*dt;H.roll=(H.roll||0)+dt*.5;const f=G.collision.floorAt(H.x,H.z,H.y+4);if(H.y<=f+1){H.y=f+.4;vel.x=vel.y=vel.z=0;H.roll=.4;put();a.set(H.x,H.y+1,H.z);v.kinematic=false;try{G.combat.explode?.(a,8,140,null)}catch{}snd?.stop?.();snd=null;S.wrecks.push({v,t:0});H.v=null;H.crashing=false;H.los=false;cool=70}else put();return}
+    if(H.crashing){vel.y-=9*dt;H.x+=vel.x*dt;H.z+=vel.z*dt;H.y+=vel.y*dt;H.yaw+=H.spin*dt;H.roll=(H.roll||0)+dt*.5;const f=G.collision.floorAt(H.x,H.z,H.y+4);if(H.y<=f+1){H.y=f+.4;vel.x=vel.y=vel.z=0;H.roll=.4;put();a.set(H.x,H.y+1,H.z);v.kinematic=false;if(!v.wrecked){if('fireT' in v)v.fireT=G.time;else try{G.combat.explode?.(a,8,140,null)}catch{}}S.wrecks.push({v,t:0});H.v=null;H.crashing=false;H.los=false;cool=70}else put();return}
     leaving=S.stars<5?leaving+dt:0;
     if(leaving>.1){const d=dist2(H.x,H.z,S.live.x,S.live.z);const l=d||1;goal.x=H.x+(H.x-S.live.x)/l*80;goal.z=H.z+(H.z-S.live.z)/l*80;if(d>230||leaving>30){H.remove();return}}
     else if((planT-=dt)<=0){planT=1.1;plan()}
@@ -36,7 +36,6 @@ export default function createHeli(G,S){
     vel.x=damp(vel.x,dx/d*vm,H.y<need-3?3.5:1.3,dt);vel.z=damp(vel.z,dz/d*vm,H.y<need-3?3.5:1.3,dt);vel.y=damp(vel.y,clamp((wantY-H.y)*1.2,-9,22),2.5,dt);H.x+=vel.x*dt;H.z+=vel.z*dt;H.y+=vel.y*dt;
     const own=top(H.x,H.z,6)+3;if(H.y<own){H.y=Math.min(own,H.y+30*dt);vel.x*=.9;vel.z*=.9}                 // last resort: never inside a tower
     H.yaw=angDamp(H.yaw,sp>9?Math.atan2(vel.x,vel.z):Math.atan2(S.target.x-H.x,S.target.z-H.z),1.6,dt);const f=vel.x*Math.sin(H.yaw)+vel.z*Math.cos(H.yaw),r=-vel.x*Math.cos(H.yaw)+vel.z*Math.sin(H.yaw);H.pitch=damp(H.pitch||0,clamp(f*.011,-.2,.32),3,dt);H.roll=damp(H.roll||0,clamp(r*.012,-.3,.3),3,dt);put();
-    snd?.set?.({pos:v.pos,vol:.9,rate:1});
     // eyes
     if((losT-=dt)<=0){losT=.3;H.los=!leaving&&S.canSee(H.x,H.y-1,H.z,0,0,S.hidden?70:120,true,false)}
     // light

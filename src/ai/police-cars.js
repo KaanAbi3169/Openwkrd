@@ -16,6 +16,8 @@ export default function createCars(G,S){
     const u={id:nid++,v,crew:[],state:o.state||'respond',path:null,pi:0,pathT:0,stuckT:0,revT:0,revS:1,fails:0,tac:'follow',tacT:0,avoid:0,slow:1,scanT:Math.random()*.15,blockT:0,off:1.9,goal:{x:o.x,z:o.z,t:0},edge:null,node:-1,age:0,leaveT:0,ramT:0,swat:!!o.swat,hidT:0,slot:0};
     units.push(u);const n=Math.max(1,o.crew??2);
     for(let i=0;i<n;i++){const c=S.cops.spawn({x:o.x,z:o.z,yaw:o.yaw,swat:o.swat,weapon:o.weapons?pick(o.weapons):'pistol',unit:u,seat:i});if(!c)break;c.a.sitIn?.(v,i);c.state='seated'}
+    // crossfire between officers must not blow up their own cover
+    const hurt=v.damage;v.damage=(n,src={})=>src.by?.faction==='police'&&G.player.vehicle!==v?0:hurt.call(v,n,src);
     v.locked=false;v.engineOn=true;return u};
   C.remove=(u,crew=true)=>{const i=units.indexOf(u);if(i<0)return;units.splice(i,1);if(crew)for(const c of [...u.crew])S.cops.remove(c);else for(const c of u.crew)c.unit=null;u.crew.length=0;
     const v=u.v;if(v&&G.vehicles.list.includes(v)&&G.player.vehicle!==v)G.vehicles.remove(v)};
@@ -108,7 +110,10 @@ export default function createCars(G,S){
   function patrolStep(u,dt,sp){const e=u.edge,ci=G.city;ci.lanePoint(e,u.node,16,0,LP);drive(u,LP.x,LP.z,7,dt)}
 
   C.dismount=u=>{if(u.state==='onfoot')return;hold(u.v);u.state='onfoot';u.outT=0;let said=false;for(const c of u.crew)if(alive(c.a)){if(c.a.vehicle)c.a.leaveVehicle?.();c.state='engage';c.react=.5+Math.random()*.6;c.cover=null;if(!said){said=true;S.shout(c,S.lethal()?(u.swat?'swat':'combat'):(G.player.vehicle?'car':'arrest'))}}};
-  C.remount=u=>{u.state='remount';u.outT=0;let one=null;for(const c of u.crew)if(alive(c.a)){c.state='remount';one=c}if(one)S.shout(one,'back')};
+  C.remount=u=>{u.state='remount';u.outT=0;let one=null;
+    // pull the dead out of the seats and make sure somebody living drives
+    for(const a of [...(u.v.occupants||[])])if(a&&a.dead)a.leaveVehicle?.({silent:true});const l=u.crew.filter(c=>alive(c.a));if(l.length&&!l.some(c=>c.seat===0)){l[0].seat=0}
+for(const c of u.crew)if(alive(c.a)){c.state='remount';one=c}if(one)S.shout(one,'back')};
 
   /* ---------- per frame ---------- */
   let losI=0;

@@ -39,9 +39,9 @@ export default function createCops(G,S){
   function shoot(c,tgt,dt,{tyres=false,vehicle=null}={}){const a=c.a;if(c.pause>0){c.pause-=dt;return false}if((c.shotT-=dt)>0)return false;
     if(c.burst<=0){if(shooters>=S.maxShooters())return false;c.burst=BURST[c.weapon]||2}
     c.shotT=(GAP[c.weapon]||.4)*(1+Math.random()*.25);c.burst--;if(c.burst<=0)c.pause=Math.max(.45,1.7-S.stars*.16+Math.random()*.9);shooters++;
-    const d=c.dist,sp=vehicle?Math.abs(vehicle.speed):Math.hypot(tgt.vel?.x||0,tgt.vel?.z||0);let p=clamp(.62-d*.016-sp*.028+S.stars*.025,.05,.7)*(BURST[c.weapon]>4?.55:.9);if(tgt.crouch)p*=.75;
+    const d=c.dist,sp=vehicle?Math.abs(vehicle.speed):Math.hypot(tgt.vel?.x||0,tgt.vel?.z||0);let p=clamp(.62-d*.016-sp*.028+S.stars*.025,.05,.7)*(BURST[c.weapon]>4?.22:.42);if(tgt.crouch)p*=.75;
     if(tyres&&vehicle){const s=Math.sin(vehicle.yaw),k=Math.cos(vehicle.yaw),sd=((a.pos.x-vehicle.pos.x)*-k+(a.pos.z-vehicle.pos.z)*s)>0?1:-1,fr=Math.random()<.35?1:-1;const lx=sd*(vehicle.hx*.95),lz=fr*vehicle.hz*.62;aim.x=vehicle.pos.x-k*lx+s*lz;aim.y=vehicle.pos.y+.32;aim.z=vehicle.pos.z+s*lx+k*lz;
-      if(Math.random()<p*.45)S.hitTyre(vehicle,(fr>0?0:2)+(sd>0?1:0));else aim.y+=Math.random()*.5}
+      if(Math.random()>p*.5){aim.x-=s*(lz>0?-1:1)*.95;aim.z-=k*(lz>0?-1:1)*.95;aim.y=vehicle.pos.y+Math.random()*.25}else if(!vehicle.shootTyre)S.hitTyre(vehicle,(fr>0?0:2)+(sd>0?1:0))/* otherwise the bullet itself bursts it */}
     else{const hit=Math.random()<p;aim.x=tgt.pos.x;aim.y=tgt.pos.y+(tgt.crouch?.75:1.15)+(vehicle?.1:0);aim.z=tgt.pos.z;if(!hit){const m=.65+Math.random()*1,l=d||1,sd=Math.random()<.5?-1:1;aim.x+=(aim.z-a.pos.z)/l*m*sd;aim.z-=(tgt.pos.x-a.pos.x)/l*m*sd;aim.y+=(Math.random()-.4)*.9}}
     try{G.combat.fire(a,aim)}catch(e){if(!S.warned){S.warned=true;console.warn('police fire',e.message)}}return true}
 

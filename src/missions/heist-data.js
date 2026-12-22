@@ -1,6 +1,6 @@
 // Balance + texts for bank jobs.
 export const BANKS=[
- {key:'altstadt',name:'Sparkasse Altstadt',tier:0,unlock:1500,cool:3,stars:3,resp:{loud:75,stealth:60,con:70},guards:1,civ:4,wave:2,max:3,copW:['pistol','pistol'],hide:'garage',hideName:'Schrauber-Ede',
+ {key:'altstadt',name:'Kiezkasse Altstadt',tier:0,unlock:1500,cool:3,stars:3,resp:{loud:75,stealth:60,con:70},guards:1,civ:4,wave:2,max:3,copW:['pistol','pistol'],hide:'garage',hideName:'Schrauber-Ede',
   loot:[['cash',14000,8],['cash',14000,8],['cash',14000,8],['cash',14000,8],['cash',14000,8],['coins',3500,10],['coins',3500,10],['box',[8000,22000],4],['box',[8000,22000],4]],flavor:'Opas Sparstrümpfe, ein Wachmann mit Rückenleiden, ein Tresor aus den Siebzigern.'},
  {key:'strand',name:'Goldstrand Privatbank',tier:1,unlock:60000,cool:4,stars:4,resp:{loud:85,stealth:70,con:80},guards:3,civ:4,wave:3,max:4,copW:['pistol','smg'],hide:'office',hideName:'Reederei Marlow',
   loot:[['cash',36000,8],['cash',36000,8],['cash',36000,8],['cash',36000,8],['gold',55000,14],['gold',55000,14],['gold',55000,14],['box',[15000,50000],4],['box',[15000,50000],4],['box',[15000,50000],4],['bonds',42000,3]],flavor:'Hier parken Leute ihr Geld, die offiziell keins haben. Anzeigen wird das niemand gern.'},

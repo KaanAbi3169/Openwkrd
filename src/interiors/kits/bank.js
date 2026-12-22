@@ -1,11 +1,11 @@
-// Three bank tiers. 1 = Sparkasse (small branch), 2 = Privatbank (beach, glass + teak), 3 = Zentralbank (marble hall). All share: lobby, teller line,
+// Three bank tiers. 1 = Kiezkasse (small branch), 2 = Privatbank (beach, glass + teak), 3 = Zentralbank (marble hall). All share: lobby, teller line,
 // manager's office, security room, staff corridor, laser corridor, animated round vault door, vault with deposit boxes, cash and gold.
 // Anchors: counter register teller[] vaultDoor vault safe drill[] securityPanel exit backExit spawn[] guard[] manager loot[] depositBox[] camera[] laser[] atm hostage[]
 // Doors:   'staff' 'security' 'back' 'vault' (G.interiors.door('vault').open())
 import {clamp} from '../../core/util.js';
 const PI=Math.PI,L=-PI/2,R=PI/2;
 const TIER={
- 1:{w:12,ld:9,h:3.5,floor:'bigtile',fc:'#cfc6b4',wall:'plaster',wc:'#e9e1cf',wa:{h:1.1,color:'#7a5236'},ac:'#b8322a',frame:'#8f2820',top:'#d9d4c8',body:'#7a5236',mat:'woodpanel',n:3,vw:5.4,vd:4.6,gold:0,cash:3,guards:1,title:'SPARKASSE ALTSTADT'},
+ 1:{w:12,ld:9,h:3.5,floor:'bigtile',fc:'#cfc6b4',wall:'plaster',wc:'#e9e1cf',wa:{h:1.1,color:'#7a5236'},ac:'#b8322a',frame:'#8f2820',top:'#d9d4c8',body:'#7a5236',mat:'woodpanel',n:3,vw:5.4,vd:4.6,gold:0,cash:3,guards:1,title:'KIEZKASSE ALTSTADT'},
  2:{w:15,ld:10.5,h:4.2,floor:'terrazzo',fc:'#e2dacb',wall:'plaster',wc:'#dfe6e4',wa:{h:1,mat:'planks',color:'#a87a4e'},ac:'#1f7a7a',frame:'#2b3a3c',top:'#f2efe8',body:'#a87a4e',mat:'planks',n:3,vw:6.6,vd:5.4,gold:1,cash:4,guards:2,title:'GOLDSTRAND PRIVATBANK'},
  3:{w:22,ld:15,h:6.4,floor:'marble',fc:'#e6ddcc',wall:'marble',wc:'#d9cfba',wa:{h:1.4,mat:'marble',color:'#5c4a3a'},ac:'#1f3b5c',frame:'#b8934a',top:'#2a211b',body:'#4a2f20',mat:'woodpanel',n:5,vw:9,vd:7,gold:3,cash:6,guards:3,title:'VARRO ZENTRALBANK'}};
 export const tierOf=b=>/Zentral/.test(b.name||'')?3:/Privat/.test(b.name||'')?2:1;

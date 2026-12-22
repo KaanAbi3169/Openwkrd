@@ -1,7 +1,7 @@
 // Exteriors of every building. Base mesh (massing, windows, roofs, crowns) = a few big chunks, always visible, so the skyline has no
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
 import * as THREE from 'three';import {Geo} from './building-geo.js';import {facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
-import {neighbours,makeSpec,base,detail,billboard,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {SIDEWALK} from './city.js';
+import {neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {SIDEWALK} from './city.js';
 const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
 const POOL=12,CELL=250;
 export default function create(G){
@@ -15,7 +15,7 @@ export default function create(G){
     b._front=k?Math.max(0,(cs>0?k.z1-b.door.z:cs<0?b.door.z-k.z0:sn>0?k.x1-b.door.x:b.door.x-k.x0)-SIDEWALK):0;
     let lo=0;for(const u of[-1,1])for(const v of[-1,1])lo=Math.min(lo,ht(b.x+u*b.hx,b.z+v*b.hz)-b.y);
     const key=Math.floor(b.x/CELL)*100+Math.floor(b.z/CELL);let g=parts.get(key);if(!g)parts.set(key,g=new Geo(16384));
-    base(g,sg,b,s,lo);billboard(g,sg,b,s);(byBlock.get(b.block)||byBlock.set(b.block,[]).get(b.block)).push(b);
+    base(g,sg,b,s,lo);(byBlock.get(b.block)||byBlock.set(b.block,[]).get(b.block)).push(b);
     /* collision: footprint with a shallow niche at the door */
     const D=DOORS[s.door],R=.45,add=(lx,lz,hx,hz,y0,y1,tag='building')=>col({x:b.x+lx*cs+lz*sn,z:b.z-lx*sn+lz*cs,hx:sn?hz:hx,hz:sn?hx:hz,y0:b.y+y0,y1:b.y+y1,tag,data:b});
     s.vols.forEach((v,i)=>{if(i||v.gar){add(v.x,v.z,v.w/2,v.d/2,i&&!v.gar?v.y0:lo-3,v.y1);return}
@@ -51,10 +51,10 @@ export default function create(G){
   const stepJob=ms=>{const t=performance.now();while(job){if(job.i<job.c.list.length)gen(job.c.list[job.i++]);else{job.c.mesh=mesh(scratch.build());job=null}if(performance.now()-t>ms)return}};
   const startJob=c=>{scratch.reset();job={c,i:0}};
   const dist=(c,p)=>Math.hypot(Math.max(c.x0-p.x,0,p.x-c.x1),Math.max(c.z0-p.z,0,p.z-c.z1),Math.max(0,p.y-25));
-  const range=()=>[85,120,165,210][G.render&&G.render.quality?G.render.quality.tier:1]||120;
+  const range=()=>[75,100,140,190][G.render&&G.render.quality?G.render.quality.tier:1]||120;
   let tick=0,lx=1e9,lz=1e9;
   const scan=()=>{const p=G.camera3.position;if(p.x>2000)return;const r=range(),jump=Math.hypot(p.x-lx,p.z-lz)>60;lx=p.x;lz=p.z;let best=null;
-    for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<45;if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
+    for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<28;if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
     if(jump){if(job)stepJob(1e9);for(const c of chunks)if(!c.mesh&&c.d<55){startJob(c);stepJob(1e9)}U.uNear.value=[38,60,80,100][G.render&&G.render.quality?G.render.quality.tier:1]||60}
     else if(!job&&best)startJob(best)};
   const api={group,farSkyline:true,material:mat,specs:sp,

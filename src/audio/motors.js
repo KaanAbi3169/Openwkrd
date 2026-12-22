@@ -13,7 +13,7 @@ export function createMotors(G,E){
   const rel=(s)=>{if(s.l)s.l.stop(.25);s.l=null;s.v=null};
   function scan(){const P=E.L,list=G.vehicles?.list||[];
     // nearest running vehicles
-    const best=[];for(const v of list){if(!v||v===cur||!v.pos||v.wrecked||!(v.engineOn||v.driver&&v.engineOn!==false))continue;const d=(v.pos.x-P.x)**2+(v.pos.z-P.z)**2;if(d>75*75)continue;if(best.length<4||d<best[best.length-1].d){best.push({v,d});best.sort((a,b)=>a.d-b.d);if(best.length>4)best.pop()}}
+    const best=[];for(const v of list){if(!v||v===cur||!v.pos||v.wrecked||!(v.engineOn||v.driver&&v.engineOn!==false))continue;const d=(v.pos.x-P.x)**2+(v.pos.z-P.z)**2;if(d>(v.M?.kind==='heli'?190*190:75*75))continue;if(best.length<4||d<best[best.length-1].d){best.push({v,d});best.sort((a,b)=>a.d-b.d);if(best.length>4)best.pop()}}
     for(const s of slots)if(s.v&&!best.some(b=>b.v===s.v))rel(s);
     for(const b of best){if(slots.some(s=>s.v===b.v))continue;const s=slots.find(x=>!x.v);if(!s)break;const c=clsOf(b.v);if(c==='heli'&&E.loops.some(l=>!l.own&&l.name==='heli'))continue;s.v=b.v;s.c=c;s.l=E.loop(c==='heli'?'heli':`eng_${c}_mid`,{vol:0,pos:b.v.pos},'npc')}
     const on=list.filter(v=>v&&v.pos&&!v.wrecked&&v.controls&&v.controls.siren&&(v.pos.x-P.x)**2+(v.pos.z-P.z)**2<300*300).sort((a,b)=>Math.hypot(a.pos.x-P.x,a.pos.z-P.z)-Math.hypot(b.pos.x-P.x,b.pos.z-P.z)).slice(0,3);
@@ -37,7 +37,7 @@ export function createMotors(G,E){
         for(let i=0;i<3;i++){const q=M.layers[i];q.has=false;q.vol=vol*W[i];q.rate=M.rpm/r[i];q.cut=cut}
         L('turbo','nitro').vol=0}
       else if(M.layers[0]){const q=M.layers[0],lift=on?.6+.4*clamp(sp/20+Math.abs(c.lift||0)*.4):0;M.rpm+=((on?1:0)-M.rpm)*Math.min(1,dt*.7);q.has=false;q.vol=.6*lift*clamp(M.rpm*1.4);q.rate=.45+.55*M.rpm+.06*(c.lift||0)}
-      if(typeof v.slip==='number')sk=clamp((v.slip-.25)*1.3);else if(v.vel){const sx=v.vel.x||0,sz=v.vel.z||0,lat=Math.abs(-Math.cos(v.yaw)*sx+Math.sin(v.yaw)*sz);sk=clamp((lat-2.4)/6);if(c.handbrake&&sp>5)sk=Math.max(sk,.6);if(c.brake>.9&&v.speed>9)sk=Math.max(sk,.22)}
+      if(typeof v.skid==='number')sk=v.skid<.12?0:clamp(v.skid);else if(typeof v.slip==='number')sk=clamp((v.slip-.25)*1.3);else if(v.vel){const sx=v.vel.x||0,sz=v.vel.z||0,lat=Math.abs(-Math.cos(v.yaw)*sx+Math.sin(v.yaw)*sz);sk=clamp((lat-2.4)/6);if(c.handbrake&&sp>5)sk=Math.max(sk,.6);if(c.brake>.9&&v.speed>9)sk=Math.max(sk,.22)}
       const k=G.vehicles?.models?.[v.model]?.kind;if(k==='boat'||k==='heli'||(v.wheelsOnGround===0))sk=0;
       const e=v.pos,br=k==='car'||k==='bike'||!k?M.onBridge:false;L('bridge','bridge_hum').vol=br?clamp(sp/22)*.75:0;own.bridge.rate=.55+sp/34;
       if(sk>.05&&M.soft){skD=sk;sk=0}if((G.sky?.wet||0)>.4)sk*=.45;

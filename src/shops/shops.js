@@ -13,8 +13,8 @@ export default function create(G){
   /* ---- live camera on the real player ---- */
   const cam=new Orbit(G),FR={body:[.98,3.5],top:[1.32,1.9],head:[1.66,1.05],legs:[.62,2],feet:[.2,1.35]};
   const stage={cam,on(P,mode='body'){const p=G.player;if(p.vehicle)return;let best=p.yaw,bd=-1;for(let i=0;i<16;i++){const a=p.yaw+i*Math.PI/8,r=G.collision.raycast(p.pos.x,p.pos.y+1.25,p.pos.z,Math.sin(a),0,Math.cos(a),4);const d=(r?r.t:4)-(i===0?-.3:i===1||i===15?-.15:0);if(d>bd+.05){bd=d;best=a}}
-      stage.yaw=best;p.yaw=best;safe(()=>p.face(best));const [h,d]=FR[mode];cam.start({t:{x:p.pos.x,y:p.pos.y+h,z:p.pos.z},yaw:best+.38,pitch:.05,dist:d,zoomIn:1.35,min:.7,max:4.6,pMin:-.18,pMax:.7,fov:38,floor:p.pos.y+.12,limit(c,m){const cp=Math.cos(c.pitch),r=G.collision.raycast(c.x,c.y,c.z,Math.sin(c.yaw)*cp,Math.sin(c.pitch),Math.cos(c.yaw)*cp,m+.2);return r?Math.max(.62,Math.min(m,r.t-.2)):m}});cam.bind(P);stage.mode=mode},
-    focus(mode,back){if(!cam.on)return;const p=G.player,[h,d]=FR[mode];stage.mode=mode;cam.t.y=p.pos.y+h;cam.dist=d;cam.yaw=stage.yaw+(back?Math.PI-.5:.38);cam.pitch=mode==='feet'?.28:.05},
+      stage.yaw=best;p.yaw=best;safe(()=>p.face(best));const [h,d]=FR[mode];cam.start({t:{x:p.pos.x,y:p.pos.y+h,z:p.pos.z},yaw:best+.38,pitch:.05,dist:d*(innerHeight>innerWidth?1.35:1),zoomIn:1.35,min:.7,max:4.6,pMin:-.18,pMax:.7,fov:38,floor:p.pos.y+.12,limit(c,m){const cp=Math.cos(c.pitch),r=G.collision.raycast(c.x,c.y,c.z,Math.sin(c.yaw)*cp,Math.sin(c.pitch),Math.cos(c.yaw)*cp,m+.2);return r?Math.max(.62,Math.min(m,r.t-.2)):m}});cam.bind(P);stage.mode=mode},
+    focus(mode,back){if(!cam.on)return;const p=G.player,[h,d]=FR[mode];stage.mode=mode;cam.t.y=p.pos.y+h;cam.dist=d*(innerHeight>innerWidth?1.35:1);cam.yaw=stage.yaw+(back?Math.PI-.5:.38);cam.pitch=mode==='feet'?.28:.05},
     off(){cam.stop();safe(()=>G.camera?.snap?.())}};
   /* ---- respect: clothes + jewellery + homes ---- */
   const respect=()=>E.respect(D(),clothes.wornItems());

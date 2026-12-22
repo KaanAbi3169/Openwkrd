@@ -2,7 +2,7 @@
 import * as A from './songs-a.js';import * as B from './songs-b.js';
 export {compose} from './compose.js';
 export const SONGS={...A,...B};
-const GAIN={};
+const GAIN={betonblumen:.49,blaskapelle:.53,chromherz:.50,container:.50,kranballett:.53,kuestenautobahn:.48,nachtbus:.50,prosit:.57,salz:.44,spannung:.34,sundowner:.47,thema:.58};   // measured (EBU R128) -> -16 LUFS each
 for(const k in SONGS)SONGS[k].gain=GAIN[k]??1;
 export const STATIONS=[
  {id:'bordstein',name:'Radio Bordstein',freq:'89,7',icon:'🎤',songs:['betonblumen','nachtbus'],idents:['Radio Bordstein – Beats vom Betonboden.','Radio Bordstein. Wer uns hört, zahlt keine Gebühren.','Verkehr: Stau auf der Kronenbrücke. Schuld ist wieder keiner.']},

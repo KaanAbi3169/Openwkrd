@@ -11,7 +11,7 @@ export class State{
   spend(n,why=''){n=Math.round(n);if(this.funds()<n)return false;const c=Math.min(this.d.cash,n);this.d.cash-=c;this.d.bank-=n-c;this.bus.emit('money',{delta:-n,why});return true}
   lose(n,why=''){n=Math.min(this.d.cash,Math.round(n));if(n>0){this.d.cash-=n;this.bus.emit('money',{delta:-n,why})}return n}
   funds(){return this.d.cash+this.d.bank}
-  netWorth(){const p=this.d.properties.reduce((a,x)=>a+(x.price||0),0),b=Object.values(this.d.businesses).reduce((a,x)=>a+(x.price||0),0),c=this.d.cars.reduce((a,x)=>a+(x.price||0)*.6,0);return this.funds()+p+b+c}
+  netWorth(){const p=this.d.properties.reduce((a,x)=>a+(x.price||0),0),b=Object.values(this.d.businesses).reduce((a,x)=>a+(x.price||0),0),c=this.d.cars.reduce((a,x)=>a+(x.price||0)*.6,0);const t=this.d.stocks||{},k=Object.keys(t.own||{}).reduce((a,i)=>a+(t.own[i]||0)*Math.max(1,(t.fair?.[i]||0)*(1+(t.imp?.[i]||0))),0);return this.funds()+p+b+c+k}
   rank(){const w=this.netWorth();let r=RANKS[0][1];for(const [m,n] of RANKS)if(w>=m)r=n;return r}
   has(slot=this.slot){try{return !!localStorage.getItem(KEY+slot)}catch{return false}}
   peek(slot){try{return JSON.parse(localStorage.getItem(KEY+slot))}catch{return null}}

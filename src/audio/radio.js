@@ -13,7 +13,7 @@ export function createRadio(G,E){
   const drop=(p,f=.2)=>{if(!p)return;p.dead=true;p.deck&&p.deck.stop(f);p.next&&p.next.stop(f)};
   // every station is "on air": the entry point depends on the clock, always at a section start
   function open(key,songs,s){drop(prog,.18);const c=E.ctx,p=prog={key,station:s,songs,idx:0,deck:null,next:null,parked:0,dead:false};const t=epoch+c.currentTime+s*71;p.idx=Math.floor(t/150)%songs.length;const d=p.deck=new Deck(c,SONGS[songs[p.idx]],out);
-    d.prepare().then(()=>{if(p.dead)return;const S=d.c.starts.filter(x=>x.b<d.c.bars*.72);p.bar=key==='thema'?0:S[1+Math.floor(t/11)%Math.max(1,S.length-1)]?.b||0;p.ready=true})}
+    d.prepare(()=>{if(p.dead)return;const S=d.c.starts.filter(x=>x.b<d.c.bars*.72);p.bar=key==='thema'?0:S[1+Math.floor(t/11)%Math.max(1,S.length-1)]?.b||0;p.ready=true})}
   const want={key:'',vol:0,lp:16000,songs:null,station:-1};
   function decide(dt){const P=G.player,I=G.interiors?.current,stars=G.police?.stars||0,hid=G.police?.hidden,heist=G.heists?.active,car=!!(P&&P.vehicle);inCar=car;
     want.key='';want.vol=0;want.lp=16000;

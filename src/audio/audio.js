@@ -1,6 +1,7 @@
 // BORDSTEIN audio. Everything is synthesised at runtime (no sample files).
 //   play(name,{pos,vol,rate,delay}) -> {stop,set}   loop(name,{pos,vol,rate}) -> {set({vol,rate,pos}),stop()}   radio:{station,list,next(),set(i),name(),song(),onCar(b)}
 //   setVolume({sfx,music})  unlock()  names -> sfx.js. Engines, sirens, skids, wind, ambience, rain and music drive themselves from game state:
+//   loops requested with {vehicle} (engine/siren/skid) therefore return a silent handle: motors.js already voices that vehicle
 //   other modules only need to set vehicle.controls/speed/rpm/gear, police.stars, sky.*, interiors.current. Rain is owned here (sky.noRainSound), thunder by sky.
 import {createEngine} from './engine.js';import {createMotors} from './motors.js';import {createAmbience} from './ambience.js';import {createRadio} from './radio.js';
 const NOP={set(){},stop(){}};
@@ -18,7 +19,7 @@ export default function create(G){
   const surface=(n,p)=>{if(n!=='step'&&n!=='step_grass')return n;const I=G.interiors?.current;if(I)return/bank|hospital|police|garage|warehouse|workshop|kiosk|burger/.test(I.kind||'')?'step':'step_wood';const q=p||G.player?.pos;if(!q)return n;if(M.onBridge)return'step_metal';const c=G.city;if(n==='step_grass'){return c.districtAt(q.x,q.z)==='strand'?'step_sand':n}if((G.sky?.wet||0)>.45)return'step_wet';return n};
   const api={radio,E,handlesRadio:false,
     play(name,o){return safe(()=>E.play(surface(name,o&&o.pos),o))||NOP},
-    loop(name,o){return safe(()=>radio.kit(name,o?.vol??.5)||E.loop(name,o))||NOP},
+    loop(name,o){if(o&&o.vehicle)return NOP;return safe(()=>radio.kit(name,o?.vol??.5)||E.loop(name,o))||NOP},
     setVolume(o){E.setVolume(o)},unlock,
     get place(){return A.place},
     debug:()=>({state:E.ctx?E.ctx.state:'none',voices:E.count(),loops:E.loops.length,stats:{...E.stats},pending:E.pending,place:A.place,amb:Object.fromEntries(Object.entries(A.own).filter(([,l])=>l.vol>.01).map(([k,l])=>[k,+l.vol.toFixed(2)])),motor:{cls:M.cls,rpm:Math.round(M.rpm)},radio:radio.debug()}),

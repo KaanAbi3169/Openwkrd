@@ -124,12 +124,12 @@ export class Orbit{
   constructor(G){this.G=G;this.on=false;this.t={x:0,y:0,z:0};this.c={x:0,y:0,z:0,yaw:0,pitch:.1,dist:4};this.yaw=0;this.pitch=.1;this.dist=4;this.min=1;this.max=9;this.spin=0;this.fov=42;this.pMin=-.1;this.pMax=1.1;this.floor=null}
   start(o){if(!this.on)this.f0=this.G.camera3.fov;Object.assign(this,{spin:0,limit:null},o);Object.assign(this.c,this.t,{yaw:this.yaw,pitch:this.pitch,dist:this.dist*(o.zoomIn||1.15)});this.on=true}
   bind(P){P.drag=(dx,dy,z)=>{this.yaw-=dx*.009;this.pitch=clamp(this.pitch+dy*.006,this.pMin,this.pMax);this.dist=clamp(this.dist*z,this.min,this.max);this.idle=0}}
-  stop(){if(!this.on)return;this.on=false;const c=this.G.camera3;c.fov=this.f0;c.updateProjectionMatrix()}
+  stop(){if(!this.on)return;this.on=false;const c=this.G.camera3;c.fov=this.f0;c.clearViewOffset();c.updateProjectionMatrix()}
   apply(dt){if(!this.on)return;const c=this.c,k=1-Math.exp(-9*dt),cam=this.G.camera3;this.idle=(this.idle||0)+dt;if(this.spin&&this.idle>2.5)this.yaw+=this.spin*dt;
     for(const q of ['x','y','z'])c[q]+=(this.t[q]-c[q])*k;c.yaw+=(this.yaw-c.yaw)*k;c.pitch+=(this.pitch-c.pitch)*k;c.dist+=(this.dist-c.dist)*k;
     const port=innerHeight>innerWidth,fov=port?this.fov*1.25:this.fov;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
-    const cp=Math.cos(c.pitch),sy=Math.sin(c.yaw),cy=Math.cos(c.yaw),h=Math.tan(fov*Math.PI/360)*c.dist;
+    const cp=Math.cos(c.pitch),sy=Math.sin(c.yaw),cy=Math.cos(c.yaw);
     let d=c.dist;if(this.limit)d=this.limit(c,d);let px=c.x+sy*cp*d,py=c.y+Math.sin(c.pitch)*d,pz=c.z+cy*cp*d;if(this.floor!=null)py=Math.max(py,this.floor);
     // move the subject out from under the panel
-    const pw=Math.min(400,innerWidth*.5)/innerWidth,sx=port?0:pw*h*cam.aspect,sd=port?.54*h:0;cam.position.set(px+cy*sx,py-sd,pz-sy*sx);cam.up.set(0,1,0);cam.lookAt(c.x+cy*sx,c.y-sd,c.z-sy*sx)}
+    const W=innerWidth,H=innerHeight;cam.position.set(px,py,pz);cam.up.set(0,1,0);cam.lookAt(c.x,c.y,c.z);cam.setViewOffset(W,H,port?0:Math.min(400,W*.5)/2,port?H*.27:0,W,H)}
 }

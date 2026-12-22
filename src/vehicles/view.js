@@ -34,7 +34,7 @@ export function createView(G){
   for(const b of ['bike1','bike2'])for(const e of ['f','r'])geos.set(`wheel_${b}_${e}`,convert([src(`wheel_${b}_${e}`)]));for(const r of ['heli_rotor','heli_tailrotor'])geos.set(r,convert([src(r)]));
   // where the wheel shows its tread width: used to fit wide tyres
   for(const M of Object.values(MODELS)){const id=M.geo;if(V.meta[id])continue;const m=mc[id]||mv[id];V.meta[id]=m;const hi=convert([src('car_'+id)]);const pl=M.kind==='car'?plates(hi,m):null;geos.set('hi_'+id,pl&&pl.count?convert([hi2(src('car_'+id))],pl):hi);
-    const L=[{geo:src('car_'+id+'_lo')}];if(M.kind==='car')m.wheels.forEach(w=>{const wd=mc[id]?id:M.wheel,s=m.wheelR/wheelR[wd];L.push({geo:src('wheel_'+wd+'_lo'),x:w[0],y:w[1],z:w[2],flip:w[0]<0,s,sx:s*(M.id==='monster'?2.2:1)})});else if(M.kind==='bike')m.wheels.forEach((w,i)=>L.push({geo:src(`wheel_${id}_${i?'r':'f'}_lo`),x:w[0],y:w[1],z:w[2]}));
+    const L=[{geo:src('car_'+id+'_lo')}];if(M.kind==='car')m.wheels.forEach(w=>{const wd=mc[id]?id:M.wheel,s=m.wheelR/wheelR[wd];L.push({geo:src('wheel_'+wd+'_lo'),x:w[0],y:w[1],z:w[2],flip:w[0]<0,s,sx:s})});else if(M.kind==='bike')m.wheels.forEach((w,i)=>L.push({geo:src(`wheel_${id}_${i?'r':'f'}_lo`),x:w[0],y:w[1],z:w[2]}));
     geos.set('far_'+id,convert(L,pl&&pl.count?pl:null));
     m.wz1=m.wheels.length?m.wheels[0][2]:1;m.wz0=m.wheels.length?m.wheels[m.wheels.length-1][2]:-1;m.tw=m.wheels.length?Math.abs(m.wheels[0][0]):.6;
     if(M.kind==='car'){const zf=M.door?M.door[1]:m.wz1-m.wheelR-.1,z0=M.door?M.door[0]:zf-1.02;for(const s of [1,-1]){const d=cutDoor(hi,m,s,z0,zf);if(d){geos.set(`door_${id}_${s>0?0:1}`,d.door);geos.set(`hole_${id}_${s>0?0:1}`,d.hole);(m.doors=m.doors||[])[s>0?0:1]=d.hinge}}m.doorZ=(z0+zf)/2;
@@ -70,7 +70,7 @@ export function createView(G){
   V.attach=v=>{if(!rows.length)return false;const M=v.M,m=v.m;const w=v.w={row:rows.pop(),body:-1,wheels:[],att:[],doors:[null,null],far:null,vis:true,sh:-1};w.body=inst('hi_'+M.geo,w.row,0);w.far=false;w.sh=sm.addInstance(sid.get('far_'+M.geo));
     D.fill(0,w.row*W*4,(w.row+1)*W*4);build(v);return true};
   function build(v){const w=v.w,M=v.M,m=v.m;for(const i of w.wheels)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);w.wheels.length=0;w.att.length=0;dress(w.row,M,v.mods,v.plateCell,m);
-    const wk=wheelKey(M,m,v.mods);w.ws=M.kind==='car'?m.wheelR/wheelR[wk]:1;w.wx=w.ws*(M.id==='monster'?2.2:M.id==='bus'||M.mass>7000?1.25:1);
+    const wk=wheelKey(M,m,v.mods);w.ws=M.kind==='car'?m.wheelR/wheelR[wk]:1;w.wx=w.ws*(M.id==='bus'||M.mass>7000?1.25:1);
     m.wheels.forEach((p,i)=>w.wheels.push(inst(M.kind==='bike'?`wheel_${M.geo}_${i?'r':'f'}`:'wheel_'+wk,w.row,1)));
     for(const [k,p] of attach(M,m,v.mods))w.att.push({i:inst(k,w.row,2),k,p});
     if(M.kind==='heli')for(const k of ['heli_rotor','heli_tailrotor'])w.att.push({i:inst(k,w.row,2),k,p:mv[k].at});v.dirty=true}
@@ -97,7 +97,7 @@ export function createView(G){
       const kind=v.M.kind;if(d<92&&kind!=='boat'&&!v.sunk&&air>.02){const bx=kind==='bike'?.42:m.max[0]*1.12,bz=(m.max[2]-m.min[2])/2*1.1,oz=(m.max[2]+m.min[2])/2,gy=v.gy+.035;const a=(real?.62:.8)*air*(kind==='bike'?.7:1);quad(0,X+F.x*oz,gy+F.y*oz,Z+F.z*oz,L.x*bx,L.y*bx,L.z*bx,F.x*bz,F.y*bz,F.z*bz,0,0,0,0,a)}
       const l=v.lamp;if(d>210||v.wrecked)continue;const nz=.25+night*.75;
       if(l.head>.05&&kind!=='heli'){const fz=m.max[2],hx=kind==='bike'?0:m.max[0]*.68,hy=kind==='bike'?1:m.min[1]+(m.max[1]-m.min[1])*.36,k=l.head*nz;
-        if(d<110&&night>.12&&air>.5&&kind!=='boat'){const len=9.5,g=Math.min(1,night*1.4)*.42*l.head;quad(1,X+F.x*(fz+len),v.gy+.05+F.y*(fz+len),Z+F.z*(fz+len),L.x*3.6,L.y*3.6,L.z*3.6,F.x*len,F.y*len,F.z*len,0,g,g*.9,g*.7,0)}
+        if(d<110&&night>.12&&air>.5&&kind!=='boat'){const len=9.5,g=Math.min(1,night*1.4)*.25*l.head;quad(1,X+F.x*(fz+len),v.gy+.05+F.y*(fz+len),Z+F.z*(fz+len),L.x*3.6,L.y*3.6,L.z*3.6,F.x*len,F.y*len,F.z*len,0,g,g*.9,g*.7,0)}
         for(let s=-1;s<2;s+=2){if(!hx&&s>0)break;pt(v,hx*s,hy,fz-.12);const c=k*.9;quad(2,P.x,P.y,P.z,.5,0,0,F.x,F.y,F.z,0,c,c*.93,c*.78,0);if(d<48&&night>.3){const b=night*.4*l.head;quad(4,P.x,P.y,P.z,1.15,0,0,F.x*8,F.y*8-.55,F.z*8,0,b,b*.93,b*.8,0)}}}
       if(l.head>.05||l.brake>.05){const rz=m.min[2],hx=kind==='bike'?0:m.max[0]*.7,hy=kind==='bike'?.85:m.min[1]+(m.max[1]-m.min[1])*.42,k=(l.head*.3*nz+l.brake*.9);for(let s=-1;s<2;s+=2){if(!hx&&s>0)break;pt(v,hx*s,hy,rz+.1);quad(2,P.x,P.y,P.z,.34,0,0,-F.x,-F.y,-F.z,0,k,k*.05,k*.03,0)}
         if(night>.2&&d<70){const g=(l.head*.05+l.brake*.2)*night;quad(3,X+F.x*(rz-.9),v.gy+.05+F.y*(rz-.9),Z+F.z*(rz-.9),L.x*1.9,L.y*1.9,L.z*1.9,F.x*1.7,F.y*1.7,F.z*1.7,0,g,g*.06,g*.04,0)}}
@@ -109,8 +109,8 @@ export function createView(G){
   /* ---- stand-alone object for shops / thumbnails ---- */
   V.preview=(id,mods={})=>{const M=MODELS[id];if(!M)return null;const m=V.meta[M.geo],row=prow.shift();prow.push(row);const g=new THREE.Group();g.name='preview_'+id;const mats=[0,1,2].map(k=>{const a=makeMaterial(G,U);a.userData.u={uRow:{value:new THREE.Vector2(row,k)}};return a});V.sky();
     const mesh=(k,kind)=>{const o=new THREE.Mesh(geos.get(k),mats[kind]);o.castShadow=true;o.raycast=()=>{};return o};let neon=null;
-    const api={apply(md){mods={...md};g.clear();D.fill(0,row*W*4,(row+1)*W*4);dress(row,M,mods,(id.length*7)%112,m);D[row*W*4+12]=.55;data.needsUpdate=true;const low=(mods.suspension|0)*.022;const b=mesh('hi_'+M.geo,0);b.position.y=-low;g.add(b);const wk=wheelKey(M,m,mods),s=M.kind==='car'?m.wheelR/wheelR[wk]:1;m.wheels.forEach((p,i)=>{const o=mesh(M.kind==='bike'?`wheel_${M.geo}_${i?'r':'f'}`:'wheel_'+wk,1);o.position.set(...p);o.rotation.y=p[0]<-.01?Math.PI:0;o.scale.set(s*(id==='monster'?2.2:1),s,s);g.add(o)});
+    const api={apply(md){mods={...md};g.clear();D.fill(0,row*W*4,(row+1)*W*4);dress(row,M,mods,(id.length*7)%112,m);D[row*W*4+12]=.55;data.needsUpdate=true;const low=(mods.suspension|0)*.022;const b=mesh('hi_'+M.geo,0);b.position.y=-low;g.add(b);const wk=wheelKey(M,m,mods),s=M.kind==='car'?m.wheelR/wheelR[wk]:1;m.wheels.forEach((p,i)=>{const o=mesh(M.kind==='bike'?`wheel_${M.geo}_${i?'r':'f'}`:'wheel_'+wk,1);o.position.set(...p);o.rotation.y=p[0]<-.01?Math.PI:0;o.scale.set(s,s,s);g.add(o)});
         for(const [k,p] of attach(M,m,mods)){const o=mesh(k,2);o.position.set(p[0],p[1]-low,p[2]);g.add(o)}if(M.kind==='heli')for(const k of ['heli_rotor','heli_tailrotor']){const o=mesh(k,2);o.position.set(...mv[k].at);g.add(o)}
         if(mods.neon){neon=neon||new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{c:{value:new THREE.Color()}},vertexShader:'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;uniform vec3 c;void main(){float g=max(0.,1.-length(q));gl_FragColor=vec4(c*g*g*1.5,1.);}'}));neon.material.uniforms.c.value.set(mods.neon);neon.scale.set(m.max[0]*1.9,1,m.max[2]*1.35);neon.position.y=.03;g.add(neon)}return g},
       dispose(){g.removeFromParent();g.clear();for(const a of mats)a.dispose();if(neon){neon.geometry.dispose();neon.material.dispose()}},model:id};g.userData=api;g.apply=api.apply;g.dispose=api.dispose;api.apply(mods);return g};
-  V.batch=bm;V.dataTex=data;V.HIDE=HIDE;return V}
+  V.batch=bm;V.dataTex=data;V.U=U;return V}

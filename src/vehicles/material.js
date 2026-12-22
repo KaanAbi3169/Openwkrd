@@ -59,13 +59,13 @@ const FM=/*glsl*/`
  vec3 ln=cross(dFdx(p),dFdy(p));ln/=max(length(ln),1e-12);if(dot(ln,p-vec3(0.,.8,p.z*.8))<0.)ln=-ln;
  if(s<.5){vec3 t=texture2D(uAtlas,vTx).rgb;vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);isP=t.g;alb=mix(t.r*vCol,t.r*pc*vCol,t.g);bdPaint=pc;bdMetal=(1.-t.g)*t.b;}
  else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdRefl=.95;bdF0=.13;bdSpec=1.;bdShin=220.;}
- else if(s<2.5||s>7.5&&s<8.5){vec3 t=s<2.5?texture2D(uAtlas,vTx).rgb:vCol;alb=t*.8;bdRefl=.5;bdF0=.08;bdSpec=.8;bdShin=120.;vec4 l=vd(3),b=vd(10);float red=step(t.g*2.6,t.r)*step(.12,t.r),org=(1.-red)*step(t.b*2.2,t.r)*step(.2,t.r),wh=(1.-red)*(1.-org);float lum=dot(t,vec3(.34));vec3 e=vec3(0.);
+ else if(s<2.5||s>7.5&&s<8.5){vec3 t=s<2.5?texture2D(uAtlas,vTx).rgb:vCol;alb=t*(s<2.5?.8:.4);bdRefl=.5;bdF0=.08;bdSpec=.8;bdShin=120.;vec4 l=vd(3),b=vd(10);float warm=step(t.b*2.2,t.r)*step(.12,t.r),red=step(t.g*2.6,t.r)*step(.12,t.r)*step(p.z,0.),org=(1.-red)*warm,wh=(1.-red)*(1.-org);float lum=dot(t,vec3(.34));vec3 e=vec3(0.);
   if(p.z>0.)e+=wh*l.x*vec3(1.,.93,.78)*(1.2+lum*5.);else e+=wh*l.z*(1.+lum*2.);
   e+=red*vec3(1.,.035,.02)*(l.x*.5+l.y*2.6)*(.6+lum*3.);e+=org*vec3(1.,.36,.02)*(p.x>0.?b.x:b.y)*3.;totalEmissiveRadiance+=e*(1.-vT4.y);}
  else if(s<3.5){vec3 t=texture2D(uAtlas,vTx).rgb;vec4 r=vd(2);float m=smoothstep(.035,.09,t.r);alb=mix(vec3(.018)+t.r*.5,t.r*r.rgb*1.9,m);bdRefl=m*.55;bdF0=.25;bdMetal=m*.7;bdPaint=r.rgb;bdSpec=m*.8+.03;bdShin=mix(8.,70.,m);}
  else if(s<5.5){float a=vd(3).a;alb=vCol*.5;bdRefl=.6;bdF0=.06;bdSpec=1.;bdShin=120.;float ph=fract(uT*1.55+(p.x>0.?.5:0.));float f=step(ph,.42)*step(.35,fract(ph*7.15));totalEmissiveRadiance+=vec3(.05,.22,1.)*a*(f*9.+.4);}
  else if(s<6.5){float c=vd(10).z;vec2 o=vec2(mod(c,8.),floor(c*.125));alb=texture2D(uDecal,(o*vec2(128.,32.)+vec2(1.)+vTx*vec2(126.,30.))/1024.+vec2(0.,.5)).rgb;bdRefl=.1;}
- else if(s<7.5){alb=vCol;totalEmissiveRadiance+=vCol*(.15+uNight*1.3)*(1.-vT4.y);bdRefl=.2;}
+ else if(s<7.5){alb=vCol*.6;totalEmissiveRadiance+=vCol*(.12+uNight*1.3)*(1.-vT4.y);bdRefl=.2;}
  else if(s<9.5){if(decal(1.,vTx).a<.5)discard;alb=vec3(.01);}
  else if(s<10.5){vec3 t=texture2D(uAtlas2,vTx).rgb;float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b));float sat=(mx-mn)/max(mx,.02);float k=smoothstep(.35,.6,sat)*smoothstep(.02,.06,mx);vec3 pc=t.r>t.b?vd(1).rgb:vT0.rgb;alb=mix(t,pc*min(mx*1.7,1.1),k);isP=k;bdPaint=pc;bdRefl=.25*(1.-k);bdMetal=(1.-k)*smoothstep(.12,.4,mx)*.4;if(vRK.y>.5&&vRK.y<1.5)alb=mix(t*.6,vec3(mx)*vd(2).rgb*2.,smoothstep(.08,.2,mx));}
  else if(s<11.5){vec3 pc=vd(1).rgb;float L=vd(1).a;if(L>3.5&&L<4.5)livery(pc,p,ln,L);alb=pc*vCol;isP=1.;bdPaint=pc;}
@@ -90,7 +90,7 @@ export function makeMaterial(G,U){
   const m=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:80});m.name='vehicle';
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,m.userData.u||{});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 vcol;\n').replace('#include <batching_pars_vertex>','#include <batching_pars_vertex>\n'+VP).replace('#include <color_vertex>',VC).replace('#include <begin_vertex>',VB);
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vViewPosition;\n'+FP).replace('#include <map_fragment>',FM).replace('#include <normal_fragment_maps>',FN).replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularColor=vec3(.05+bdF0)*bdSpec;material.specularShininess=bdShin;').replace('#include <envmap_fragment>',FE).replace('#include <specularmap_fragment>','float specularStrength=1.;').replace('#include <lights_phong_pars_fragment>',THREE.ShaderChunk.lights_phong_pars_fragment.replace('varying vec3 vViewPosition;',''))};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vViewPosition;\n'+FP).replace('#include <map_fragment>',FM).replace('#include <color_fragment>','').replace('#include <normal_fragment_maps>',FN).replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularColor=vec3(.05+bdF0)*bdSpec;material.specularShininess=bdShin;').replace('#include <envmap_fragment>',FE).replace('#include <specularmap_fragment>','float specularStrength=1.;').replace('#include <lights_phong_pars_fragment>',THREE.ShaderChunk.lights_phong_pars_fragment.replace('varying vec3 vViewPosition;',''))};
   m.customProgramCacheKey=()=>'vehicle1';return m}
 
 /* ---- decals: 16 text cells 512x64 (top half) and 128 plate cells 128x32 (bottom half) ---- */

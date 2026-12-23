@@ -10,7 +10,7 @@ const BASE={gosse:.8,altstadt:.95,sonnenberg:.4,hafen:.5,downtown:1,gartenstadt:
 const CASH={gosse:[4,30],altstadt:[10,70],sonnenberg:[50,260],hafen:[8,60],downtown:[25,160],gartenstadt:[15,90],suedpier:[8,60],strand:[15,110],neon:[20,180]};
 const GUNS=['pistol','pistol','revolver','sawed'];
 // activity -> animation clip (actors/anim-poses.js)
-const ACT={stand:'idle_look',hips:'idle_hips',phone:'phone',text:'text',smoke:'smoke',lean:'lean_wall',arms:'idle_cross',dance:'dance1',sit:'bench',beg:'sit',lie:'lie_back',work:'kneel_work',busker:'dance_slow',vendor:'counter',talk:'talk1',cower:'cower',hands:'handsup',kneel:'kneel_work',cheer:'cheer',squat:'squat',drink:'drink',eat:'eat',listen:'listen'};
+const ACT={stand:'idle_look',hips:'idle_hips',phone:'phone',text:'text',smoke:'smoke',lean:'lean_wall',arms:'idle_cross',dance:'dance1',sit:'bench',beg:'sit_ground',lie:'lie_back',work:'kneel_work',busker:'dance_slow',vendor:'counter',talk:'talk1',cower:'cower',hands:'handsup',kneel:'kneel_work',cheer:'cheer',squat:'squat',drink:'drink',eat:'eat',listen:'listen'};
 const UP=new Set(['phone','text','drink','eat']);
 const rnd=(a,b)=>a+(b-a)*Math.random(),chance=p=>Math.random()<p,one=l=>l[Math.random()*l.length|0];
 

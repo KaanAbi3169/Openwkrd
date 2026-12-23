@@ -138,8 +138,8 @@ const FRAG=`
 const OUT=`
 {
  vec3 V=normalize(cameraPosition-vWP);vec2 w=vWP.xz;
- vec2 luv=(w-uLB.xy)*uLB.zw;vec3 lm=texture2D(uLM,luv).rgb;lm*=lm;
- outgoingLight+=diffuseColor.rgb*lm*uLampT*7.6;gRef=0.;
+ vec2 luv=(w-uLB.xy)*uLB.zw;vec3 lm=bdLamp(texture2D(uLM,luv).rgb);
+ outgoingLight+=diffuseColor.rgb*lm*uLampT*3.1;gRef=0.;
  {float lit=clamp(dot(reflectedLight.directDiffuse,vec3(1.))/max(dot(diffuseColor.rgb*uSunC,vec3(1.))*max(uSunD.y,.12),1e-3)*3.14159,0.,1.);   // shade in a street: light bounced off the sunlit walls
   outgoingLight+=diffuseColor.rgb*mix(uSunC,vec3(dot(uSunC,vec3(.333))),.5)*(.085*(1.-lit)*(1.-uNightT));}
  {vec3 H=normalize(V+uSunD);vec3 GN=normalize((vec4(normal,0.)*viewMatrix).xyz);
@@ -154,7 +154,7 @@ const OUT=`
  }
  if(gWet>.01){vec4 rn=texture2D(uNoi,w*.21+vec2(uTimeT*.03,uTimeT*.021));vec2 rp=(rn.ba-.5)*mix(.35,.12,gPud);vec3 N=normalize(vWN+vec3(rp.x,0.,rp.y));float f=pow(1.-max(dot(N,V),0.),4.);float k=gWet*(.045+.72*f)*mix(.5,1.,gPud)+gPud*.07;
   vec3 R=reflect(-V,N);outgoingLight=mix(outgoingLight,mix(uSkyC,uSkyT,clamp(R.y*1.3,0.,1.))*.9,clamp(k,0.,.8));gRef=clamp(k*1.5,0.,.85)*gFlat;
-  vec2 dir=normalize(w-cameraPosition.xz+1e-3);vec3 g=vec3(0.);for(int i=1;i<4;i++){vec3 q=texture2D(uLM,luv+(dir*float(i)*4.5+rp*7.)*uLB.zw).rgb;g+=q*q;}
+  vec2 dir=normalize(w-cameraPosition.xz+1e-3);vec3 g=vec3(0.);for(int i=1;i<4;i++){vec3 q=texture2D(uLM,luv+(dir*float(i)*4.5+rp*7.)*uLB.zw).rgb;g+=bdLamp(q);}
   outgoingLight+=g*uLampT*gWet*mix(.22,1.1,gPud)*(.12+f);
   outgoingLight+=uSunC*.35*pow(max(dot(R,uSunD),0.),mix(60.,500.,gPud))*mix(.25,2.,gPud)*gWet*(1.-uNightT);}
 }
@@ -184,7 +184,7 @@ export function waterMaterial(U){const m=new THREE.MeshBasicMaterial({color:0xff
  vec3 R=reflect(-V,N);c=mix(c,mix(uSkyC,uSkyT,clamp(R.y*1.4,0.,1.))*.92,F);
  c+=uSunC*pow(max(dot(R,uSunD),0.),260.)*1.1*day*(1.-uWetT*.8);
  // city lights smeared on the surface at night
- vec2 dir=normalize(w-cameraPosition.xz+1e-3);vec3 g=vec3(0.);for(int i=0;i<4;i++){vec2 q=clamp((w+dir*(6.+float(i*i)*17.)+nn*40.-uLB.xy)*uLB.zw,.002,.998);vec3 l=texture2D(uLM,q).rgb;g+=l*l;}c+=g*uLampT*1.3*(.25+F);
+ vec2 dir=normalize(w-cameraPosition.xz+1e-3);vec3 g=vec3(0.);for(int i=0;i<4;i++){vec2 q=clamp((w+dir*(6.+float(i*i)*17.)+nn*40.-uLB.xy)*uLB.zw,.002,.998);vec3 l=texture2D(uLM,q).rgb;g+=bdLamp(l);}c+=g*uLampT*1.3*(.25+F);
  // shore foam: breathing swash line + broken crests
  float sw=.16+.12*sin(uTimeT*.7+e.r*9.+w.x*.03);float fo=smoothstep(sw+.22,sw,D+(a.r-.5)*.34);float band=smoothstep(.86,.98,sin(D*5.2+uTimeT*.75+a.g*4.)*.5+.5)*smoothstep(1.7,.4,D)*smoothstep(.42,.6,b.r);float cap=smoothstep(.8,.95,a.r*.5+b.g*.5)*smoothstep(1.5,5.,D)*.14;
  fo=clamp(max(fo*smoothstep(.2,.5,b.r+.2),max(band*.8,cap)),0.,1.)*(1.-pond);c=mix(c,vec3(.82,.88,.88)*mix(.09,.95,day),fo*.85);

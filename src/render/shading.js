@@ -10,11 +10,12 @@ export const FOG={sun:shared(new THREE.Vector4(0,1,0,0)),      // xyz direction 
   lm:shared(new THREE.Texture()),lb:shared(new THREE.Vector4(0,0,0,0)),lk:shared(new THREE.Vector3()),   // street light map of the terrain (night): texture, world xz -> uv, x = strength
   col:shared(new THREE.Vector3())};                            // glow colour added to the fog in the sun's direction
 export const FOG_GLSL=/*glsl*/`
+vec3 bdLamp(vec3 t){t*=t*4.;t=mix(vec3(dot(t,vec3(.35,.5,.15))),t,.62);return t/(1.+2.4*max(t.r,max(t.g,t.b)));}   // street light map -> light, with a soft shoulder where many lamps overlap
 uniform vec4 bdFogSun;uniform vec3 bdFogCol;
 vec3 bdFogColor(vec3 base,vec3 dir){float s=max(dot(dir,bdFogSun.xyz),0.);float s2=s*s;float s8=s2*s2;s8*=s8;return base+bdFogCol*(s2*.22+s8*.78);}`;
 export const TONE_GLSL=/*glsl*/`
 vec3 bdTone(vec3 c){c=max(c,vec3(0.));c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
- float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.97);c*=mix(vec3(.975,1.,1.035),vec3(1.035,1.,.95),smoothstep(0.,.75,l));return clamp(c,0.,1.);}`;
+ float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.84);c*=mix(vec3(.985,1.01,.985),vec3(1.03,1.,.94),smoothstep(0.,.7,l));return clamp(c,0.,1.);}`;
 let done=false;
 export function patchShading(){
   if(done)return;done=true;const C=THREE.ShaderChunk;
@@ -25,7 +26,7 @@ export function patchShading(){
   // street lamps, shop windows and neon also light people, cars, trees and facades, not only the ground
   C.lights_fragment_begin+=`
 #if defined(USE_FOG) && defined(RE_IndirectDiffuse) && !defined(BD_NOLAMP)
-if(bdLk.x>.01){vec3 lw=vFogW+cameraPosition,ln=inverseTransformDirection(geometryNormal,viewMatrix);vec3 ll=texture2D(bdLm,(lw.xz+ln.xz*1.6-bdLb.xy)*bdLb.zw).rgb;irradiance+=ll*ll*bdLk.x*(.62+.38*ln.y)*(1.-smoothstep(7.,17.,lw.y));}
+if(bdLk.x>.01){vec3 lw=vFogW+cameraPosition,ln=inverseTransformDirection(geometryNormal,viewMatrix);vec3 ll=texture2D(bdLm,(lw.xz+ln.xz*1.6-bdLb.xy)*bdLb.zw).rgb;irradiance+=bdLamp(ll)*bdLk.x*(.62+.38*ln.y)*(1.-smoothstep(7.,17.,lw.y));}
 #endif
 `;
   C.fog_fragment=`#ifdef USE_FOG

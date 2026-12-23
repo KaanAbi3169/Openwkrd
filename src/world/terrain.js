@@ -202,7 +202,7 @@ export default function create(G){
   function surfaceY(x,z){if(x>2000)return G.collision.groundAt(x,z);const t=classify(x,z);if(t==='r')return C.height(x,z);if(t==='b')return C.height(x,z)+CURB;if(t==='w')return CURB;if(t==='s')return H(x,z)*(x>eX0?1:0)+CURB;if(t==='i')return blk.open==='park'&&PK.lakeE(x,z)<0?0:H(x,z)+(blk.flat?CURB:.02);return H(x,z)}
   function waterHeight(x,z,t=U.uTimeT.value){const a=waveAmp(SEA-H(x,z));let h=0;if(a>0)for(const [kx,kz,w,k] of WAVES)h+=k*Math.sin(x*kx+z*kz+t*w);return SEA+h*a}
   const tc=new THREE.Color();
-  function addLight(x,z,r=8,color='#ffd9a0',k=.7){const u=(x-BD.x0)*LS,v=(z-BD.z0)*LS;if(u<0||v<0||u>LWd||v>LHt)return;r*=LS;const h=tc.set(color).getHexString(),g=lx.createRadialGradient(u,v,0,u,v,r*1.35),f=a=>'#'+h+Math.round(clamp(a)*255).toString(16).padStart(2,'0');g.addColorStop(0,f(k));g.addColorStop(.35,f(k*.62));g.addColorStop(.7,f(k*.2));g.addColorStop(1,f(0));lx.fillStyle=g;lx.fillRect(u-r*1.4,v-r*1.4,r*2.8,r*2.8);T.dirty=true}
+  function addLight(x,z,r=8,color='#ffd9a0',k=.7){const u=(x-BD.x0)*LS,v=(z-BD.z0)*LS;if(u<0||v<0||u>LWd||v>LHt)return;r*=LS;const h=tc.set(color).getHexString(),g=lx.createRadialGradient(u,v,0,u,v,r*1.35),f=a=>'#'+h+Math.round(clamp(a)*255).toString(16).padStart(2,'0');k*=.5;/* half strength: overlapping lamps must not clip to yellow; bdLamp() in shading.js undoes it */g.addColorStop(0,f(k));g.addColorStop(.35,f(k*.62));g.addColorStop(.7,f(k*.2));g.addColorStop(1,f(0));lx.fillStyle=g;lx.fillRect(u-r*1.4,v-r*1.4,r*2.8,r*2.8);T.dirty=true}
 
   let hq=0;
   const T={group,water,uniforms:U,park:PK,pier:PIER,piers,rocks,manholes,quay:{island:QI,eastX:QX},beachZ:BW,tris:B.tris,surface,surfaceY,waterHeight,addLight,dirty:true,lamps:0,
@@ -213,5 +213,5 @@ export default function create(G){
     quality(q){const h=q&&q.tier===0?0:1;if(h&&!U.uDet.value)U.uDet.value=detailArray(G,[0,1,2,3,4].map(k=>'ground_d'+k));if(h!==hq){hq=h;if(h)mat.defines.HQ=mat.defines.DET=1;else{delete mat.defines.HQ;delete mat.defines.DET}mat.needsUpdate=true}},
     always(dt){if(own){const S=G.sky||{};U.uTimeT.value=G.time;U.uNightT.value=U.uLampT.value=S.night||0;U.uWetT.value=S.wet||0}
       if(T.dirty){T.dirty=false;lm.needsUpdate=true}
-      const out=!(G.interiors&&G.interiors.current);if(group.visible!==out)group.visible=water.visible=out;lights.visible=out&&U.uLampT.value>.15;FOG.lk.x=out?U.uLampT.value*8.5:0}};
+      const out=!(G.interiors&&G.interiors.current);if(group.visible!==out)group.visible=water.visible=out;lights.visible=out&&U.uLampT.value>.15;FOG.lk.x=out?U.uLampT.value*5:0}};
   return T}

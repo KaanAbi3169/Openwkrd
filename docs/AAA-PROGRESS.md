@@ -14,6 +14,7 @@
 - Both motorbikes replaced: Viperon 900 RS (1,622 -> 23,976 triangles near, 1,470 far), Donnerbock 1200 (3,704 -> 19,997 near, 1,593 far), wheels about 2,600 to 3,400 each.
 - Helicopter replaced (1,428 -> 20,973 triangles near, 1,499 far): hollow cabin with clear glass, four seats, instrument panel with live dials, sticks, enclosed tail rotor. Cockpit camera works.
 - Boat replaced by a varnished wooden runabout (3,700 -> 26,366 near, 1,795 far): painted hull, wooden deck, leather seats, turning steering wheel, clear windscreen.
+- Feet stand on the real ground (kerbs, steps, slopes) for the player and people within 14 m; four waiting poses with soft transitions. Comparison: `node qa/feet.mjs`.
 - Shop windows: neighbouring panes differ in depth, crop and goods colour (building-mat.js); the brick cafe no longer reads as a wall behind the glass.
 - Shaded asphalt: neutral instead of blue-black, bounced light from sunlit walls (terrain-mat.js).
 - Bus, fire engine and lorry: procedural steel wheels (`heavyWheel`) with open hand holes, nuts and a brake drum behind.

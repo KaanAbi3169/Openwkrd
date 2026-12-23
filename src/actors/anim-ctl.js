@@ -16,7 +16,7 @@ export class Anim{
   constructor(rig){this.rig=rig;this.S=new Solver(rig);this.out=new Float32Array(FS);this.snap=new Float32Array(FS);this.fade=0;this.fadeT=1;
     this.loco={speed:0,strafe:0,aiming:false,aimPitch:0,aimYaw:0,crouch:false,air:false,swim:false,drive:false,steer:0,sit:false,seatY:null,pose:null,combat:false,drunk:0,injured:0,look:null,panic:false};
     this.key='';this.keyT=0;this.ph=Math.random();this.time=Math.random()*20;this.act=null;this.up=null;this.v=0;this.th=0;this.rev=1;this.aw=0;this.gw=0;this.cw=0;this.ap=0;this.ay=0;this.lean=0;this.pit=0;this.vp=0;this.sq=0;this.sv=0;this.ly=0;this.lp=0;this.yaw=null;this.yr=0;this.kick=0;this.fx=0;this.fxv=0;this.fz=0;this.fzv=0;this.steer=0;
-    this.gun=null;this.gk=null;this.rl=0;this.rlD=1;this.rag=null;this.down=null;this.idleClip='idle';this.first=true;this.trig=0;this.onStep=null;this.gq=new Float32Array(4);this.gp=new Float32Array(3);this.prop=null;this.yOff=0;this.poseClip=null}
+    this.gun=null;this.gk=null;this.rl=0;this.rlD=1;this.rag=null;this.down=null;this.idleClip='idle';this.first=true;this.trig=0;this.onStep=null;this.gq=new Float32Array(4);this.gp=new Float32Array(3);this.prop=null;this.yOff=0;this.poseClip=null;this.feet=new Float32Array(4);this.fg=new Float32Array(4);this.drop=0;this.ic='';this.io='';this.ib=1}
   /* ---- public ---- */
   setLoco(o){Object.assign(this.loco,o)}
   play(name,o={}){if(!name){this.stop();return 0}name=ALIAS[name]||name;if(name==='reload')return this.reload(o.dur||1.6);if(name==='shoot'||name==='Gun_Shoot'){this.fire();return .1}
@@ -69,7 +69,8 @@ export class Anim{
     this.cw+=((L.crouch?1:0)-this.cw)*kd(9);
     const turn=v<.35?clamp((Math.abs(this.yr)-1)/2.5):0,mv=Math.max(ease(v/.55),turn*.85);
     const idle=L.combat&&!L.aiming&&!this.long?'guard':L.idle||this.idleClip;
-    if(mv<1){sample(B,rig.clip(idle),this.time,true);if(this.cw>.01){sample(F2,rig.clip('crouch'),this.time,true);mix(B,B,F2,this.cw)}if(this.aw>.01){ // aiming stance: feet apart, right foot back
+    if(idle!==this.ic){this.io=this.ic;this.ic=idle;this.ib=this.io&&mv<.5?0:1}if(this.ib<1)this.ib=Math.min(1,this.ib+dt/.7);
+    if(mv<1){sample(B,rig.clip(idle),this.time,true);if(this.ib<1){sample(F2,rig.clip(this.io),this.time,true);mix(B,F2,B,ease(this.ib))}if(this.cw>.01){sample(F2,rig.clip('crouch'),this.time,true);mix(B,B,F2,this.cw)}if(this.aw>.01){ // aiming stance: feet apart, right foot back
         const w=this.aw*(1-this.cw);B[PL]+=.03*w;B[PL+2]+=.12*w;B[PR]-=.04*w;B[PR+2]-=.1*w;B[PB+1]-=.03*w}
       if(v<.35&&L.crouch===false&&turn===0)this.ph+=0}
     if(mv>0){const W=cyc(rig,'Walk'),R=cyc(rig,'Run'),rw=ease((v-1.9)/1.5)*(1-this.cw);const lw=W.v*W.dur,lr=R.v*R.dur;
@@ -138,7 +139,11 @@ export class Anim{
     if(key==='bike'&&L.grips&&aw<1){const g=L.grips,s=L.seat,y=L.seatY||0,w=ease(this.keyT/.3)*(1-aw); // hands on the real handlebar (points in vehicle space)
       S.arm(0,g[0]-s[0],g[1]-s[1]+y,g[2]-s[2],-.2,-.12,1,-.1,-1,-.05,1,-.1,-.5,w);S.arm(1,g[3]-s[0],g[4]-s[1]+y,g[5]-s[2],.2,-.12,1,.1,-1,-.05,-1,-.1,-.5,w)}
     if(key==='bike'&&Math.abs(L.speed)<.6&&this.keyT>.35){const y=this.yOff;B[PL]=.33;B[PL+1]=.05-Math.min(0,-y*0);B[PL+2]=.1;Q[0]=Q[1]=Q[2]=0;Q[3]=1;qlerp(B,68,B,68,Q,0,1)}
-    S.legs(B);this.gl=gl;this.gr=gr}
+    this.ground(B,P,dt,key);S.legs(B);this.gl=gl;this.gr=gr}
+  /** feet on the real ground: loco.foot = [height left, right, pitch left, right] relative to the model origin, sampled at this.feet (x,z of both feet) */
+  ground(B,P,dt,key){const g=this.fg,t=this.loco.foot,F=this.feet;F[0]=B[PL];F[1]=B[PL+2];F[2]=B[PR];F[3]=B[PR+2];const w=t&&key==='stand'&&!this.act&&!this.yOff?1-.85*ease((this.v-2)/2.5):0,k=1-Math.exp(-16*dt);
+    for(let i=0;i<4;i++)g[i]+=((w?t[i]*w:0)-g[i])*k;const d=Math.min(0,g[0],g[1]);this.drop+=(d-this.drop)*k;if(Math.abs(g[0])+Math.abs(g[1])+Math.abs(g[2])+Math.abs(g[3])-this.drop<.004)return;
+    for(let j=0;j<15;j++)P[j*3+1]+=this.drop;B[PL+1]+=g[0];B[PR+1]+=g[1];qeuler(Q,0,g[2],0,0);qmul(B,68,Q,0,B,68);qeuler(Q,0,g[3],0,0);qmul(B,80,Q,0,B,80)}
   write(M){this.S.write(M,GM(this.gl||0),GM(this.gr||0),(this.gk&&!this.gk.melee&&!this.prop)?.45-this.trig:0);
     // hand frame of the held object
     const S=this.S,D=S.D;qmul(this.gq,0,D,56,GUNQ,0);const tl=!this.prop&&this.gk&&this.gk.tilt;if(tl){qeuler(Q,0,tl,0,0);qmul(this.gq,0,this.gq,0,Q,0)}S.palm(1,this.gp,0)}

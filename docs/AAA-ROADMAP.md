@@ -5,7 +5,7 @@ Order of work; a phase is only closed when its tests are green and before/after 
 |---|---|---|
 | 0 Security & analysis | baseline tag `aaa-v5-baseline`, 21 fixed views, test baseline, documents | mostly done; open: unexpected stubs do not fail every test yet, cockpit view script |
 | 1 Rendering & bugs | light, wet streets, brick tone, window holes | in progress |
-| 2 Hero & animation | own heads for Mika and seven story people, 14 face targets, moods, speech | heads done; open: foot IK, idles, shoulder camera, hands |
+| 2 Hero & animation | own heads for Mika and seven story people, 14 face targets, moods, speech | heads, foot IK, waiting poses done; open: shoulder camera, hands |
 | 3 Reference district | 200 x 200 m at final quality | open |
 | 4 Vehicles | motorbikes, helicopter, boat, wheels and brakes of bus / fire engine / lorry done; open: cabins of bus and fire engine, wheel arches, turning handlebar | in progress |
 | 5 Whole city | roll out phase 3 to nine districts | open |

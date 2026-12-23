@@ -15,7 +15,7 @@ export default function create(G){
   const local=(v,x,y,z,o)=>o.set(x,y,z).applyMatrix4(v.object.matrix);
   /* ---- physics callbacks ---- */
   const hooks={
-    impact(v,j,px,pz,nx,nz,other,box){const now=G.time,y=v.pos.y+v.height*.35;v.sleep=0;if(j>1.5&&now>v.hitT){v.hitT=now+.14;T.set(px,y,pz);if(v.camD<70){fx('sparks',T.clone(),Math.min(26,4+j*2|0));if(j>5)fx('dust',T.clone(),{n:4,size:.8});snd(j>10?'crash_l':j>4.5?'crash_m':'crash_s',T.clone(),clamp(.25+j*.07),.9+Math.random()*.2)}
+    impact(v,j,px,pz,nx,nz,other,box){const now=G.time,y=v.pos.y+v.height*.35;v.sleep=0;if(j>.8){v.scr=Math.min(1,(v.scr||0)+Math.min(.3,j*.035));if(v.w&&j<=2.4)view.wear(v)}if(j>1.5&&now>v.hitT){v.hitT=now+.14;T.set(px,y,pz);if(v.camD<70){fx('sparks',T.clone(),Math.min(26,4+j*2|0));if(j>5)fx('dust',T.clone(),{n:4,size:.8});snd(j>10?'crash_l':j>4.5?'crash_m':'crash_s',T.clone(),clamp(.25+j*.07),.9+Math.random()*.2)}
         if(j>7&&v.M.kind==='car'&&v.camD<60){fx('glass',T.clone(),null,10);snd('glass',T.clone(),.6)}
         G.bus.emit('vehicleHit',{vehicle:v,impulse:j,other:other||undefined,box:box||undefined,x:px,z:pz})}
       if(j>2.4){const by=other?other.driver:v.driver;const k=(j-2.4)**1.32*7.5*(v.M.mass>4000?.45:1)*(v.isPlayer?.8:1);dent(v,px,y,pz,clamp(j*.024,.03,.34));v.damage(k,{type:'crash',by,quiet:true})}
@@ -89,7 +89,7 @@ export default function create(G){
     if(!v.persistent&&!v.isPlayer){if(v.wrecked&&G.time-v.wreckT>45&&v.camD>55||v.sunk&&G.time-v.wreckT>4||!v.occupants.some(a=>a)&&!v.driver&&!v._tr&&!v._park&&v.camD>320&&G.time-v.bornT>5)return remove(v),true}return false}
   let fpN=0;
   const api={models,list,wheels:WHEELS,spoilers:SPOILERS,liveries:LIVERIES,playerInput:false,ceiling:phys.CEIL,spawn,remove,near,perf:(id,mods)=>{const P=perf(id,mods);return{topSpeed:P.v*3.6,accel:P.a0,power:P.p,grip:P.mu,brake:P.brake,armor:1-P.armor}},
-    repair(v){if(!v||v.removed)return;v.health=1000;v.wrecked=false;v.exploded=false;v.burnt=0;v.fireT=0;v.dents.length=0;v.tyres.fill(1);v.tip=v.tipV=0;v.flipped=v.fallen=false;v.wreckT=0;v.drownT=0;v.sunk=v.hidden=false;v.sinkY=0;v.dirt=0;v.sleep=0;view.wear(v);pose(v)},
+    repair(v){if(!v||v.removed)return;v.health=1000;v.wrecked=false;v.exploded=false;v.burnt=0;v.fireT=0;v.dents.length=0;v.tyres.fill(1);v.tip=v.tipV=0;v.flipped=v.fallen=false;v.wreckT=0;v.drownT=0;v.sunk=v.hidden=false;v.sinkY=0;v.dirt=0;v.scr=0;v.sleep=0;view.wear(v);pose(v)},
     applyMods(v,mods={}){if(!v||v.removed)return;v.mods=cleanMods({...v.mods,...mods});if(mods.plate)v.plate=mods.plate;const had=v.nitroMax;cos(v);if(v.nitroMax&&!had)v.nitro=1;if(!v.nitroMax)v.nitro=0;view.rebuild(v);view.wear(v);v.sleep=0;pose(v)},
     previewObject:(model,opts={})=>view.preview(model,opts.mods?{...opts.mods,...(opts.paint?{paint:opts.paint}:{})}:opts),
     update(dt){if(dt<=0)return;const cam=G.camera3.position,pv=G.player?.vehicle||null;pcur=pv;fpN++;
@@ -100,6 +100,6 @@ export default function create(G){
       // vehicle against vehicle: only pairs with an awake dynamic member
       for(let i=0;i<list.length;i++){const a=list[i];for(let j=i+1;j<list.length;j++){const b=list[j],da=!a.kinematic&&a.sleep<=.6,db=!b.kinematic&&b.sleep<=.6;if(!da&&!db)continue;const dx=a.pos.x-b.pos.x;if(dx>14||dx<-14)continue;const dz=a.pos.z-b.pos.z;if(dz>14||dz<-14)continue;phys.pair(a,b)}}
       for(let i=list.length-1;i>=0;i--)fate(list[i],dt)},
-    lateUpdate(dt){view.sky();const max=Math.min(G.render?.quality?.drawDist||300,340);for(const v of list){if(v.kinematic){phys.rail(v,dt,v.camD<55||(fpN+v.id)%4===0);pose(v)}else if(v.sleep<=.6||v.doorA[0]!==v.doorT[0]||v.doorA[1]!==v.doorT[1])pose(v);effects(v,dt);view.update(v,v.camD,max)}view.fx(list,G.camera3.position,G.sky?.night||0,G.time,!!G.render?.quality?.shadow);audio()},
+    lateUpdate(dt){view.sky();const max=Math.min(G.render?.quality?.drawDist||300,340);for(const v of list){if(v.kinematic){phys.rail(v,dt,v.camD<55||(fpN+v.id)%4===0);pose(v)}else if(v.sleep<=.6||v.doorA[0]!==v.doorT[0]||v.doorA[1]!==v.doorT[1])pose(v);effects(v,dt);view.wipe(v,dt);view.update(v,v.camD,max)}view.cabins.update(list,dt);view.fx(list,G.camera3.position,G.sky?.night||0,G.time,!!G.render?.quality?.shadow);audio()},
     always(){if(G.paused)for(const s of [...sounds,siren,skids])if(s.h)hush(s)},view,phys};
   return api}

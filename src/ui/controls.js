@@ -2,11 +2,11 @@
 import {el,K,H,S} from './dom.js';import {icon,gunIcon} from './icons.js';
 // id:[x,y,size] = centre distance from the action-side/bottom edge, in px at scale 1
 const FOOT={fire:[96,112,82],jump:[40,40,58],crouch:[112,33,50],sprint:[176,42,52],aim:[38,172,56],reload:[178,110,48],weapon:[140,190,56],enter:[66,227,56]};
-const CAR={gas:[56,66,90],brake:[152,50,70],handbrake:[140,130,54],nitro:[50,154,54],fire:[204,112,54],horn:[212,42,46],exit:[36,218,54],siren:[104,194,48],radio:[158,194,46]};
+const CAR={gas:[56,66,90],brake:[152,50,70],handbrake:[140,130,54],nitro:[50,154,54],fire:[204,112,54],horn:[212,42,46],exit:[36,218,54],siren:[104,194,48],radio:[158,194,46],view:[254,42,46]};
 const HELI={up:[56,66,86],down:[150,50,70],fire:[136,128,58],exit:[36,218,54],radio:[104,194,46]};
 const MAP={exit:'enter',up:'jump',down:'crouch'};   // UI button -> input button (helicopter lift = jump/crouch)
-const IC={fire:'fist',jump:'jump',crouch:'crouch',sprint:'run',aim:'aim',reload:'reload',weapon:'fist',enter:'car',gas:'gas',brake:'brake',handbrake:'park',nitro:'nitro',horn:'horn',exit:'exit',siren:'siren',radio:'radio',up:'up',down:'down',left:'left',right:'right'};
-const NAME={fire:'Angriff',jump:'Springen',crouch:'Ducken',sprint:'Sprinten',aim:'Zielen',reload:'Nachladen',weapon:'Waffe wechseln, halten für Auswahl',enter:'Einsteigen',gas:'Gas',brake:'Bremse',handbrake:'Handbremse',nitro:'Nitro',horn:'Hupe',exit:'Aussteigen',siren:'Sirene',radio:'Radio',up:'Steigen',down:'Sinken',left:'Links lenken',right:'Rechts lenken'};
+const IC={fire:'fist',jump:'jump',crouch:'crouch',sprint:'run',aim:'aim',reload:'reload',weapon:'fist',enter:'car',gas:'gas',brake:'brake',handbrake:'park',nitro:'nitro',horn:'horn',exit:'exit',siren:'siren',radio:'radio',view:'camera',up:'up',down:'down',left:'left',right:'right'};
+const NAME={fire:'Angriff',jump:'Springen',crouch:'Ducken',sprint:'Sprinten',aim:'Zielen',reload:'Nachladen',weapon:'Waffe wechseln, halten für Auswahl',enter:'Einsteigen',gas:'Gas',brake:'Bremse',handbrake:'Handbremse',nitro:'Nitro',horn:'Hupe',exit:'Aussteigen',siren:'Sirene',radio:'Radio',view:'Kamera wechseln',up:'Steigen',down:'Sinken',left:'Links lenken',right:'Rechts lenken'};
 export function createControls(G,ui){
   const I=G.input,L=el('div.layer#ctl'),B={},P=new Map();const cfg=()=>G.state.d.settings;let mode='',visible=false,held={},steerL=0,steerR=0,aimOn=false,runLock=false,sprintOn=false;
   const stick=el('div#stick',{html:`<div class="ring"></div><div class="lk">${icon('lock')}</div><div class="nub"></div>`}),nub=stick.lastChild;L.append(stick);
@@ -71,7 +71,7 @@ export function createControls(G,ui){
     else if(G.started){const heli=/heli/.test(G.player?.vehicle?.model||''),car=!!G.player?.vehicle,m=ax[0]||ax[1];if(m){padMove=true;I.touchMove={x:ax[0],y:-ax[1]};if(car)I.touchSteer=ax[0]}else if(padMove){padMove=false;I.touchMove=null;I.touchSteer=null}
       if(ui.wheel.isOpen)ui.wheel.dir(ax[2],ax[3]);else if(ax[2]||ax[3])look(ax[2]*dt*60,ax[3]*dt*60,.045);
       hold('sprint',!car&&(v(10)||(padHeld.sprint&&!!m)));hold('gas',car&&(heli?ax[1]<-.3:v(7)));hold('brake',car&&(heli?ax[1]>.3:v(6)));hold('aim',!car&&v(6));hold('fire',car?v(5):v(7));hold('jump',heli?v(7):!car&&v(0));hold('handbrake',car&&v(0));hold('crouch',heli?v(6):!car&&v(1));hold('horn',car&&v(1));hold('reload',!car&&v(2));hold('nitro',car&&v(2));hold('enter',v(3));hold('lookback',v(11));hold('interact',v(13));hold('siren',car&&v(4));
-      if(!car){if(ed(4))ui.wheel.open();if(prev[4]&&!v(4))ui.wheel.release();if(ed(5))I.tap('next')}if(ed(15))I.tap('radio');if(ed(12))ui.openPhone();if(ed(8))ui.openMap();if(ed(9))ui.pause()}
+      if(!car){if(ed(4))ui.wheel.open();if(prev[4]&&!v(4))ui.wheel.release();if(ed(5))I.tap('next')}if(ed(15))I.tap('radio');if(ed(14)&&car)I.tap('view');if(ed(12))ui.openPhone();if(ed(8))ui.openMap();if(ed(9))ui.pause()}
     for(let i=0;i<g.buttons.length;i++)prev[i]=v(i)};
 
   /* ---- per frame: which buttons make sense right now ---- */
@@ -85,5 +85,5 @@ export function createControls(G,ui){
     if(acc>0)return;acc=.15;const w=p.weapon||'fists',W=G.combat?.weapons?.[w]||{},gun=w!=='fists'&&!/fist|melee/.test(W.type||'')&&!/knife|bat/.test(w);
     if(w!==wIcon){wIcon=w;B.weapon.innerHTML=gunIcon(w)}const fi=gun?'fire':'fist';if(fi!==mIcon){mIcon=fi;B.fire.innerHTML=icon(fi)}
     if(md==='foot'){let near=null;try{const l=G.vehicles.near(p.pos.x,p.pos.z,5.2,q=>!q.wrecked);let b=1e9;for(const q of l){const d=(q.pos.x-p.pos.x)**2+(q.pos.z-p.pos.z)**2;if(d<b){b=d;near=q}}}catch{}C.near=near;H(B.enter,!!near&&!p.entering);const thr=/grenade|rocket/.test(w);H(B.aim,gun);H(B.reload,gun&&!thr);if(!gun&&aimOn)C.setAim(false);H(B.weapon,Object.keys(G.state.d.weapons).length>1)}
-    else{C.near=null;const M=v.mods||{},pol=/police|ambulance/.test(v.model);H(B.nitro,md==='car'&&!!(v.nitroMax??M.nitro));H(B.siren,md==='car'&&pol);H(B.fire,gun&&!/sniper|rocket|rifle|shotgun/.test(w)||md==='heli'&&!!v.armed);H(B.handbrake,md==='car'&&!/boat/.test(v.model));H(B.radio,!/bike/.test(v.model))}};
+    else{C.near=null;const M=v.mods||{},pol=/police|ambulance/.test(v.model);H(B.nitro,md==='car'&&!!(v.nitroMax??M.nitro));H(B.siren,md==='car'&&pol);H(B.fire,gun&&!/sniper|rocket|rifle|shotgun/.test(w)||md==='heli'&&!!v.armed);H(B.handbrake,md==='car'&&!/boat/.test(v.model));H(B.radio,!/bike/.test(v.model));H(B.view,md==='car'&&!!G.vehicles.view?.cabins?.has(v)&&(p.seat||0)===0)}};
   C.always=dt=>pad(Math.min(dt,.05)||.016);C.held=held;return C}

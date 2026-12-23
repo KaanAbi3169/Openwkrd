@@ -1,0 +1,2 @@
+// node qa/sheet.mjs out.png cols width a.png b.png …  -> contact sheet
+import sharp from 'sharp';const [out,cols,w,...f]=process.argv.slice(2);const b=await Promise.all(f.map(x=>sharp(x).resize(+w).png().toBuffer({resolveWithObject:true})));const h=Math.max(...b.map(x=>x.info.height));await sharp({create:{width:cols*w,height:Math.ceil(f.length/cols)*h,channels:3,background:'#000'}}).composite(b.map((x,i)=>({input:x.data,left:(i%cols)*w,top:Math.floor(i/cols)*h}))).png().toFile(out);

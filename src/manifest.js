@@ -1,7 +1,7 @@
 // Assets loaded at boot (sizes are refreshed by tools/build.mjs). Add your pack here when you add one.
 export const MANIFEST=[
  {file:'chars.json',bytes:8008},{file:'rig_m.glb',bytes:549104},{file:'rig_f.glb',bytes:593716},
- {file:'cars.glb',bytes:6933392},{file:'cars.json',bytes:5277},{file:'cars.webp',bytes:352798},{file:'cars_mr.webp',bytes:102786},
+ {file:'cars.glb',bytes:6933392},{file:'cars.json',bytes:5277},{file:'cars.webp',bytes:352798},{file:'cars_mr.webp',bytes:102786},{file:'cabins.glb',bytes:1333428},{file:'cabins.json',bytes:2221},{file:'cabins.webp',bytes:141310},
  {file:'guns.glb',bytes:700628},{file:'guns.json',bytes:614},{file:'furniture.glb',bytes:677748},{file:'furniture.json',bytes:1806},{file:'street.glb',bytes:334716},{file:'street.json',bytes:811},{file:'scan.glb',bytes:347928},{file:'scan.json',bytes:878},{file:'scan.webp',bytes:995984},{file:'scan_n.webp',bytes:138714},{file:'trees.glb',bytes:127740},{file:'trees.json',bytes:215},{file:'trees.webp',bytes:272250},
  {file:'decor.glb',bytes:1072348},{file:'decor.json',bytes:3418},
  {file:'ground.webp',bytes:1040746},

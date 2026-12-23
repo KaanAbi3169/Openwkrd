@@ -69,7 +69,18 @@ export default function create(G){
     place(dt);if(C.free<.75)a.object.visible=false;
     finish(dt,aim?(G.combat?.weapons?.[a.weapon]?.zoom||44):inside?64:sprint?68:60,aim?13:6)}
 
-  function vehicle(dt,a){const v=a.vehicle;if(C.mode!=='vehicle'||wasVeh!==v){startBlend();if(wasVeh!==v)vehYaw=v.yaw;C.mode='vehicle';wasVeh=v;setScope(false)}
+  const near=n=>{if(cam.near!==n){cam.near=n;cam.updateProjectionMatrix()}};let near0=.2;
+  /** driver's eye inside a real cabin; the head follows the chassis, look input turns it */
+  const cE=new THREE.Euler(0,0,0,'YXZ'),cQ=new THREE.Quaternion();let hx=0,hz=0;
+  function cockpit(dt,a,v,cb){const m=cb.meta[v.M.geo];if(!C.inCar){C.inCar=true;near0=cam.near;C.yaw=v.yaw;C.pitch=.05;blend=0;hx=hz=0}C.mode='vehicle';wasVeh=v;setScope(false);vehT+=dt;const moved=readLook(dt);C.pitch=clamp(C.pitch,-.55,.75);near(.08);let r=wrap(C.yaw-v.yaw);const as=Math.abs(v.speed||0);
+    if(manual<=0||(as>9&&manual<.7&&!moved)){r=damp(r,clamp((v.steerA||0)*.55,-.22,.22),4,dt);C.pitch=damp(C.pitch,.05,3,dt)}r=clamp(r,-2.3,2.3);C.yaw=wrap(v.yaw+r);
+    hx=damp(hx,clamp(-(v.w0||0)*(v.speed||0)*.0022,-.035,.035),6,dt);hz=damp(hz,clamp(-(v.ax||0)*.004,-.03,.04),6,dt);back=I.is('lookback');
+    pos.set(m.eye[0]+hx+Math.sin(r)*.05,m.eye[1],m.eye[2]+.06+hz+Math.abs(Math.sin(r))*.04).applyMatrix4(v.object.matrix);cam.position.copy(pos);cE.set(-C.pitch,r+Math.PI+(back?Math.PI:0),0);cam.quaternion.copy(v.object.quaternion).multiply(cQ.setFromEuler(cE));
+    a.object.visible=false;ready=false;occl=1e9;piv.copy(pos);if(as>30)trauma=Math.max(trauma,clamp((as-30)*.004,0,.12));finish(dt,66+8*smooth(8,52,as),6)}
+  function leaveCab(){C.inCar=false;near(near0);ready=false}
+  function vehicle(dt,a){const v=a.vehicle,cb=G.vehicles.view?.cabins;if(I.pressed('view')&&a.seat===0&&cb?.has(v)){C.cockpit=!C.cockpit}
+    if(C.cockpit&&a.seat===0&&!a.dead&&!v.wrecked&&!v.tip&&!I.is('aim')&&cb?.has(v)){cockpit(dt,a,v,cb);return}if(C.inCar){leaveCab();C.yaw=v.yaw;C.pitch=.16;ready=false}
+    if(C.mode!=='vehicle'||wasVeh!==v){startBlend();if(wasVeh!==v)vehYaw=v.yaw;C.mode='vehicle';wasVeh=v;setScope(false)}
     const sp=v.speed||0,as=Math.abs(sp),big=clamp((v.hz-2)/3,0,2.2),air=v.model==='heli',bike=v.hx<.6,boat=v.model==='boat';shoulder=1;
     const moved=readLook(dt);C.pitch=clamp(C.pitch,air?-.7:-.35,1.15);
     const aiming=(I.is('aim')||I.is('fire'))&&a.autoAim;
@@ -98,7 +109,7 @@ export default function create(G){
   G.bus.on('vehicleHit',e=>{const v=G.player?.vehicle;if(e&&v&&e.vehicle===v&&!e.actor)C.shake(clamp((e.impulse||0)*.035,0,.75))});
   G.bus.on('enterVehicle',()=>{vehT=0;manual=0});
 
-  const C={syncsSeats:true,yaw:0,pitch:.16,mode:'foot',free:4,scopeFov:16,get fov(){return fov},
+  const C={syncsSeats:true,cockpit:false,inCar:false,yaw:0,pitch:.16,mode:'foot',free:4,scopeFov:16,get fov(){return fov},
     shake(n){trauma=clamp(trauma+(n||0),0,1)},dip(m){dipV=Math.min(.5,dipV+m)},
     /** cinematic move from the current view (or cut instantly with dur 0). Holds until the next cut() or release(). */
     cut({pos:p,look:l,fov:f,dur=0,ease='inout'}={}){const first=!cut.on;if(cut.done){const d=cut.done;cut.done=null;d()}
@@ -110,7 +121,7 @@ export default function create(G){
     setTarget(o,opts={}){target=o&&o!==G.player?o:null;topt=opts;if(o&&o.yaw!=null)C.yaw=o.yaw},
     snap(){ready=false;occl=1e9;blend=0;manual=0;const p=G.player;if(p){C.yaw=p.yaw;C.pitch=.16;wasVeh=null}},
     deathCam(by){death={t:0};if(by&&by.pos&&by!==G.player){C.yaw=Math.atan2(G.player.pos.x-by.pos.x,G.player.pos.z-by.pos.z)+Math.PI+.35}C.pitch=.12;occl=3},
-    lateUpdate(dt){t+=dt;try{G.actors.syncSeats?.(dt)}catch(e){console.error('[seats]',e)}const a=G.player;if(!a)return;if(cut.on){stepCut(dt);return}if(target){follow(dt,target);return}if(death){deathView(dt,a);return}if(a.vehicle)vehicle(dt,a);else{if(wasVeh){wasVeh=null}foot(dt,a)}},
+    lateUpdate(dt){t+=dt;try{G.actors.syncSeats?.(dt)}catch(e){console.error('[seats]',e)}const a=G.player;if(!a)return;if(C.inCar&&(cut.on||target||death))leaveCab();if(cut.on){stepCut(dt);return}if(target){follow(dt,target);return}if(death){deathView(dt,a);return}if(a.vehicle)vehicle(dt,a);else{if(C.inCar)leaveCab();if(wasVeh){wasVeh=null}foot(dt,a)}},
     always(dt){if(G.paused&&cut.on){t+=dt;stepCut(dt)}},
     onStart(){cut.on=false;target=null;death=null;C.snap();C.lateUpdate(1/60)},
   };

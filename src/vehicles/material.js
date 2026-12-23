@@ -1,5 +1,6 @@
 // One Phong-based material for every vehicle part. Per-vehicle data lives in a float texture (W texels per row):
-// 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, nDents, decal cell | 5 hx, y0, y1, hz | 6..9 dents xyz+depth | 10 blink left, blink right, plate cell, -
+// 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, nDents, decal cell | 5 hx, y0, y1, hz | 6..9 dents xyz+depth | 10 blink left, blink right, plate cell, scratches | 11 windscreen normal y, plane distance, wiper phase, cabin attached (glass dropped)
+// slot 13 = wiper: uv = pivot x, sweep angle; colour rg = pivot y (packed by tools/build-cars.mjs)
 import * as THREE from 'three';
 export const W=12,ROWS=128,PREVIEW0=112;
 export const FINISH={gloss:0,matte:1,metal:2,pearl:3};
@@ -22,6 +23,7 @@ int vr=int(rk.x+.5);vRK=rk;vT0=vd(vr,0);vT4=vd(vr,4);vT5=vd(vr,5);vSlot=floor(vc
 `;
 const VB=/*glsl*/`
 vec3 transformed=vec3(position);vLP=vec4(position,0.);
+if(vSlot>12.5&&vSlot<13.5){vec4 w=vd(vr,11);float nz=sqrt(max(.01,1.-w.x*w.x));vec3 n=vec3(0.,w.x,nz),pv=vec3(uv.x*4.-2.,(vcol.r*65280.+vcol.g*255.)/65535.*4.,0.);pv.z=(w.y-w.x*pv.y)/nz;float a=(uv.y*4.-2.)*w.z,c=cos(a),s=sin(a);vec3 q=position-pv;transformed=pv+q*c+cross(n,q)*s+n*(dot(n,q)*(1.-c)+.012*smoothstep(0.,.08,w.z));}
 if(vT4.z>.5&&(rk.y<.5||rk.y>2.5)){float dn=0.;for(int i=0;i<4;i++){if(float(i)>=vT4.z)break;vec4 d=vd(vr,6+i);vec3 q=position-d.xyz;float w=d.w*(1.-smoothstep(0.,1.15,length(q*vec3(1.,1.25,1.))));if(w>0.){vec3 dir=normalize(vec3(-d.x*vT5.w/vT5.x*.6,-.12,-d.z*.6)+vec3(0.,0.,1e-4));float n=sin(position.x*13.+position.y*9.)*sin(position.z*11.+position.y*15.);transformed+=dir*w*(1.+n*.45);dn+=w;}}vLP.w=min(dn*3.,1.);}
 `;
 const FP=/*glsl*/`
@@ -59,7 +61,7 @@ const FM=/*glsl*/`
  vec3 ln=cross(dFdx(p),dFdy(p));ln/=max(length(ln),1e-12);if(dot(ln,p-vec3(0.,.8,p.z*.8))<0.)ln=-ln;
  bdAO=1.;float ao=vCol.r;
  if(s<.5){vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);bdAO=ao;isP=1.;alb=pc*ao;bdPaint=pc;}
- else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=.22;bdShin=1400.;}
+ else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=.22;bdShin=1400.;if(vd(11).w>.5)discard;}
  else if(s>7.5&&s<8.5||s>19.5&&s<23.5){bool tx=s>19.;vec3 t=tx?texture2D(uAtlas,vTx).rgb:vCol;alb=t*(tx?1.1:.4);bdAO=tx?.35+.65*ao:1.;bdRefl=.55;bdF0=.07;bdSpec=.9;bdShin=140.;vec4 l=vd(3),b=vd(10);float lum=dot(t,vec3(.34));float bl=p.x>0.?b.x:b.y;vec3 e=vec3(0.);
   float warm=step(t.b*2.2,t.r)*step(.12,t.r),red=step(t.g*2.6,t.r)*step(.06,t.r)*step(p.z,0.),org=(1.-red)*warm,wh=(1.-red)*(1.-org);
   if(s>22.5)e=vec3(1.,.36,.02)*bl*(1.+lum*4.);else if(s>21.5)e=vec3(l.z*(.8+lum*3.));else if(s>19.5&&s<20.5)e=l.x*vec3(1.,.95,.85)*(.55+lum*5.);
@@ -72,6 +74,7 @@ const FM=/*glsl*/`
  else if(s<9.5){if(decal(1.,vTx).a<.5)discard;alb=vec3(.01);}
  else if(s<10.5){vec3 t=texture2D(uAtlas2,vTx).rgb;float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b));float sat=(mx-mn)/max(mx,.02);float k=smoothstep(.35,.6,sat)*smoothstep(.02,.06,mx);vec3 pc=t.r>t.b?vd(1).rgb:vT0.rgb;alb=mix(t,pc*min(mx*1.7,1.1),k);isP=k;bdPaint=pc;bdRefl=.25*(1.-k);bdMetal=(1.-k)*smoothstep(.12,.4,mx)*.4;if(vRK.y>.5&&vRK.y<1.5)alb=mix(t*.6,vec3(mx)*vd(2).rgb*2.,smoothstep(.08,.2,mx));}
  else if(s<11.5){vec3 pc=vd(1).rgb;float L=vd(1).a;if(L>3.5&&L<4.5)livery(pc,p,ln,L);alb=pc*vCol;isP=1.;bdPaint=pc;}
+ else if(s>12.5&&s<13.5){alb=vec3(.012);bdRefl=.12;bdShin=40.;}
  else if(s>13.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;bdAO=ao;float mt=k.b;if(s>23.5){float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b)),q=smoothstep(.45,.75,(mx-mn)/max(mx,.02))*smoothstep(.02,.07,mx);vec3 pc=t.b>t.r?vd(1).rgb:vT0.rgb;t=mix(t,pc*min(mx*(vTx.y<.5?1.65:1.1),1.05),q);isP=q;bdPaint=mix(t,pc,q);mt*=1.-q;}else bdPaint=t;
   alb=t*ao;float gl=1.-k.g;bdMetal=mt*.85;bdRefl=gl*gl*.9+mt*.3;bdF0=mix(.04,.5,mt);bdSpec=gl*.7+.04;bdShin=mix(8.,140.,gl*gl);}
  float fin=vT0.a;
@@ -79,6 +82,12 @@ const FM=/*glsl*/`
   if(fin>1.5&&fin<2.5)alb*=.86+.28*vn(p.zy*90.+p.x*70.);}
  float low=1.-smoothstep(.0,.55,(p.y-vT5.y)/max(.3,vT5.z-vT5.y));float d=vT4.x*(.35+.75*low)*(.45+.8*vn(p.zy*5.+p.x*4.));if(s>.5&&s<1.5)d*=.45;d=clamp(d,0.,.85);alb=mix(alb,vec3(.16,.12,.075),d);bdRefl*=1.-d;bdSpec*=1.-d;
  float sc=vLP.w*step(.42,vn(p.zy*9.+p.x*8.))*isP;alb=mix(alb,vec3(.22,.21,.2),sc*.6);bdRefl*=1.-vLP.w*.4;
+ // key marks and scrapes: a few hair-thin lines, denser around dents, plus dull scuffed patches
+ float sx=vd(10).w;if(sx>.01&&isP>.3){float hz=abs(ln.y)>.7?p.x:p.y,amt=clamp(sx*.5+vLP.w*.5,0.,.9),fw=length(vViewPosition);
+  float L1=0.;for(int k=0;k<2;k++){float s1=k==0?1.:-1.;vec2 g=vec2(p.z*(2.3+float(k)),hz*31.+p.z*s1*(1.5+float(k)*2.)+vn(vec2(p.z*2.5,hz*3.+float(k)*9.))*1.5);float row=floor(g.y),x=g.x+h21(vec2(row,3.+float(k)))*9.,rn=h21(vec2(row,floor(x)));float f=abs(fract(g.y)-.5),e=fract(x),w=.01+.022*h21(vec2(row,floor(x)+5.)),aa=fwidth(g.y);
+   L1=max(L1,smoothstep(w+aa,w*.4,f)*smoothstep(.02,.3,e)*smoothstep(.75,.5,e)*step(1.-amt*.15,rn));}
+  L1*=smoothstep(16.,5.,fw);float sc2=smoothstep(.6,.8,vn(vec2(p.z*2.6,hz*7.)+7.))*smoothstep(.3,.9,amt)*(.25+.55*vn(vec2(p.z*22.,hz*190.)))*.55;
+  alb=mix(alb,mix(alb*.45+.16,alb*.35,step(.45,bdPaint.g)),L1*.7*isP);alb=mix(alb,vec3(.2,.195,.19),sc2*isP);bdRefl*=1.-max(L1*.6,sc2);}
  float bu=vT4.y;if(bu>.01){float k=vn(p.zy*6.+p.x*5.);alb=mix(alb,mix(vec3(.012),vec3(.09,.045,.025),k*k),bu);bdRefl*=1.-bu;bdSpec*=1.-bu*.9;}
  alb*=mix(1.,.82,uWet*isP);if(isP>.5||s<1.5)bdRefl=min(1.2,bdRefl+uWet*.25*(1.-bu));
  diffuseColor.rgb=alb*(1.-bdMetal*.55);}
@@ -96,7 +105,7 @@ export function makeMaterial(G,U){
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,m.userData.u||{});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 vcol;\n').replace('#include <batching_pars_vertex>','#include <batching_pars_vertex>\n'+VP).replace('#include <color_vertex>',VC).replace('#include <begin_vertex>',VB);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vViewPosition;\n'+FP).replace('#include <map_fragment>',FM).replace('#include <color_fragment>','').replace('#include <normal_fragment_maps>',FN).replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularColor=vec3(.05+bdF0)*bdSpec;material.specularShininess=bdShin;').replace('#include <envmap_fragment>',FE).replace('#include <specularmap_fragment>','float specularStrength=1.;').replace('#include <lights_phong_pars_fragment>',THREE.ShaderChunk.lights_phong_pars_fragment.replace('varying vec3 vViewPosition;',''))};
-  m.customProgramCacheKey=()=>'vehicle2';return m}
+  m.customProgramCacheKey=()=>'vehicle5';return m}
 
 /* ---- decals: 16 text cells 512x64 (top half) and 128 plate cells 128x32 (bottom half) ---- */
 const LET='ABCDEFGHKLMNPRSTUVWXYZ';

@@ -27,16 +27,20 @@ void main(){vec4 a=s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.
   const DP=`varying vec2 vUv;uniform sampler2D d;uniform vec4 pj;uniform vec2 px;
 float lz(float z){return pj.x/(pj.y-z);}                     // distance along the view axis from a depth value
 vec3 vp(vec2 uv,float z){return vec3((uv*2.-1.)*pj.zw*z,-z);}
+// Depth is point sampled: always look at a texel centre and rebuild the position there. A half resolution pixel centre lies exactly on the edge
+// between two depth rows; without the snap, rounding picks either one and flat ground gets dark bands.
+vec2 sn(vec2 uv){return(floor(uv/px+.25)+.5)*px;}
 float ign(vec2 p){vec2 q=mod(floor(p),4.);vec2 a=mod(q,2.),b=floor(q*.5);return (4.*mod(2.*a.x+3.*a.y,4.)+mod(2.*b.x+3.*b.y,4.)+.5)/16.;}`;
   const pj=new THREE.Vector4(),dU={value:null},pU={value:pj};
   const ao=mat(DP+`uniform vec3 sunV;uniform float cs;
-void main(){float z=lz(texture2D(d,vUv).r);if(z>90.){gl_FragColor=vec4(1.,z,1.,1.);return;}vec3 P=vp(vUv,z);
- float l=lz(texture2D(d,vUv-vec2(px.x,0.)).r),r=lz(texture2D(d,vUv+vec2(px.x,0.)).r),b=lz(texture2D(d,vUv-vec2(0.,px.y)).r),t=lz(texture2D(d,vUv+vec2(0.,px.y)).r);
- vec3 dx=abs(l-z)<abs(r-z)?P-vp(vUv-vec2(px.x,0.),l):vp(vUv+vec2(px.x,0.),r)-P,dy=abs(b-z)<abs(t-z)?P-vp(vUv-vec2(0.,px.y),b):vp(vUv+vec2(0.,px.y),t)-P;vec3 N=normalize(cross(dx,dy));
+void main(){vec2 u0=sn(vUv);float z=lz(texture2D(d,u0).r);if(z>90.){gl_FragColor=vec4(1.,z,1.,1.);return;}vec3 P=vp(u0,z);
+ vec2 ex=vec2(px.x,0.),ey=vec2(0.,px.y);float l=lz(texture2D(d,u0-ex).r),r=lz(texture2D(d,u0+ex).r),b=lz(texture2D(d,u0-ey).r),t=lz(texture2D(d,u0+ey).r);
+ vec3 dx=abs(l-z)<abs(r-z)?P-vp(u0-ex,l):vp(u0+ex,r)-P,dy=abs(b-z)<abs(t-z)?P-vp(u0-ey,b):vp(u0+ey,t)-P;vec3 N=normalize(cross(dx,dy));
  float n=ign(gl_FragCoord.xy),R=.9,sr=min(R/(z*pj.w)*.5,.16),o=0.;vec2 as=vec2(pj.w/pj.z,1.);
- for(int i=0;i<TAPS;i++){float k=(float(i)+n)/float(TAPS),a=6.2831853*(k*3.+n);vec2 uv=vUv+vec2(cos(a),sin(a))*as*sr*(.06+k*k*.94);vec3 v=vp(uv,lz(texture2D(d,uv).r))-P;float q=dot(v,v);o+=max(0.,dot(v,N)-.012-z*.0016)/(q+.02)*max(0.,1.-q/(R*R));}
+ for(int i=0;i<TAPS;i++){float k=(float(i)+n)/float(TAPS),a=6.2831853*(k*3.+n);vec2 uv=sn(u0+vec2(cos(a),sin(a))*as*sr*(.06+k*k*.94));vec3 v=vp(uv,lz(texture2D(d,uv).r))-P;float q=dot(v,v);o+=max(0.,dot(v,N)-.012-z*.0016)/(q+.02)*max(0.,1.-q/(R*R));}
  float A=clamp(1.-o*.95/float(TAPS)*2.,0.,1.);A=mix(A,1.,smoothstep(45.,90.,z));
- float S=1.;if(cs>.01&&z<28.){float len=.05+z*.022;vec3 st=sunV*len/7.;vec3 q=P+N*(.012+z*.002)+st*n;for(int i=0;i<7;i++){q+=st;vec2 uv=q.xy/(-q.z*pj.zw)*.5+.5;float zz=lz(texture2D(d,uv).r),df=-q.z-zz;if(df>.008+z*.0012&&df<.12+z*.02){S=0.;break;}}S=mix(1.,S,cs*step(.05,dot(N,sunV))*(1.-smoothstep(18.,28.,z)));}
+ // contact shadow: only something that rises above the receiver's own plane may block the sun
+ float S=1.;if(cs>.01&&z<28.){float len=.05+z*.022;vec3 st=sunV*len/7.;vec3 q=P+N*(.012+z*.002)+st*n;for(int i=0;i<7;i++){q+=st;vec2 uv=sn(q.xy/(-q.z*pj.zw)*.5+.5);float zz=lz(texture2D(d,uv).r),df=-q.z-zz;if(df>.008+z*.0012&&df<.12+z*.02&&dot(vp(uv,zz)-P,N)>.01+z*.0015){S=0.;break;}}S=mix(1.,S,cs*step(.05,dot(N,sunV))*(1.-smoothstep(18.,28.,z)));}
  gl_FragColor=vec4(A,z,S,1.);}`,{d:dU,pj:pU,px:px(),sunV:{value:new THREE.Vector3()},cs:{value:1}},{defines:{TAPS:10}});
   const blur=mat(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;void main(){vec4 c=texture2D(t,vUv);vec2 s=c.rb;float w=1.;for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec4 q=texture2D(t,vUv+vec2(float(x),float(y))*px);float k=max(0.,1.-abs(q.g-c.g)/(.06+c.g*.035));s+=q.rb*k;w+=k;}s/=w;gl_FragColor=vec4(s.x,c.g,s.y,1.);}`,{t:{value:null},px:px()});
   const rays=mat(DP+`uniform vec3 sun;uniform float n0;
@@ -44,7 +48,7 @@ void main(){vec2 st=(sun.xy-vUv);float n=ign(gl_FragCoord.xy+n0);st*=min(1.,.75/
  float a=length((vUv-sun.xy)*vec2(pj.z/pj.w,1.));gl_FragColor=vec4(vec3(s/W)*exp(-a*a*2.6)*sun.z,1.);}`,{d:dU,pj:pU,px:px(),sun:{value:new THREE.Vector3()},n0:{value:0}});
   // reflection of what is on screen in wet ground: the ground writes its reflectivity as 1-alpha
   const ssr=mat(DP+`uniform sampler2D t;uniform vec3 upV;uniform float tm;
-void main(){vec4 c0=texture2D(t,vUv);float k=1.-c0.a;gl_FragColor=vec4(0.);if(k<.02)return;float z=lz(texture2D(d,vUv).r);if(z>120.)return;vec3 P=vp(vUv,z),V=normalize(P);float n=ign(gl_FragCoord.xy);
+void main(){vec4 c0=texture2D(t,vUv);float k=1.-c0.a;gl_FragColor=vec4(0.);if(k<.02)return;vec2 u0=sn(vUv);float z=lz(texture2D(d,u0).r);if(z>120.)return;vec3 P=vp(u0,z),V=normalize(P);float n=ign(gl_FragCoord.xy);
  vec3 N=normalize(upV+vec3(n-.5,0.,ign(gl_FragCoord.yx+7.)-.5)*mix(.05,.012,k));vec3 R=reflect(V,N);float len=.25+z*.03;vec3 q=P+N*.03;vec2 hit=vec2(-1.);float f=0.;
  for(int i=0;i<18;i++){q+=R*len*(i==0?.4+n*.6:1.);len*=1.24;if(q.z>-.2)break;vec2 uv=q.xy/(-q.z*pj.zw)*.5+.5;if(uv.x<0.||uv.x>1.||uv.y>1.||uv.y<0.)break;float zz=lz(texture2D(d,uv).r),df=-q.z-zz;
   if(df>0.){if(df<len*1.6+.3){vec3 a=q-R*len/1.24,b=q;for(int j=0;j<4;j++){vec3 m=(a+b)*.5;vec2 mu=m.xy/(-m.z*pj.zw)*.5+.5;if(-m.z>lz(texture2D(d,mu).r))b=m;else a=m;}hit=b.xy/(-b.z*pj.zw)*.5+.5;vec2 e=min(hit,1.-hit);f=smoothstep(0.,.08,e.x)*smoothstep(0.,.1,e.y);}break;}}
@@ -91,11 +95,12 @@ void main(){
   const mk=(w,h,o)=>{const x=new THREE.WebGLRenderTarget(w,h,{type:half,depthBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,...o});return x};
   const free=()=>{if(rt&&rt.depthTexture)rt.depthTexture.dispose();for(const x of [aA,aB,rR,sR])x&&x.dispose();aA=aB=rR=sR=null;rt&&rt.dispose();lv.forEach(x=>x.dispose());rt=null;lv=[]};
   const pass=(m,to)=>{mesh.material=m;r.setRenderTarget(to);r.render(sc,cam)};
-  return{U,hdr:half===THREE.HalfFloatType,get target(){return rt},free,
+  const dbg={cs:1,ss:1};   // qa/road-shot.mjs switches single effects off
+  return{U,dbg,hdr:half===THREE.HalfFloatType,get target(){return rt},free,
     size(w,h,msaa,bl,fx=0){w=Math.max(16,w|0);h=Math.max(16,h|0);if(rt&&w===W&&h===H&&S===msaa&&lv.length===bl&&ss===fx)return;ss=fx;W=w;H=h;S=msaa;free();rt=mk(w,h,{depthBuffer:true,samples:msaa});if(fx){const dt=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);dt.minFilter=dt.magFilter=THREE.NearestFilter;rt.depthTexture=dt;const A=w>>1,B=h>>1;aA=mk(A,B);aB=mk(A,B);rR=mk(w>>2,h>>2);sR=mk(A,B);ao.defines.TAPS=fx>1?16:9;ao.needsUpdate=true}let a=w/4,b=h/4;for(let i=0;i<bl;i++){lv.push(mk(Math.max(4,a|0),Math.max(4,b|0)));a/=2;b/=2}U.asp.value=w/h},
     render(fxaa,threshold,env){const ac=r.autoClear;r.autoClear=false;let k=fxaa?1:0;
-      if(ss&&env){const c=env.cam,n=c.near,f=c.far;pj.set(n*f/(f-n),f/(f-n),Math.tan(c.fov*Math.PI/360)*c.aspect,Math.tan(c.fov*Math.PI/360));dU.value=rt.depthTexture;k|=2;
-        vr.copy(env.dir).transformDirection(c.matrixWorldInverse);ao.uniforms.px.value.set(1/W,1/H);ao.uniforms.sunV.value.copy(vr);ao.uniforms.cs.value=env.sun;pass(ao,aA);blur.uniforms.t.value=aA.texture;blur.uniforms.px.value.set(1/aA.width,1/aA.height);pass(blur,aB);U.aoT.value=aB.texture;
+      if(ss&&env&&dbg.ss){const c=env.cam,n=c.near,f=c.far;pj.set(n*f/(f-n),f/(f-n),Math.tan(c.fov*Math.PI/360)*c.aspect,Math.tan(c.fov*Math.PI/360));dU.value=rt.depthTexture;k|=2;
+        vr.copy(env.dir).transformDirection(c.matrixWorldInverse);ao.uniforms.px.value.set(1/W,1/H);ao.uniforms.sunV.value.copy(vr);ao.uniforms.cs.value=env.sun*dbg.cs;pass(ao,aA);blur.uniforms.t.value=aA.texture;blur.uniforms.px.value.set(1/aA.width,1/aA.height);pass(blur,aB);U.aoT.value=aB.texture;
         const ahead=-vr.z;pr.set(-vr.x/vr.z/pj.z*.5+.5,-vr.y/vr.z/pj.w*.5+.5,ahead>0?Math.min(1,ahead*2.2)*env.rays:0);if(ahead<=.02)pr.z=0;U.rayC.value.set(env.col.r,env.col.g,env.col.b).multiplyScalar(pr.z>0?.42:0);if(pr.z>0){rays.uniforms.sun.value.copy(pr).setZ(1);U.rayC.value.multiplyScalar(pr.z);rays.uniforms.n0.value=(rays.uniforms.n0.value+5.588)%64}else rays.uniforms.sun.value.set(.5,.5,0);pass(rays,rR);U.ray.value=rR.texture;
         if(env.wet>.02){k|=4;ssr.uniforms.t.value=rt.texture;ssr.uniforms.upV.value.set(0,1,0).transformDirection(c.matrixWorldInverse);pass(ssr,sR);U.rf.value=sR.texture}}
       if(ss&&env&&!okd){okd=true;const gl=r.getContext(),bad=m=>{const q=r.properties.get(m).currentProgram;return q&&!gl.getProgramParameter(q.program,gl.LINK_STATUS)};if([ao,blur,rays].some(bad)){console.warn('[post] screen-space effects off');ss=0;k&=1}}   // a driver that rejects a shader must not leave a black screen

@@ -4,6 +4,7 @@ import {clamp} from '../core/util.js';
 import {convert,plates,cutDoor,addons,probe} from './parts.js';
 import {makeMaterial,makeDecals,makeData,W,PREVIEW0,FINISH,LIV} from './material.js';
 import {MODELS} from './models.js';
+import {createCabins} from './cabin.js';
 const MAXI=620,MAXL=420,HIDE=new THREE.Matrix4().makeScale(0,0,0);
 const FXV=/*glsl*/`attribute vec4 aP;attribute vec4 aU;attribute vec4 aV;attribute vec4 aC;varying vec2 vQ;varying vec4 vC;varying float vK;varying float vD;uniform float uMul;
 void main(){vQ=position.xy;bool road=aP.w>.5&&aP.w<1.5||aP.w>2.5&&aP.w<3.5;
@@ -75,7 +76,7 @@ export function createView(G){
   const hex=(h,f)=>{try{col.set(h||f)}catch{col.set(f)}return col};
   /** paint, livery, plate … of row from mods */
   function dress(row,M,mods,plate,m){const o=row*W*4,p=hex(mods.paint,M.paint);set(o,0,p.r,p.g,p.b,FINISH[mods.finish||M.finish||'gloss']||0);const L=mods.livery===undefined?M.livery:mods.livery,ln=LIV[L]??(L&&L!=='none'?LIV.company:0);const q=hex(mods.paint2,M.paint2);set(o,1,q.r,q.g,q.b,ln);const r=hex(mods.rimColor,'#b9bcc2');set(o,2,r.r,r.g,r.b,clamp(+mods.tint||0));
-    D[o+19]=M.decal||0;set(o,5,m.max[0]-(M.kind==='car'?.06:0),m.min[1],m.max[1],Math.max(m.max[2],-m.min[2]));if(ln===LIV.company)D[o+19]=[2,3,4,5,8,9][mods.company??row%6];D[o+42]=mods.plate?dec.cell(mods.plate):plate;data.needsUpdate=true}
+    D[o+19]=M.decal||0;set(o,5,m.max[0]-(M.kind==='car'?.06:0),m.min[1],m.max[1],Math.max(m.max[2],-m.min[2]));if(ln===LIV.company)D[o+19]=[2,3,4,5,8,9][mods.company??row%6];D[o+42]=mods.plate?dec.cell(mods.plate):plate;if(m.ws){D[o+44]=m.ws.n[0];D[o+45]=m.ws.d}data.needsUpdate=true}
   const spGeo=s=>s===true||s===1?'sp_lip':s===2?'sp_duck':s===3?'sp_gt':s===4?'sp_drag':'sp_'+s;
   const wheelKey=(M,m,mods)=>geos.has('wheel_'+mods.wheels)&&M.kind==='car'?mods.wheels:designs.includes(M.wheel)?M.wheel:M.geo;
   function attach(M,m,mods){const L=[];if(M.siren&&(M.livery==='police'))L.push(['lightbar',[0,m.roof,m.doorZ-.3]]);if(M.livery==='taxi')L.push(['taxisign',[0,m.roof,m.doorZ-.3]]);const sg=mods.spoiler&&spGeo(mods.spoiler);if(sg&&geos.has(sg)&&M.kind==='car')L.push([sg,m.boot]);if(M.kind==='car'&&((mods.engine|0)>1||mods.turbo))L.push(['exhaust',m.exh]);return L}
@@ -87,9 +88,9 @@ export function createView(G){
     for(const [k,p] of attach(M,m,v.mods))w.att.push({i:inst(k,w.row,2),k,p});
     if(M.kind==='heli')for(const k of ['heli_rotor','heli_tailrotor'])w.att.push({i:inst(k,w.row,2),k,p:mv[k].at});v.dirty=true}
   V.rebuild=build;
-  V.detach=v=>{const w=v.w;if(!w)return;bm.deleteInstance(w.body);for(const i of w.wheels)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);for(const d of w.doors)if(d){bm.deleteInstance(d[0]);bm.deleteInstance(d[1])}sm.deleteInstance(w.sh);rows.push(w.row);v.w=null};
+  V.detach=v=>{const w=v.w;if(!w)return;V.cabins.detach(v);bm.deleteInstance(w.body);for(const i of w.wheels)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);for(const d of w.doors)if(d){bm.deleteInstance(d[0]);bm.deleteInstance(d[1])}sm.deleteInstance(w.sh);rows.push(w.row);v.w=null};
   V.lamps=v=>{const o=v.w.row*W*4,l=v.lamp;if(D[o+12]!==l.head||D[o+13]!==l.brake||D[o+14]!==l.rev||D[o+15]!==l.siren||D[o+40]!==l.bl||D[o+41]!==l.br){D[o+12]=l.head;D[o+13]=l.brake;D[o+14]=l.rev;D[o+15]=l.siren;D[o+40]=l.bl;D[o+41]=l.br;data.needsUpdate=true}};
-  V.wear=v=>{const o=v.w.row*W*4;D[o+16]=v.dirt;D[o+17]=v.burnt;D[o+18]=v.dents.length;v.dents.forEach((d,i)=>set(o,6+i,d.x,d.y,d.z,d.w));data.needsUpdate=true};
+  V.wear=v=>{const o=v.w.row*W*4;D[o+16]=v.dirt;D[o+17]=v.burnt;D[o+18]=v.dents.length;D[o+43]=v.scr||0;v.dents.forEach((d,i)=>set(o,6+i,d.x,d.y,d.z,d.w));data.needsUpdate=true};
   const rot=(M,a,b)=>{const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),e=M.elements;e[0]=ca;e[1]=0;e[2]=-sa;e[3]=0;e[4]=sa*sb;e[5]=cb;e[6]=ca*sb;e[7]=0;e[8]=sa*cb;e[9]=-sb;e[10]=ca*cb;e[11]=0;e[15]=1;return M};
   const scl=(M,x,y,z)=>{const e=M.elements;e[0]*=x;e[1]*=x;e[2]*=x;e[4]*=y;e[5]*=y;e[6]*=y;e[8]*=z;e[9]*=z;e[10]*=z;return M};
   const vis=(i,b)=>{if(bm.getVisibleAt(i)!==b)bm.setVisibleAt(i,b)};
@@ -125,4 +126,6 @@ export function createView(G){
         for(const [k,p] of attach(M,m,mods)){const o=mesh(k,2);o.position.set(p[0],p[1]-low,p[2]);g.add(o)}if(M.kind==='heli')for(const k of ['heli_rotor','heli_tailrotor']){const o=mesh(k,2);o.position.set(...mv[k].at);g.add(o)}
         if(mods.neon){neon=neon||new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{c:{value:new THREE.Color()}},vertexShader:'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;uniform vec3 c;void main(){float g=max(0.,1.-length(q));gl_FragColor=vec4(c*g*g*1.5,1.);}'}));neon.material.uniforms.c.value.set(mods.neon);neon.scale.set(m.max[0]*1.9,1,m.max[2]*1.35);neon.position.y=.03;g.add(neon)}return g},
       dispose(){g.removeFromParent();g.clear();for(const a of mats)a.dispose();if(neon){neon.geometry.dispose();neon.material.dispose()}},model:id};g.userData=api;g.apply=api.apply;g.dispose=api.dispose;api.apply(mods);return g};
-  V.batch=bm;V.dataTex=data;V.U=U;return V}
+  /** wiper phase 0..1; runs in rain while somebody drives, always finishes the stroke */
+  V.wipe=(v,dt)=>{if(!v.m.ws||!v.w)return;const r=G.sky?.rain||0,on=v.wipeOn=r>.06&&v.engineOn&&!v.wrecked&&!!(v.driver||v._tr);if(!on&&!v.wipeT)return;const per=r>.55?1.05:1.7;v.wipeT=(v.wipeT||0)+dt/per;if(v.wipeT>=1)v.wipeT=on?v.wipeT%1:0;if(v.camD>45)return;const p=.5-.5*Math.cos(Math.min(1,v.wipeT)*Math.PI*2);const o=v.w.row*W*4+46;if(D[o]!==p){D[o]=p;data.needsUpdate=true}};
+  V.batch=bm;V.dataTex=data;V.U=U;V.cabins=createCabins(G,V);return V}

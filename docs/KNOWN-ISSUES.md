@@ -10,7 +10,7 @@
 - Bus and fire engine have no brake details. Their cabins reuse dashboard and seats of the lorry; the fire engine has a mirror on one side only.
 - Motorbikes: from far away the front end does not turn and the side stand is not drawn.
 - Boat: passengers on the rear bench touch the bulkhead behind them. Wheel arches of bus and fire engine have visible corners from very close up.
-- `test-police` failed once in a full parallel run (no road block within 60 s at four stars while driving) and passed three times alone; cause unknown.
+- `test-police` failed in several full parallel runs (seen before: no road block within 60 s at four stars while driving) and passes alone, also four at a time; cause unknown.
 - Workshop at the lowest quality tier: no brick relief and no mirror floor.
 - Edges at the lower quality tiers: thin window frames, railings and leaves shimmer while the camera moves (0.19 to 1.87 % of all pixels per frame at tier 1, measured with `qa/flicker.mjs`). FXAA alone does not hide them; not fixed.
 - Balconies in the Neonmeile look like pale boxes; shop pictures are blurry from close up.

@@ -1,5 +1,7 @@
 // Headless harness. import {launch} from './lib.mjs'
 import {createRequire} from 'module';import {serve,ROOT} from '../tools/serve.mjs';
+// a line that starts with FAIL makes the whole script fail, also in scripts without their own exit code
+const log=console.log;console.log=(...a)=>{if(/^\s*FAIL/.test(String(a[0])))process.exitCode=1;log(...a)};
 const {chromium}=createRequire(import.meta.url)('playwright');
 // opts: w,h (default 844x390 phone landscape), q extra query string, dist:true -> test the production bundle, touch
 // seed: fixed Math.random sequence, so two runs show the same people and cars

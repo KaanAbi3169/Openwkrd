@@ -9,9 +9,10 @@ function layerPixels([img]){const S=512,N=12;const c=document.createElement('can
 // scanned detail of the five hard layers (tools/ground-detail.mjs): R relative albedo, G roughness, BA normal
 /** Array texture whose pixels leave main memory after the upload; when the browser throws the graphics context away they are read from the files again.
  * build(images) -> Uint8Array */
-export function leanArray(G,names,S,N,build,o={}){const T=G.assets.textures,t=new THREE.DataArrayTexture(build(names.map(k=>T[k].image)),S,S,N);for(const k of names)delete T[k];
-  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;Object.assign(t,o);const free=()=>{t.onUpdate=null;setTimeout(()=>{t.image.data=null},0)};t.onUpdate=free;t.needsUpdate=true;
-  G.canvas&&G.canvas.addEventListener('webglcontextlost',()=>{t.image.data=new Uint8Array(S*S*4*N).fill(128);t.onUpdate=null;Promise.all(names.map(k=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=no;i.src=G.assets.base+k+'.webp'}))).then(im=>{t.image.data=build(im);t.onUpdate=free;t.needsUpdate=true}).catch(()=>{})});return t}
+export function leanArray(G,names,S,N,build,o={}){const T=G.assets.textures,held=names.every(k=>T[k]),t=new THREE.DataArrayTexture(held?build(names.map(k=>T[k].image)):new Uint8Array(S*S*4*N).fill(128),S,S,N);for(const k of names)delete T[k];
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;Object.assign(t,o);const free=()=>{t.onUpdate=null;setTimeout(()=>{t.image.data=null},0)};if(held)t.onUpdate=free;t.needsUpdate=true;
+  const reload=()=>Promise.all(names.map(k=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=no;i.src=G.assets.base+k+'.webp'}))).then(im=>{t.image.data=build(im);t.onUpdate=free;t.needsUpdate=true}).catch(()=>{});if(!held)reload();
+  G.canvas&&G.canvas.addEventListener('webglcontextlost',()=>{t.image.data=new Uint8Array(S*S*4*N).fill(128);t.onUpdate=null;reload()});return t}
 export const detailArray=(G,names)=>leanArray(G,names,1024,names.length,detailPixels);
 function detailPixels(imgs){const S=1024,N=imgs.length,c=document.createElement('canvas');c.width=c.height=S*2;const x=c.getContext('2d',{willReadFrequently:true}),D=new Uint8Array(S*S*4*N);
   imgs.forEach((im,k)=>{x.drawImage(im,0,0,S*2,S*2);for(let p=0;p<4;p++){const s=x.getImageData((p&1)*S,(p>>1)*S,S,S).data,o=k*S*S*4+p;for(let i=0;i<S*S*4;i+=4)D[o+i]=s[i]}});c.width=c.height=1;return D}

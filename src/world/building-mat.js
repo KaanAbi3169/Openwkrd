@@ -137,13 +137,13 @@ if(bL.x>.5&&!cut){
   vec3 bent=normalize(N+Tn*(h0-.5)*.05+Sn*(h1-.5)*.05);vec3 R=reflect(-V,bent);float fr=.1+.9*pow(1.-max(dot(V,bent),0.),4.);if(office||rt>.5&&bL.x>36.5&&bL.x<37.5)fr=max(fr,.42);
   if(shop)fr=max(fr,.17);float sil=.05+.3*bh(floor(R.xz*7.)+3.);vec3 sky=mix(uFogColor*1.05,uSkyTop,clamp(R.y*1.7,0.,1.));
 #ifdef BENV
-  sky=textureCube(uEnv,R).rgb*1.7;
+  sky=textureCube(uEnv,R).rgb*mix(1.7,.55-.42*on,uNight);   // the environment picture holds lit windows: over a lit room they looked like floating squares
 #else
   sky=mix(uFogColor*vec3(.36,.38,.42),sky,smoothstep(-.015,.015,R.y-sil*step(-.2,R.y)));
 #endif
 
   float sp=pow(max(dot(R,uSunDir),0.),220.);
-  bEm=fc*(room*lc*li*1.35*on+room*dl*day*(uFogColor+.25))*(1.-fr*.8)+sky*fr*mix(vec3(1.),fc,.35)+uSunColor*sp*.9*day;bEm*=g;
+  bEm=fc*(room*lc*li*(shop?mix(1.35,.8,uNight):1.35)*on+room*dl*day*(uFogColor+.25)+room*vec3(.018,.022,.032)*uNight)*(1.-fr*.8)+sky*fr*mix(vec3(1.),fc,.35)+uSunColor*sp*.9*day;bEm*=g;
   col+=g*fc*room*cur*.3;
  }
 }

@@ -4,8 +4,8 @@ import * as THREE from 'three';
 export const W={plain:0,stucco:1,crumble:2,patch:3,brick:4,pale:5,old:6,ashlar:7,panel:8,conc:9,corr:10,rust:11,clap:12,tile:13,slate:14,gravel:15,shutter:16,wood:17,grunge:18,hedge:19,mosaic:20,facade:21,awning:22,fins:23};
 const REP=[2,3.5,3,3.2,1.5,1.9,1.7,3,2.7,2.5,2.7,1.8,1.8,2.7,2.7,2.5,2,1.8,11,1.5,1.6,2,1.7,3];   // metres per texture repeat
 export const F={slum:24,board:25,ac:26,low:27,tall:28,shut:29,arch:30,arcade:31,glass:32,fins:33,grid:34,ribbon:35,resi:36,lobby:37,pan:38,villa:39,house:40,garage:41,high:42,dock:43,work:44,deco:45,balc:46,neon:47,shop:48,shop2:49,shutter:50,hosp:51,police:52,bars:53,graf1:54,graf2:55,graf3:56,vent:57,dHome:58,dApt:59,dGlass:60,dSteel:61,kiosk:62,attic:63};
-// surface type (aL.z & 15): glow = lit at night, neon = flickers, bulbs = chasing lamps, screen = animated LED wall, beacon = red blink, uv = wall texture mapped by aUV, inside = lit vestibule
-export const T={none:0,glow:1,neon:2,bulbs:3,screen:4,beacon:5,water:6,uv:7,inside:8,led:9};
+// surface type (aL.z & 15): glow = lit at night, neon = flickers, bulbs = chasing lamps, screen = animated LED wall, beacon = red blink, uv = wall texture mapped by aUV, inside = lit vestibule, view = pane that looks into a room picture (aUV: 10 x picture + metres across, metres up)
+export const T={none:0,glow:1,neon:2,bulbs:3,screen:4,beacon:5,water:6,uv:7,inside:8,led:9,view:10};
 // per window layer: [room type 0 flat 1 shop 2 office 3 hall 4 dark, lit fraction, cell w, cell h]
 const WI=Array.from({length:40},()=>[0,.5,2.8,3.3]);const wi=(l,...v)=>l.forEach(i=>WI[i-24]=v);
 wi([25],4,0,2.8,3.3);wi([31,48,49,62],1,.86,3.4,3.4);wi([37],2,.93,3.6,3.6);wi([32,33,34,35],2,.46,3.2,3.3);wi([51],2,.62,3.4,3.6);wi([52],2,.6,3.4,3.6);wi([53],2,.4,3.2,3.6);wi([42],3,.5,4.5,6.2);wi([43,44,50],4,.35,4.5,6.2);wi([41],4,.2,3,2.8);wi([57,54,55,56],4,0,3,3);wi([58,59,61],3,.8,1.4,2.4);wi([60],3,.95,1.3,2.5);wi([38],0,.6,3.6,3.4);
@@ -121,7 +121,7 @@ if(bL.x>.5&&!cut){
     tm=min(min((d.x>0.?sz.x-o.x:o.x)*iv.x,tyy),D*iv.z);h=o+d*tm;vec2 q=vec2(h.x/sz.x,h.y/sz.y)-.5;if(fract(cell.x*.5+floor(cell.y)*.5+sd*.5)>.4)q.x=-q.x;if(shop){float zm=mix(.8,1.,v2);q=q*zm+vec2((v1-.5)*(1.-zm),(zm-1.)*.35);}
     float rm=shop||bL.x>36.5&&bL.x<37.5?(bRm>.5?bRm-1.:floor(fract(sd*.171)*6.)):office?10.+step(.72,h2):6.+floor(h1*3.99);float bl=rm>.5&&rm<1.5&&h.z<D-.01&&h.y>1.?18.:.8;room=textureGrad(uRoom,vec3(.5+q/(1.+h.z/D),rm),dx*bl,dy*bl).rgb*mix(1.05,.8,uNight);
     if(shop){float mx=max(room.r,max(room.g,room.b)),mn=min(room.r,min(room.g,room.b)),sat=smoothstep(.25,.6,(mx-mn)/(mx+.02));float hue=(room.g-mn)/(mx-mn+.01);sat*=1.-step(room.g,room.r)*step(room.b,room.g)*smoothstep(.2,.32,hue)*(1.-smoothstep(.78,.9,hue));if(d.y<0.&&tyy<=tm+.001)sat=0.;   // wood and floors keep their colour
-     bool goods=rm<.5||rm>1.5&&rm<2.5||rm>4.5;
+     bool goods=rm<.5||rm>4.5;if(rm>1.5&&rm<2.5)sat*=.0;   // printed packs keep their colours
      float an=(v2-.5)*(goods?4.4:.35)*sat,cs=cos(an),sn=sin(an);vec3 k=vec3(.57735);room=max(room*cs+cross(k,room)*sn+k*dot(k,room)*(1.-cs),0.);room*=mix(vec3(1.),mix(vec3(1.05,.96,.84),vec3(.86,.96,1.04),v1),.55*(1.-sat));}}
    else{
 #endif
@@ -136,6 +136,10 @@ if(bL.x>.5&&!cut){
    if(rt<.5){float cx=abs(pf.x-.5);float w=.5-.5*fract(h1*7.);if(h2<.55&&h2>.2)cur=smoothstep(0.,.02,cx-(.10+w*.3));else if(h2<=.2)cur=smoothstep(0.,.02,pf.y-(.25+.5*h1));}
    else if(office&&h2<.4)cur=smoothstep(0.,.02,pf.y-(.35+.6*h1))*(.75+.25*step(.5,fract(pf.y*26.)));
   }else{room=vec3(.62,.55,.45);if(rt<.5&&h2<.5)room*=.7;}
+#ifdef WDET
+  if(leaf&&layer>59.5&&layer<60.5&&dist<uNear*1.6){float sg=step(.5,bC.g);vec2 pq=fract(guv);vec3 o=vec3(1.7+(sg>.5?1.-pq.x:pq.x-1.)*1.3,pq.y*2.5,.07),d=vec3(-vt,vn);vec3 iv=1./(abs(d)+1e-4);
+   float tm=min(min((d.x>0.?3.4-o.x:o.x)*iv.x,(d.y>0.?3.4-o.y:o.y)*iv.y),3.4*iv.z);vec3 h=o+d*tm;room=textureLod(uRoom,vec3(.5+(h.xy/3.4-.5)/(1.+h.z/3.4),floor(bC.r*12.75)),clamp(log2(dist*.22),0.,5.)).rgb;lc=vec3(1.);li=.7;on=1.;cur=0.;}
+#endif
   if(rt>3.5)room=vec3(.05);
   vec3 cc=mix(vec3(.85,.8,.7),mix(vec3(.6,.25,.2),vec3(.35,.45,.55),h0),step(.6,h1)*.7);room=mix(room,cc*.62,cur);
   vec3 bent=normalize(N+Tn*(h0-.5)*.05+Sn*(h1-.5)*.05);vec3 R=reflect(-V,bent);float fr=.1+.9*pow(1.-max(dot(V,bent),0.),4.);if(office||rt>.5&&bL.x>36.5&&bL.x<37.5)fr=max(fr,.42);
@@ -168,6 +172,12 @@ if(ty>.5){vec3 e=tint;
  else if(ty<5.5)bEm+=vec3(3.,.12,.05)*smoothstep(.75,1.,sin(uTime*2.4+sd))*(.35+.65*uNight);
  else if(ty<6.5){vec2 q=gu*1.3;float w=sin(q.x+uTime+sin(q.y*1.7+uTime*.7))*sin(q.y*1.3-uTime*.8+sin(q.x*1.1));w=pow(1.-abs(w),6.);col=vec3(.05,.42,.5)+w*.35;float fr=pow(1.-max(dot(V,N),0.),3.);bEm=uSkyTop*fr*.6+vec3(.03,.5,.6)*uNight*(.7+.8*w);}
  else if(ty>7.5&&ty<8.5)bEm+=col*mix(.28,1.05,uNight)*vec3(1.,.8,.55);
+ else if(ty>9.5){vec3 rm=vec3(.5,.46,.4);
+#ifdef WDET
+  float lr=floor(bUV.x/10.);vec3 o=vec3(bUV.x-lr*10.,bUV.y,0.),d=vec3(dot(-V,Tn),dot(-V,Sn),max(dot(V,N),.06));d.z=max(d.z,.06);vec3 iv=1./(abs(d)+1e-4);float tm=min(min((d.x>0.?3.4-o.x:o.x)*iv.x,(d.y>0.?3.4-o.y:o.y)*iv.y),3.4*iv.z);vec3 h=o+d*tm;
+  rm=textureLod(uRoom,vec3(.5+(h.xy/3.4-.5)/(1.+h.z/3.4),lr),clamp(log2(dist*.22),0.,5.)).rgb;
+#endif
+  col=vec3(0.);bEm+=rm*mix(.62,1.,uNight);}
  else if(ty>8.5)bEm+=e*2.4*(.35+.65*step(.4,fract(bUV.x*.5-uTime*.6)))*smoothstep(.05,.5,uNight);
 }
 if(ty<.5){float l=dot(col,vec3(.3,.59,.11));col=mix(vec3(l)*vec3(1.05,1.,.9),col,1.-.34*clamp((col.r-max(col.g,col.b))/(col.r+.03),0.,1.));}   // sun-bleached, dusty brick

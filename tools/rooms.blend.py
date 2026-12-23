@@ -1,13 +1,14 @@
 # Renders the rooms behind the windows of the city with Cycles (path traced light, scanned CC0 furniture from Poly Haven).
 # Each picture is one perspective view into a 3.4 m cube whose open side fills the frame; the facade shader re-projects it as an interior map.
+# product artwork: node tools/room-packs.mjs raw/rooms3/packs.png (or set PACKS)
 # usage: python -I tools/rooms.blend.py <models dir> <textures dir> <out dir> <samples> <room index>...
 import bpy,os,sys,math,random
 from mathutils import Vector,Matrix
-D,TX,OUT,SPP=sys.argv[1:5];WANT=[int(a) for a in sys.argv[5:]];S=3.4;H=math.pi/2
+D,TX,OUT,SPP=sys.argv[1:5];PACKS=os.environ.get('PACKS','raw/rooms3/packs.png');WANT=[int(a) for a in sys.argv[5:]];S=3.4;H=math.pi/2
 sc=None;lib={}
 def reset():
     global sc
-    bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;lib.clear();sc.render.engine='CYCLES';sc.cycles.samples=int(SPP);sc.cycles.use_denoising=True;sc.cycles.max_bounces=6;sc.render.resolution_x=sc.render.resolution_y=640
+    bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;lib.clear();sc.render.engine='CYCLES';sc.cycles.samples=int(SPP);sc.cycles.use_denoising=True;sc.cycles.max_bounces=6;sc.render.resolution_x=sc.render.resolution_y=int(os.environ.get('RES','640'))
     sc.view_settings.view_transform='Standard';sc.render.image_settings.file_format='PNG'
     c=bpy.data.cameras.new('c');o=bpy.data.objects.new('c',c);sc.collection.objects.link(o);o.location=(S/2,-S,S/2);o.rotation_euler=(H,0,0);c.angle=2*math.atan(.5);c.clip_start=.1;sc.camera=o
     w=bpy.data.worlds.new('w');sc.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.75,.87,1,1);w.node_tree.nodes['Background'].inputs[1].default_value=.35
@@ -91,27 +92,82 @@ def cafe(R):
     for x in(.6,1.3,2.0): put('bar_chair_round_01',x,2.0,0,h=.78)
     for x in(.7,1.5,2.6): put('hanging_industrial_lamp',x,1.5,0,2.3,h=1.1);bulb(x,1.5,2.25,28)
     light(1.7,2.0,3.3,40,1.5);put('potted_plant_01',3.05,.5,0,h=1.3)
+ATLAS=[None]
+def pack_mat():
+    if ATLAS[0] and ATLAS[0][0] is sc: return ATLAS[0][1]
+    m=mat((1,1,1),.42);n=m.node_tree;t=n.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(os.path.abspath(PACKS));n.links.new(t.outputs[0],n.nodes['Principled BSDF'].inputs['Base Color']);ATLAS[0]=(sc,m);return m
+def tile(k,u,v): return ((k%8+.01+.98*u)/8,1-(k//8+.01+.98*(1-v))/8)
+def carton(x,y,z,w,d,h,rot,k):
+    """carton with printed front, facing -y before rotation; origin bottom centre of the front"""
+    v=[(a,b,c) for c in(0,h) for b in(0,d) for a in(-w/2,w/2)];me=bpy.data.meshes.new('p');me.from_pydata(v,[],[(0,1,5,4),(1,3,7,5),(3,2,6,7),(2,0,4,6),(4,5,7,6)]);uv=me.uv_layers.new()
+    for f in range(5):
+        for q in range(4): uv.data[f*4+q].uv=tile(k,*([(0,0),(1,0),(1,1),(0,1)][q] if f in(0,2) else [(.0,.0),(.03,0),(.03,.1),(0,.1)][q]))
+    me.materials.append(pack_mat());o=bpy.data.objects.new('p',me);o.location=(x,y,z);o.rotation_euler=(0,0,rot);sc.collection.objects.link(o)
+def turned(x,y,z,prof,rot,k,cap):
+    """round pack from (radius, height, label v or None)"""
+    N=20;v=[];f=[];U=[];M=[]
+    for r,h,_ in prof:
+        for i in range(N+1): a=i/N*2*math.pi;v.append((r*math.cos(a),r*math.sin(a),h))
+    for j in range(len(prof)-1):
+        lab=prof[j][2] is not None and prof[j+1][2] is not None
+        for i in range(N): a=j*(N+1)+i;f.append((a,a+1,a+N+2,a+N+1));M.append(0 if lab else 1);U+=[tile(k,(i+e)/N,prof[j+g][2] if lab else 0) for e,g in((0,0),(1,0),(1,1),(0,1))]
+    me=bpy.data.meshes.new('t');me.from_pydata(v,[],f);uv=me.uv_layers.new()
+    for i,q in enumerate(U): uv.data[i].uv=q
+    me.materials.append(pack_mat());me.materials.append(cap)
+    for p,q in zip(me.polygons,M): p.material_index=q;p.use_smooth=True
+    o=bpy.data.objects.new('t',me);o.location=(x,y,z);o.rotation_euler=(0,0,rot);sc.collection.objects.link(o)
 def grocery(R):
-    shell(tmat('floor_tiles_06',2),mat((.82,.83,.8)),skirt=None);panels((.95,1,.96),75);wh=mat((.75,.76,.75),.4,.3);G=['russian_food_cans_01','long_life_food']
-    cols=[(.7,.08,.06),(.85,.6,.08),(.08,.28,.6),(.1,.42,.16),(.85,.83,.78),(.8,.35,.06),(.4,.1,.35)]
-    def fill(x0,x1,y0,z,ax=0):
-        x=x0+.02
-        while x<x1-.12:
-            w=R.uniform(.07,.17);h=R.uniform(.14,.3);c=mat(R.choice(cols),.35);k=R.randint(2,4)
-            for q in range(k):
-                if x+w>x1: break
-                a=(x,x+w-.006,y0,y0+.13,z,z+h) if not ax else (y0,y0+.13,x,x+w-.006,z,z+h)
-                box(*a,c,.012);
-                l=(x+.012,x+w-.02,y0-.002,y0,z+h*.35,z+h*.7) if not ax else None
-                if l: box(*l,mat((.9,.88,.82),.5),0)
-                x+=w
-    lv=[.15,.55,.95,1.35,1.75]
-    shelf(.1,3.3,3.05,3.38,lv,wh);[fill(.14,3.26,3.08,z) for z in lv]
-    for z in lv: box(0.02,.33,.5,2.9,z-.03,z,wh);fill(.5,2.9,.2,z,1);box(3.07,3.38,.5,2.9,z-.03,z,wh);fill(.5,2.9,3.08,z,1)
-    for i,(x,f) in enumerate(((1.2,'food_apple_01'),(1.75,'bananas'),(2.3,'food_apple_01'))):
-        put('wooden_crate_01',x,1.5,0,.45,h=.24);box(x-.26,x+.26,1.25,1.75,0,.45,tmat('wood_floor',1.4))
-        for k in range(16 if 'apple' in f else 5): put(f,x+R.uniform(-.17,.17),1.5+R.uniform(-.1,.1),R.random()*6,.58+R.random()*.05,h=.085 if 'apple' in f else .1)
-    sg=mat((.1,.36,.2),.5);box(1.0,2.4,3.3,3.36,2.45,2.85,sg);box(1.15,2.25,3.28,3.3,2.6,2.7,mat((1,1,1),.5,0,1.5),0)
+    shell(tmat('floor_tiles_06',2),mat((.66,.64,.58)),skirt=None);panels((1,.96,.9),34);wh=mat((.6,.6,.58),.45,.3);tin=mat((.6,.6,.6),.25,1);yel=mat((.85,.7,.2),.6);tag=mat((.9,.9,.86),.6)
+    caps=[mat(c,.35) for c in((.5,.05,.04),(.05,.12,.35),(.7,.7,.68),(.06,.06,.06))];glass=[mat(c,.08) for c in((.02,.09,.03),(.12,.045,.012),(.5,.55,.55))]
+    def row(a,b,y,z,rot,kind,hm=.33):
+        """fills a shelf from a to b; rot turns the fronts into the room"""
+        P=lambda t,d: ((t,y+d) if rot==0 else (y+d,t) if rot<0 else (y-d,t))
+        t=a+.015
+        while t<b-.06:
+            n=R.randint(2,5);k0=R.random()
+            if kind=='can' or kind=='mix' and k0<.38:
+                k=40+R.randrange(8);rr=R.choice([.036,.04,.05]);h=rr*R.choice([2.1,2.7])
+                for _ in range(n):
+                    if t+2*rr>b: break
+                    for dd in(.05,.15):
+                        for up in(0,1):
+                            if up and (R.random()<.35 or 2*h>hm): continue
+                            turned(*P(t+rr,dd),z+up*h,[(0,0,None),(rr*.97,0,None),(rr,.006,None),(rr,.006,0),(rr,h-.006,1),(rr,h-.006,None),(rr*.95,h,None),(rr*.9,h-.004,None),(0,h-.004,None)],R.uniform(-.25,.25)-H+rot,k,tin)
+                    t+=2*rr+.006
+            elif kind=='drink' or kind=='mix' and k0<.5:
+                k=48+R.randrange(8);h=min(hm-.03,R.choice([.24,.27,.31]));g=R.choice(glass);rr=R.choice([.034,.042]);sh=h*.62
+                for _ in range(n+2):
+                    if t+2*rr>b: break
+                    for dd in(.05,.15): turned(*P(t+rr,dd),z,[(0,0,None),(rr,.004,None),(rr,sh*.25,None),(rr,sh*.25,0),(rr,sh*.95,1),(rr,sh*.95,None),(rr*.9,sh*1.08,None),(rr*.36,h*.86,None),(rr*.36,h*.95,None),(rr*.4,h*.95,None),(rr*.4,h,None),(0,h,None)],R.uniform(-.3,.3)-H+rot,k,g)
+                    t+=2*rr+.008
+            else:
+                k=R.randrange(40);w=R.uniform(.11,.2);h=min(hm-.03,R.uniform(.17,.3));d=R.uniform(.05,.09)
+                for _ in range(R.randint(1,3)):
+                    if t+w>b: break
+                    carton(*P(t+w/2,.02+R.random()*.012),z,w,d,h,rot+R.uniform(-.04,.04),k);carton(*P(t+w/2,.03+d),z,w,d,h,rot,k);t+=w+.004
+            if R.random()<.12: t+=R.uniform(.03,.1)
+    # back wall: two lit fridges and a shelf
+    fr=mat((.1,.1,.11),.4)
+    for x in(.06,.86):
+        box(x,x+.8,2.72,3.38,0,.22,fr);box(x,x+.8,2.72,3.38,2.12,2.4,mat([(.5,.07,.05),(.05,.16,.32)][x>.5],.4));box(x,x+.04,2.72,3.38,.2,2.14,fr);box(x+.76,x+.8,2.72,3.38,.2,2.14,fr);box(x,x+.8,3.34,3.38,.2,2.14,mat((.75,.78,.8),.5),0)
+        light(x+.4,2.85,2.1,9,.6,(.9,.96,1),.08)
+        for z in(.25,.63,1.01,1.39,1.77): box(x+.04,x+.76,2.8,3.3,z-.012,z,wh);row(x+.05,x+.75,2.82,z,0,'drink',.36)
+        box(x+.07,x+.085,2.69,2.71,.9,1.5,tin)
+    lv=[.15,.52,.89,1.26,1.63,2.0];box(1.72,3.36,3.36,3.39,0,2.35,wh,0)
+    for i,z in enumerate(lv): box(1.72,3.36,3.0,3.38,z-.025,z,wh);box(1.72,3.36,2.985,3.0,z-.045,z+.005,yel,0);[box(q,q+.07,2.98,2.985,z-.042,z+.002,tag,0) for q in [1.78+k*.2+R.random()*.06 for k in range(8)]];row(1.74,3.34,3.02,z,0,['box','mix','can','box','mix','box'][i],.34)
+    # side shelves
+    for z in lv[:5]:
+        box(.0,.36,.55,2.6,z-.025,z,wh);box(.36,.372,.55,2.6,z-.045,z+.005,yel,0);row(.56,2.58,.34,z,H,'mix',.34)
+        box(3.04,3.4,1.5,2.9,z-.025,z,wh);box(3.028,3.04,1.5,2.9,z-.045,z+.005,yel,0);row(1.52,2.88,3.06,z,-H,'mix',.34)
+    # magazines at the right front
+    wd=tmat('wood_floor',1.4)
+    for j,z in enumerate((.45,.85,1.25,1.65)):
+        box(3.1+j*.05,3.4,.3,1.4,z-.03,z,wd)
+        for q in range(5): carton(3.12+j*.05,.42+q*.215,z,.19,.012,.27,-H,56+(j*3+q)%8)
+    for x,f in((1.25,'food_apple_01'),(1.8,'bananas'),(2.35,'food_apple_01')):
+        put('wooden_crate_01',x,1.5,0,.42,h=.22);box(x-.26,x+.26,1.25,1.75,0,.42,wd)
+        for k in range(22 if 'apple' in f else 7): put(f,x+R.uniform(-.17,.17),1.5+R.uniform(-.1,.1),R.random()*6,.53+R.random()*.05,h=.085 if 'apple' in f else .11)
+        box(x-.09,x+.09,1.235,1.245,.46,.58,tag,0)
 def antique(R):
     shell(tmat('wood_floor',2),tmat('worn_plaster_wall',2,(.75,.8,.72)));put('vintage_cabinet_01',.95,3.05,0,h=2.2);put('wooden_bookshelf_worn',2.55,3.08,0,h=2.05);put('wooden_display_shelves_01',.3,1.9,H,h=1.5)
     w=tmat('wood_floor',1.4);box(1.0,3.2,1.0,1.55,.02,.8,w);box(.95,3.25,.95,1.6,.8,.84,w)

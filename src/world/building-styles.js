@@ -3,6 +3,8 @@
 import {makeRng} from '../core/util.js';import {W,F,T} from './building-mat.js';import {rgb} from './building-geo.js';
 /** picture of assets/rooms.webp behind the shop windows, +1 */
 const ROOM={clothing:1,cafe:2,bar:2,restaurant:2,burger:2,club:2,casino_small:2,kiosk:3,pawnshop:4,jewelry:4,gunshop:4,barber:5,office:12,office_small:12,hotel:12,bank:12,casino:12,police:12,hospital:12,penthouse:12,estate:11,gym:12};
+/** room picture seen through the glass door */
+export const doorPicture=b=>ROOM[b.kind]?ROOM[b.kind]-1:b.seed%6;
 const H=Math.PI/2,{round,max,min,abs,floor,sin,cos,PI}=Math;
 export const DOORS={home:{w:1.25,h:2.3,n:1,lay:F.dHome,slide:false},apt:{w:1.6,h:2.45,n:1,lay:F.dApt,slide:false},glass:{w:2.6,h:2.5,n:2,lay:F.dGlass,slide:true},steel:{w:1.35,h:2.4,n:1,lay:F.dSteel,slide:false},villa:{w:2.2,h:2.7,n:2,lay:F.dHome,slide:false}};
 const SHOP=new Set(['pawnshop','kiosk','bar','restaurant','clothing','cafe','barber','gunshop','casino_small','club','burger','jewelry','gym','hotel','bank','casino','estate','cardealer','police','hospital','penthouse','office','office_small']);
@@ -185,7 +187,8 @@ export function detail(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v
   /* door niche + frame */
   const dz=-.42;g.ao(.8,1).mat(0,s.wal).col(s.col,.8);g.quad(-dx,0,0,-dx,0,dz,-dx,D.h,dz,-dx,D.h,0);g.quad(dx,0,dz,dx,0,0,dx,D.h,0,dx,D.h,dz);g.ao(.55).quad(-dx,D.h,dz,dx,D.h,dz,dx,D.h,0,-dx,D.h,0);
   g.ao(1).mat(0,W.conc).col('#8d8a82').flat(-dx,dx,dz,.02,.015);
-  const V=-1.9;g.mat(0,W.stucco,T.inside).col(s.shop?'#d8cdb8':'#b9a07c');g.quad(-dx,0,V,dx,0,V,dx,D.h,V,-dx,D.h,V);g.quad(-dx,0,dz,-dx,0,V,-dx,D.h,V,-dx,D.h,dz);g.quad(dx,0,V,dx,0,dz,dx,D.h,dz,dx,D.h,V);g.quad(-dx,D.h,V,dx,D.h,V,dx,D.h,dz,-dx,D.h,dz);g.mat(0,W.wood,T.inside).col('#6b4a30').flat(-dx,dx,V,dz,.01);
+  if(s.shop&&D.slide){const m=doorPicture(b),z=dz-.07;g.mat(0,W.plain,T.view).col('#ffffff').quad(-dx,0,z,dx,0,z,dx,D.h,z,-dx,D.h,z,m*10+1.7-dx,0,m*10+1.7+dx,D.h)}   // glass doors look into the same shop as the windows
+  else{const V=-1.9;g.mat(0,W.stucco,T.inside).col(s.shop?'#d8cdb8':'#b9a07c');g.quad(-dx,0,V,dx,0,V,dx,D.h,V,-dx,D.h,V);g.quad(-dx,0,dz,-dx,0,V,-dx,D.h,V,-dx,D.h,dz);g.quad(dx,0,V,dx,0,dz,dx,D.h,dz,dx,D.h,V);g.quad(-dx,D.h,V,dx,D.h,V,dx,D.h,dz,-dx,D.h,dz);g.mat(0,W.wood,T.inside).col('#6b4a30').flat(-dx,dx,V,dz,.01)}
   const fc=s.shop&&D.slide?'#4c5358':s.trim,ft=.13;g.ao(1).mat(0,W.plain).col(fc);g.box(-dx-ft,-dx,0,D.h+ft,-.1,.09,13);g.box(dx,dx+ft,0,D.h+ft,-.1,.09,13);g.box(-dx,dx,D.h,D.h+ft,-.1,.09,33);
   if(D.n===1||!D.slide){g.mat(0,W.plain,T.glow).col('#ffd9a0').box(-.14,.14,D.h+.2,D.h+.42,.05,.25,61)}
   if(st==='villa'||st==='house')g.mat(0,W.ashlar).col('#d8d0be').ao(.7,1).box(-dx-.5,dx+.5,-.8,.015,.01,1.15,29);
@@ -234,7 +237,7 @@ const DET={
       // washing line across two bays
       if(n>3&&R.chance(.7)){const f=R.int(1,max(1,b.floors-2)),i=s.fire&&(b.seed&1)?n-2:0,x0=-e+(i+.2)*bw,x1=x0+bw*1.6,y=f*s.fh+s.fh*.98;g.mat(0,W.plain).col('#ddd').ao(1);g.beam(x0,y,.75,x1,y,.75,.025);g.col('#333').beam(x0,y,0,x0,y,.8,.04);g.beam(x1,y,0,x1,y,.8,.04);const m=5;for(let q=0;q<m;q++){const x=x0+.2+(x1-x0-.5)*q/m,w=R.range(.35,.6),h=R.range(.5,.95);g.mat(0,W.stucco).col(R.pick(['#e9e6dc','#c1473c','#3f6fa8','#e0b84a','#6f8f6a','#d98fa6','#2f3440']));g.quad(x,y-h,.8,x+w,y-h,.78,x+w,y,.75,x,y,.75);g.quad(x+w,y-h,.77,x,y-h,.79,x,y,.74,x+w,y,.74)}}}
     // graffiti on the plinth
-    if(R.chance(k?.9:.45)){const p=wallSpot(b,k,l,R.range(2,2.7),R);if(p){const [x,w]=p,y=w<1.9?.5:.1;g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col).ao(1);graf(g,x-w/2,x+w/2,y,y+w)}}
+    if(R.chance(k?.9:.45)){const p=wallSpot(b,k,l,R.range(2,2.7),R);if(p){const [x,w]=p,y=w<1.9?.5:.1;g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col).ao(1);graf(g,x-w/2,x+w/2,y,y+w,s.gh)}}
     if(R.chance(.6)){const x=-e+.25;g.mat(0,W.plain).col('#5a5550').ao(1).box(x-.07,x+.07,.2,v.y1-.6,0,.14,13)}},
   loft(g,b,s,v,l,k,R){const n=cells(l,s.bay),bw=l/n,e=l/2;
     if(s.cast){g.mat(0,W.stucco).col(s.trim,1.06).ao(.92,1);for(let i=0;i<=n;i++){const x=-e+i*bw;for(let f=1;f<b.floors;f++){if(f>(k?2:4))break;const y=f*s.fh;g.box(max(-e,x-.16),min(e,x+.16),y+.3,y+s.fh-.32,0,.24,13);g.box(max(-e,x-.24),min(e,x+.24),y+s.fh-.42,y+s.fh-.26,0,.32,61)}}for(let f=1;f<b.floors;f++)g.box(-e,e,f*s.fh-.14,f*s.fh+.2,0,.34,61)}
@@ -264,7 +267,7 @@ const DET={
   ware(g,b,s,v,l,k,R){const n=cells(l,s.bay),e=l/2;g.mat(0,W.plain).col(s.trim).ao(1);if(s.wal<W.corr){g.mat(0,s.wal).col(s.col,.95);for(let i=0;i<=n;i++){const x=-e+i*l/n;g.box(max(-e,x-.28),min(e,x+.28),0,v.y1,0,.24,13)}}else for(const x of[-e+.1,e-.1])g.box(x-.1,x+.1,0,v.y1,0,.12,13);
     if(k===0){const d=DOORS.steel;g.mat(0,W.corr).col('#6f7679').ao(1);g.quad(-1.6,2.62,1.2,1.6,2.62,1.2,1.6,2.95,0,-1.6,2.95,0);const m=cells(l/2-d.w/2,s.gBay),q=(l/2-d.w/2)/m;for(const c of[-1,1])for(let i=0;i<m;i++){const x=c*(d.w/2+q*(i+.5));g.mat(0,W.plain).col('#15161a').ao(1);for(const a of[-q*.4,q*.4])g.box(x+a-.13,x+a+.13,.35,1,0,.28,61);g.mat(0,W.plain,T.glow).col('#ffd28a').box(x-.22,x+.22,min(4.9,v.y1-.6),min(5.1,v.y1-.4),0,.4,61)}
       if(s.kind==='garage'){for(let i=0;i<4;i++){g.mat(0,W.plain).col('#17181a').ao(.8,1).cyl(-e+.75,.55,.36,i*.24,.22+i*.24,10)}g.mat(0,W.plain,T.neon).col(s.neon).box(-e,e,v.y1-.25,v.y1-.12,.05,.16,61)}
-      if(s.kind==='gang_hq'||s.wal===W.old){const p=wallSpot(b,k,l,2.8,R);if(p){const [x,w]=p;g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col);graf(g,x-w/2,x+w/2,.1,.1+w)}}}
+      if(s.kind==='gang_hq'||s.wal===W.old){const p=wallSpot(b,k,l,2.8,R);if(p){const [x,w]=p;g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col);graf(g,x-w/2,x+w/2,.1,.1+w,s.gh)}}}
     if(s.lowGable&&k===1){centre(g,b);for(let i=0;i<3;i++)if(v.d>12){const z=(i-1)*v.d*.28;g.mat(0,W.plain).col('#8f9596').ao(1).lathe(v.x,z,[[.35,v.y1+v.w*.08-.2],[.35,v.y1+v.w*.08+.7],[.6,v.y1+v.w*.08+.75],[.5,v.y1+v.w*.08+1.1],[0,v.y1+v.w*.08+1.25]],8)}}
     if(k===1&&b._nb[1].g>4&&b.district==='hafen'){const o=g.sub(-l*.2,0,1.75);g.mat(0,W.corr,T.uv).col('#c3c6c4').ao(.8,1);g.lathe(0,0,[[1.5,0],[1.5,8],[.3,9.6],[0,9.7]],12,0,PI*2,3);g.pop(o)}},
   deco(g,b,s,v,l,k,R){const n=cells(l,s.bay),bw=l/n,e=l/2;for(let f=1;f<b.floors;f++){const y=f*s.fh;g.mat(0,W.stucco).col(s.trim).ao(.9,1).box(-e-.03,e+.03,y+2.68,y+2.82,0,.42,61);if(k===0&&f%2===1)for(let i=0;i<n;i++){const x=-e+(i+.5)*bw;if(abs(x)<1.7||(i+f)%2)continue;balcony(g,x-1.2,x+1.2,y+.1,.95,s.col,false)}}
@@ -272,7 +275,8 @@ const DET={
   times(g,b,s,v,l,k,R){},
   casino(g,b,s,v,l,k,R){g.mat(0,W.plain,T.bulbs).col('#ffd27a').ao(1).face(-l/2,l/2,b.fh+1.3,b.fh+1.7,.08,0,0,round(l*2),1)}
 };
-function graf(g,x0,x1,y0,y1){const z=.03;g.face(x0,x1,y0,y1,z)}
+function graf(g,x0,x1,y0,y1,gh=3.5){const z=.03,sh=y=>.62+.38*min(1,y/gh);g.ao(sh(y0),sh(y1));   // same soiling as the wall around it
+  g.face(x0,x1,y0,y1,z)}
 /** free depth between facade and sidewalk */
 function stripOut(b){return b._front}
 function fence(g,x0,x1,z,h,c,st){const a=min(x0,x1),e=max(x0,x1);if(e-a<.3)return;const n=max(1,min(18,round((e-a)/st)));g.mat(0,W.plain).col(c).ao(1);const G=x=>g.gnd?g.gnd(x,z):0;for(const y of[.2,h-.12]){g.quad(a,y+G(a),z,e,y+G(e),z,e,y+.06+G(e),z,a,y+.06+G(a),z);g.quad(e,y+G(e),z-.03,a,y+G(a),z-.03,a,y+.06+G(a),z-.03,e,y+.06+G(e),z-.03)}for(let i=0;i<=n;i++){const x=a+(e-a)*i/n,y=G(x),w=st*.22;g.quad(x-w,y,z+.01,x+w,y,z+.01,x+w,y+h,z+.01,x-w,y+h,z+.01);g.quad(x+w,y,z-.04,x-w,y,z-.04,x-w,y+h,z-.04,x+w,y+h,z-.04)}}

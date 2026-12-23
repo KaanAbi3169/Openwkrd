@@ -6,7 +6,7 @@ const FRAME=['#e6e2d6','#dcd8cc','#4b5154','#6a5140','#4a6255','#7d443b','#cfc8b
 export const wh=(x,y,s)=>{let h=Math.imul(x,0x8da6b343)^Math.imul(y,0xd8163841)^Math.imul(s,0xcb1ab31f);h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return(h&0xffff)/65535};
 export const variant=(l,alt,q)=>alt===1?(q<.08?25:q<.30?26:l):alt===2?(q<.4?29:l):alt===3?(q<.2?26:l):alt===4?(q<.3?50:l):l;
 const BK=24;
-function roomPixels([im]){const S=512,c=document.createElement('canvas');c.width=S*4;c.height=S*3;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const D=new Uint8Array(S*S*4*12);for(let k=0;k<12;k++){const d=x.getImageData((k&3)*S,(k>>2)*S,S,S).data;for(let y=0;y<S;y++)D.set(d.subarray((S-1-y)*S*4,(S-y)*S*4),(k*S+y)*S*4)}c.width=c.height=1;return D}
+const roomPixels=S=>([im])=>{const c=document.createElement('canvas');c.width=S*4;c.height=S*3;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality="high";x.drawImage(im,0,0,S*4,S*3);const D=new Uint8Array(S*S*4*12);for(let k=0;k<12;k++){const d=x.getImageData((k&3)*S,(k>>2)*S,S,S).data;for(let y=0;y<S;y++)D.set(d.subarray((S-1-y)*S*4,(S-y)*S*4),(k*S+y)*S*4)}c.width=c.height=1;return D}
 export function createWindows(G,mat,quads){
   const data=G.assets.meta.windows,U=mat.userData.U,group=new THREE.Group();group.name='windows3d';const types={},cells=[],grid=new Map();
   for(const l in data){const o=data[l].o;const a=U.uOp.value.image.data,k=(l-24)*4;a.set(o.slice(0,4),k);a[160+k]=o[4]}U.uOp.value.needsUpdate=true;
@@ -25,7 +25,7 @@ export function createWindows(G,mat,quads){
     const a=i*4,s=q.seed,sf=c.l>47&&c.l<50||c.l===62,f=c.l===48||c.l===49||c.l===62||c.l===37||c.l===31?FRONT:SHUT,F=rgb(FRAME[(s*7)%FRAME.length]),H=sf&&q.front||rgb(f[(s*5)%f.length]);T.iA.array.set([c.l,q.wal,s,0],a);T.iC.array.set([q.r,q.g,q.b,q.ao*255],a);T.iF.array.set([F[0],F[1],F[2],0],a);T.iT.array.set([H[0],H[1],H[2],0],a);T.iK.array.set([c.cu,c.cv,c.w+100*q.room,c.h],a)};
   let det=false;
   function update(){const tier=G.render&&G.render.quality?G.render.quality.tier:1;
-    if(tier>0!==det){det=tier>0;if(det&&!U.uWDet.value){U.uWDet.value=detailArray(G,[0,1,2,3,4,5].map(k=>'wall_d'+k));U.uRoom.value=leanArray(G,['rooms'],512,12,roomPixels,{colorSpace:THREE.SRGBColorSpace,anisotropy:4})}for(const m of[mat,wmat]){if(det)m.defines.WDET=1;else delete m.defines.WDET;m.needsUpdate=true}}
+    if(tier>0!==det){det=tier>0;if(det&&!U.uWDet.value){U.uWDet.value=detailArray(G,[0,1,2,3,4,5].map(k=>'wall_d'+k));const rs=tier>1?768:512;U.uRoom.value=leanArray(G,['rooms'],rs,12,roomPixels(rs),{colorSpace:THREE.SRGBColorSpace,anisotropy:4})}for(const m of[mat,wmat]){if(det)m.defines.WDET=1;else delete m.defines.WDET;m.needsUpdate=true}}
     const R=[0,24,38,55][tier],inn=G.interiors&&G.interiors.current,cam=G.camera3;if(!R||inn){if(on){on=false;U.uW.value.w=0;group.visible=false}return}
     cam.getWorldDirection(dir);if(on&&U.uW.value.w===R&&eye.distanceToSquared(cam.position)<.04&&ld.dot(dir)>.9995)return;on=true;group.visible=true;eye.copy(cam.position);ld.copy(dir);U.uW.value.set(eye.x,eye.y,eye.z,R);
     for(const l in types)types[l].n=0;pick.length=0;const R2=(R+.1)**2,co=Math.cos(Math.min(1.5,Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect))+.3));

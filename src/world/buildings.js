@@ -1,7 +1,7 @@
 // Exteriors of every building. Base mesh (massing, windows, roofs, crowns) = a few big chunks, always visible, so the skyline has no
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
 import * as THREE from 'three';import {Geo} from './building-geo.js';import {F,facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
-import {neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {SIDEWALK} from './city.js';
+import {doorPicture,neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {SIDEWALK} from './city.js';
 const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
 const POOL=12,CELL=250;
 export default function create(G){
@@ -25,7 +25,8 @@ export default function create(G){
     yardBoxes(b,s,(x,z,hx,hz,h,tag,top)=>{const[X,Z]=loc(x,z),y=ht(X,Z);col({x:X,z:Z,hx:sn?hz:hx,hz:sn?hx:hz,y0:y-2.5,y1:h===null?b.y+top:y+h,tag,data:b})},(x,z)=>{const[X,Z]=loc(x,z);return ht(X,Z)-b.y});
     G.interact.add({x:b.door.x+sn*.8,y:b.door.y,z:b.door.z+cs*.8,r:1.9,building:b,label:`${b.name||LABEL[b.kind]||'Gebäude'} betreten`,fn:()=>{api.openDoor(b.id);G.interiors&&G.interiors.enter&&G.interiors.enter(b)},when:()=>!(G.interiors&&G.interiors.current)});
     /* closed leaf, drawn for all doors; replaced by an animated one near the player */
-    leafAt[b.id]=leaf.nv;leaf.seed=b.seed%251;leaf.frame(b.door.x,b.door.y,b.door.z,b.yaw);leaf.mat(D.lay,W.plain,0,D.lay===60?0:9).col(D.lay===60?'#ffffff':D.lay===61?'#8e979c':s.doorC).ao(.8,1);const w=D.w/D.n;for(let i=0;i<D.n;i++)leaf.face(-D.w/2+i*w,-D.w/2+(i+1)*w,.02,D.h,-.3,i?1:0,0,i?0:1,1)}
+    leafAt[b.id]=leaf.nv;leaf.seed=b.seed%251;leaf.frame(b.door.x,b.door.y,b.door.z,b.yaw);leaf.mat(D.lay,W.plain,0,D.lay===60?0:9).col(D.lay===60?[0,0,0]:D.lay===61?'#8e979c':s.doorC).ao(.8,1);const w=D.w/D.n;for(let i=0;i<D.n;i++){if(D.lay===60)leaf.col([doorPicture(b)*20+10,i*255,0]);leaf.face(   // glass leaves: red = room picture, green = left / right leaf
+      -D.w/2+i*w,-D.w/2+(i+1)*w,.02,D.h,-.3,i?1:0,0,i?0:1,1)}}
   const mesh=(geo,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;group.add(m);return m};
   let baseTris=0;for(const g of parts.values()){baseTris+=g.ni/3;mesh(g.build())}
   const far=mesh(leaf.build(),false);far.frustumCulled=false;const fp=far.geometry.attributes.position,fp0=fp.array.slice();fp.setUsage(THREE.DynamicDrawUsage);

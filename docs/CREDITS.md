@@ -40,6 +40,8 @@
 - "LowPoly Gym Assets" by **matrixxy** (sketchfab.com/3d-models/3d5fe540cccc4610bce1d0b696a88bab), CC BY 4.0, modified
 - "Health Clinic (Low Poly Style)" by **tikoavp** (sketchfab.com/3d-models/76bd0a2a4e324a2e91a71b4e5d721c15), CC BY 4.0, hospital bed only, modified
 - Food and interior dressing (decor pack): **Quaternius**, CC0 1.0
+- Ground detail scans (assets/ground_d0..4.webp): **Poly Haven** (polyhaven.com), CC0 1.0: asphalt_04, asphalt_02, granular_concrete, brushed_concrete, cobblestone_05
+- Car interiors (assets/cabins.*): taken from the same Sketchfab car models listed above (CC BY 4.0), modified
 - Ground textures (assets/ground.webp): **Poly Haven** (polyhaven.com), CC0 1.0: asphalt_04, asphalt_02, concrete_pavement, dirty_concrete, cobblestone_05, herringbone_pavement, granite_tile, grass_ground, sand_01, park_dirt, weathered_planks, rock_face_03
 - "Low Poly Motorcycle 001" by **roh3d** (sketchfab.com/3d-models/38a3b1f8cdb24a049d2430520eb9882a), CC BY 4.0, modified
 - "Moto Sport Low-poly" by **Matheus.Filipe** (sketchfab.com/3d-models/a213e1978deb440a98bd4d3207c6e299), CC BY 4.0, modified

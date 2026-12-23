@@ -38,7 +38,7 @@ void main(){vec2 u0=sn(vUv);float z=lz(texture2D(d,u0).r);if(z>90.){gl_FragColor
  vec3 dx=abs(l-z)<abs(r-z)?P-vp(u0-ex,l):vp(u0+ex,r)-P,dy=abs(b-z)<abs(t-z)?P-vp(u0-ey,b):vp(u0+ey,t)-P;vec3 N=normalize(cross(dx,dy));
  float n=ign(gl_FragCoord.xy),R=.9,sr=min(R/(z*pj.w)*.5,.16),o=0.;vec2 as=vec2(pj.w/pj.z,1.);
  for(int i=0;i<TAPS;i++){float k=(float(i)+n)/float(TAPS),a=6.2831853*(k*3.+n);vec2 uv=sn(u0+vec2(cos(a),sin(a))*as*sr*(.06+k*k*.94));vec3 v=vp(uv,lz(texture2D(d,uv).r))-P;float q=dot(v,v);o+=max(0.,dot(v,N)-.012-z*.0016)/(q+.02)*max(0.,1.-q/(R*R));}
- float A=clamp(1.-o*.95/float(TAPS)*2.,0.,1.);A=mix(A,1.,smoothstep(45.,90.,z));
+ float A=clamp(1.-o*.95/float(TAPS)*1.7,.22,1.);A=mix(A,1.,smoothstep(45.,90.,z));
  // contact shadow: only something that rises above the receiver's own plane may block the sun
  float S=1.;if(cs>.01&&z<28.){float len=.05+z*.022;vec3 st=sunV*len/7.;vec3 q=P+N*(.012+z*.002)+st*n;for(int i=0;i<7;i++){q+=st;vec2 uv=sn(q.xy/(-q.z*pj.zw)*.5+.5);float zz=lz(texture2D(d,uv).r),df=-q.z-zz;if(df>.008+z*.0012&&df<.12+z*.02&&dot(vp(uv,zz)-P,N)>.01+z*.0015){S=0.;break;}}S=mix(1.,S,cs*step(.05,dot(N,sunV))*(1.-smoothstep(18.,28.,z)));}
  gl_FragColor=vec4(A,z,S,1.);}`,{d:dU,pj:pU,px:px(),sunV:{value:new THREE.Vector3()},cs:{value:1}},{defines:{TAPS:10}});

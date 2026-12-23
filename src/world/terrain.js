@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {CURB,SIDEWALK,SEA,ISLAND,EAST,STATUE} from './city.js';
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
 import {Builder,L,K} from './terrain-geo.js';
-import {groundMaterial,waterMaterial,layerArray,noiseTex,WAVES,waveAmp} from './terrain-mat.js';
+import {groundMaterial,waterMaterial,layerArray,detailArray,noiseTex,WAVES,waveAmp} from './terrain-mat.js';
 import * as PK from './terrain-park.js';
 import {buildBridges} from './terrain-bridge.js';
 const SW=SIDEWALK,POND_Y=.05,QO=3.2;            // QO: quay walls stand this far outside the land rectangle (= where the sea bed is under water everywhere)
@@ -165,10 +165,10 @@ export default function create(G){
   const LS=.8,LWd=1024,LHt=1152,lc=document.createElement('canvas');lc.width=LWd;lc.height=LHt;const lx=lc.getContext('2d');lx.fillStyle='#000';lx.fillRect(0,0,LWd,LHt);lx.globalCompositeOperation='lighter';
   const lm=FOG.lm;lm.image=lc;lm.flipY=false;lm.colorSpace=THREE.NoColorSpace;lm.generateMipmaps=false;lm.minFilter=THREE.LinearFilter;
   const SU=(G.sky&&G.sky.uniforms)||{},own=!SU.uNight;
-  const U={uLay:{value:layerArray(G.assets.tex('ground').image)},uNoi:{value:noiseTex()},uLM:{value:lm},uLB:{value:new THREE.Vector4(BD.x0,BD.z0,LS/LWd,LS/LHt)},
+  const U={uLay:{value:layerArray(G.assets.tex('ground').image)},uDet:{value:null},uNoi:{value:noiseTex()},uLM:{value:lm},uLB:{value:new THREE.Vector4(BD.x0,BD.z0,LS/LWd,LS/LHt)},
     uNightT:SU.uNight||{value:0},uLampT:SU.uLamp||{value:0},uWetT:SU.uWet||{value:0},uTimeT:SU.uTime||{value:0},uSkyC:SU.uFogColor||{value:new THREE.Color(.5,.62,.75)},uSkyT:SU.uSkyTop||{value:new THREE.Color(.2,.38,.65)},uSunD:SU.uSunDir||{value:new THREE.Vector3(.4,.7,.3).normalize()},uSunC:SU.uSunColor||{value:new THREE.Color(3,2.7,2.2)}};
   FOG.lb.copy(U.uLB.value);
-  const mat=groundMaterial(U),group=B.build(mat);G.scene.add(group);
+  const mat=groundMaterial(U);delete mat.defines.DET;delete mat.defines.HQ;const group=B.build(mat);G.scene.add(group);
   // one dark mesh below everything: sea floor + bed under both land masses (closes sub-pixel T-junction gaps)
   {const p=[],ix=[],r=(x0,x1,z0,z1,y)=>{const v=p.length/3;p.push(x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0);ix.push(v,v+1,v+2,v,v+2,v+3)};r(FI.x0,FI.x1,FI.z0,FI.z1,-.5);r(FE.x0,FE.x1,FE.z0+280,FE.z1,-.5);r(BD.x0-100,BD.x1+100,BD.z0-100,BD.z1+100,-8.25);
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setIndex(ix);g.computeBoundingSphere();const bed=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x1c2220}));bed.name='bed';bed.matrixAutoUpdate=false;bed.renderOrder=5;bed.frustumCulled=false;group.add(bed)}
@@ -204,13 +204,13 @@ export default function create(G){
   const tc=new THREE.Color();
   function addLight(x,z,r=8,color='#ffd9a0',k=.7){const u=(x-BD.x0)*LS,v=(z-BD.z0)*LS;if(u<0||v<0||u>LWd||v>LHt)return;r*=LS;const h=tc.set(color).getHexString(),g=lx.createRadialGradient(u,v,0,u,v,r*1.35),f=a=>'#'+h+Math.round(clamp(a)*255).toString(16).padStart(2,'0');g.addColorStop(0,f(k));g.addColorStop(.35,f(k*.62));g.addColorStop(.7,f(k*.2));g.addColorStop(1,f(0));lx.fillStyle=g;lx.fillRect(u-r*1.4,v-r*1.4,r*2.8,r*2.8);T.dirty=true}
 
-  let hq=1;
+  let hq=0;
   const T={group,water,uniforms:U,park:PK,pier:PIER,piers,rocks,manholes,quay:{island:QI,eastX:QX},beachZ:BW,tris:B.tris,surface,surfaceY,waterHeight,addLight,dirty:true,lamps:0,
     init(){for(const b of C.buildings){const g=GLOW[b.kind]||(b.district==='neon'?['#b060ff',9,.6]:b.district==='downtown'?['#ffe0b8',9,.35]:null);if(g){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),n=b.district==='neon';addLight(b.door.x+s*3,b.door.z+c*3,g[1]*(n?1.15:1),n&&hash(b.seed,9)<.6?['#ff2fa0','#22d8ff','#8a5cff'][b.seed%3]:g[0],n?Math.min(.7,g[2]):g[2])}}
       for(const b of C.blocks)if(b.open==='square')for(let i=0;i<9;i++)addLight(b.x0+(b.x1-b.x0)*hash(i,1),b.z0+(b.z1-b.z0)*hash(i,2),14,['#ff2fa0','#22d8ff','#ffd23a','#ff4a30','#ffffff'][i%5],.34);
       const l=G.props&&G.props.lamps;if(Array.isArray(l))for(const p of l){addLight(p.x,p.z,p.r||11,p.color||'#ffc98a',p.k||.62);T.lamps++}
       T.quality(G.render&&G.render.quality);G.bus.on('quality',q=>T.quality(q&&q.tier!==undefined?q:G.render&&G.render.quality))},
-    quality(q){const h=q&&q.tier===0?0:1;if(h!==hq){hq=h;if(h)mat.defines.HQ=1;else delete mat.defines.HQ;mat.needsUpdate=true}},
+    quality(q){const h=q&&q.tier===0?0:1;if(h&&!U.uDet.value){const T=G.assets.textures,n=[0,1,2,3,4].map(k=>'ground_d'+k);U.uDet.value=detailArray(n.map(k=>T[k].image));for(const k of n)delete T[k]}if(h!==hq){hq=h;if(h)mat.defines.HQ=mat.defines.DET=1;else{delete mat.defines.HQ;delete mat.defines.DET}mat.needsUpdate=true}},
     always(dt){if(own){const S=G.sky||{};U.uTimeT.value=G.time;U.uNightT.value=U.uLampT.value=S.night||0;U.uWetT.value=S.wet||0}
       if(T.dirty){T.dirty=false;lm.needsUpdate=true}
       const out=!(G.interiors&&G.interiors.current);if(group.visible!==out)group.visible=water.visible=out;lights.visible=out&&U.uLampT.value>.15;FOG.lk.x=out?U.uLampT.value*8.5:0}};

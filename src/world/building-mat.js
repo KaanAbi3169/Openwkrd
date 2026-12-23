@@ -39,10 +39,10 @@ vec3 bEm=vec3(0.);vec2 bB=vec2(0.);
 vec3 Tn=abs(N.y)>.98?vec3(1.,0.,0.):normalize(vec3(N.z,0.,-N.x)),Sn=cross(N,Tn);
 vec3 tint=bC.rgb*bC.rgb*(.9+.1*bC.rgb);float ao=bC.a;
 vec3 wl=texture(uTex,vec3(bWU,bL.y)).rgb*2.5;wl=mix(vec3(dot(wl,vec3(.3,.59,.11))),wl,.74);vec2 gu=vec2(dot(bP,Tn),dot(bP,Sn));
-float gr=texture(uTex,vec3(gu*.083+sd*.0371,18.)).r;gr=mix(gr,texture(uTex,vec3(gu.x*.31,gu.y*.045+sd*.07,18.)).r,.45);
+float gr=texture(uTex,vec3(gu*.083+sd*.0371,18.)).r;gr=mix(gr,texture(uTex,vec3(gu.x*.17,gu.y*.11+sd*.07,18.)).r,.45);
 if(dist<26.&&bL.x<.5||dist<26.&&bL.x>23.){float dk=smoothstep(26.,8.,dist),d1=texture(uTex,vec3(gu*1.37+.21,9.)).g,d2=texture(uTex,vec3(gu.yx*.61+.4,1.)).g;wl*=mix(1.,.45+d1*1.05,dk*.75)*mix(1.,.5+d2*.95,dk*.5);}   // fine grain where the 256 px photo runs out of detail
-float drip=texture(uTex,vec3(gu.x*.55,gu.y*.021+.3,18.)).r;
-vec3 wallc=wl*tint*mix(.66,1.12,sqrt(gr))*mix(.8,1.04,smoothstep(.15,.55,drip));vec3 col=wallc;float day=1.-uNight;
+float drip=texture(uTex,vec3(gu.x*.41,gu.y*.06+.3,18.)).r;
+vec3 wallc=wl*tint*mix(.66,1.12,sqrt(gr))*mix(.92,1.03,smoothstep(.15,.6,drip));vec3 col=wallc;float day=1.-uNight;
 if(bL.x>.5){
  vec2 uv=bUV,dx=dFdx(uv),dy=dFdy(uv);float fw=max(length(dx),length(dy));vec2 cell=floor(uv);
  float layer=bL.x,alt=floor(bI.x/10.),rt=bI.x-alt*10.,h0=bh(cell+sd*7.13),h1=bh(cell.yx*1.7+sd*3.1+9.),h2=bh(cell*2.3+sd+31.);
@@ -110,7 +110,7 @@ diffuseColor.rgb=col;if(dist<uNear*.6){float hg=dot(wl,vec3(.33))*(1.-step(.5,bL
 `;
 export function makeMaterial(G,tex){const su=(G.sky&&G.sky.uniforms)||{};const own=(k,v)=>su[k]||{value:v};
   const U={uTex:{value:tex},uRep:{value:REP},uWI:{value:WI.map(v=>new THREE.Vector4(...v))},uNear:{value:70},uNight:own('uNight',0),uWet:own('uWet',0),uTime:own('uTime',0),uFogColor:own('uFogColor',new THREE.Color(.5,.65,.8)),uSkyTop:own('uSkyTop',new THREE.Color(.15,.32,.6)),uSunDir:own('uSunDir',new THREE.Vector3(.4,.7,.5).normalize()),uSunColor:own('uSunColor',new THREE.Color(3,2.8,2.4))};
-  const m=new THREE.MeshLambertMaterial({color:0xffffff});if(su.uEnv&&su.uEnv.value){U.uEnv=su.uEnv;m.defines={BENV:1}}m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>'+VP).replace('#include <begin_vertex>','#include <begin_vertex>'+VM);s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>'+FP).replace('#include <map_fragment>',FM).replace('#include <normal_fragment_maps>','{vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition);vec3 r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 nn=abs(dt)*normal-sign(dt)*(bB.x*r1+bB.y*r2)*.034;float ll=length(nn);if(ll>1e-9)normal=nn/ll;}').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=bEm;')};m.customProgramCacheKey=()=>'bld5';m.userData.U=U;m.userData.own=!su.uNight;return m}
+  const m=new THREE.MeshLambertMaterial({color:0xffffff});if(su.uEnv&&su.uEnv.value){U.uEnv=su.uEnv;m.defines={BENV:1}}m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>'+VP).replace('#include <begin_vertex>','#include <begin_vertex>'+VM);s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>'+FP).replace('#include <map_fragment>',FM).replace('#include <normal_fragment_maps>','{vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition);vec3 r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 nn=abs(dt)*normal-sign(dt)*(bB.x*r1+bB.y*r2)*.034;float ll=length(nn);if(ll>1e-9)normal=nn/ll;}').replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=bEm;')};m.customProgramCacheKey=()=>'bld6';m.userData.U=U;m.userData.own=!su.uNight;return m}
 /** signs: textured quads, aS = [mode, seed]; mode 0 painted (lamp lit) 1 light box 2 neon letters 3 metal letters 4 billboard 5 roof paint */
 export function makeSignMaterial(G,tex,U){const m=new THREE.MeshLambertMaterial({map:tex,alphaTest:.32,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   m.onBeforeCompile=s=>{s.uniforms.uNight=U.uNight;s.uniforms.uTime=U.uTime;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aS;flat varying vec2 vS;').replace('#include <begin_vertex>','#include <begin_vertex>\nvS=aS;');

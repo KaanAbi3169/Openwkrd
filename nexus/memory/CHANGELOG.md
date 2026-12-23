@@ -1,0 +1,53 @@
+# Änderungen
+Aus dem Git-Verlauf erzeugt, neueste zuerst.
+
+- 2026-12-23 cb28f20 Add NEXUS, the studio platform for planning and tracking the game
+- 2026-12-23 aa6c675 Fix car doors, sneaking, open side walls and people run over while stepping out
+- 2026-12-23 5af0764 Survive weak laptop graphics: gentle start, pixel limits, crash memory, one frame in flight
+- 2026-12-23 07a494c Playable on PC: scaled interface, key labels, nitro key, mouse capture fixes; desktop test
+- 2026-12-23 5bcfebc Shop room with printed packs, fridges and magazines; glass doors look into the shop; graffiti soiled like the wall
+- 2026-12-23 dff6063 Named graphics profiles, graffiti only on bare wall, docs
+- 2026-12-23 21e5bbd Motorbikes: tread on both tyres, side stand folds when somebody rides, parked bikes lean onto it
+- 2026-12-23 1f920e4 QA report: state after the workshop stage
+- 2026-12-23 c703f0e Garage with studio lighting, scanned workshop and mirror floor; tyres, ride height, track, body kits, exhausts, upholstery and engine maps; clear coupe side windows
+- 2026-12-23 09945db QA report: 47 of 47
+- 2026-12-23 6cd25a0 Docs: cabins, forks, passengers
+- 2026-12-23 193a89d Motorbike front ends turn with the wheel, hands follow; passengers in city buses; bus test
+- 2026-12-23 5201a74 Real interiors for bus and fire engine, bodies squared up with their axles
+- 2026-12-23 087b658 QA: FAIL lines set the exit code, money truck test no longer races the game
+- 2026-12-23 2571e8a Shoulder camera with options, 30/60 fps cap, brighter night streets
+- 2026-12-23 35806aa Foot placement on kerbs and slopes, waiting poses with soft transitions
+- 2026-12-23 5d4198d Shop windows: varied depth, crop and goods per pane, plain cafe side walls
+- 2026-12-23 c3d38e8 Neutral asphalt with bounced light in shaded streets
+- 2026-12-23 ae5bc6e QA report for the vehicle stage, fix police mock in the shop test
+- 2026-12-23 2d44f47 New helicopter with real cockpit, wooden runabout, steel wheels for heavy vehicles, visible drivers
+- 2026-12-23 5550bee Bus, fire engine and lorry: turned steel wheels with open hand holes and brake drums
+- 2026-12-23 bc931a9 New motorbikes: sport bike and chopper with real shapes, riders hold the handlebar
+- 2026-12-23 cff8035 Own heads for seven story characters, neutral dawn and dusk light, wetter streets, project documents
+- 2026-12-23 e2d1c6a Own head for Mika with skin shading, hair and facial expressions; window models follow the final camera
+- 2026-12-23 ad5fe82 Docs: the whole game described as one prompt
+- 2026-12-23 2bd7440 Vehicles: real street reflections, clear coat over flake layer, tyre tread, brake discs and calipers; remember the reached quality tier
+- 2026-12-23 b012e3f Night glass: no floating window reflections over lit rooms, calmer shop light; array textures reload when the image is gone; renderer comparison
+- 2026-12-23 19b81b3 Benchmark page: same scenes through WebGLRenderer and WebGPURenderer
+- 2026-12-23 4044764 Modelled windows and shop fronts with baked AO, scanned wall relief, path traced rooms behind the glass; restore ground textures after a lost graphics context
+- 2026-12-23 7dcbb91 Scanned PBR ground: asphalt with tar seams and cracks, concrete flags, cobbles; discreet district label
+- 2026-12-23 9e3aed1 Fix dark bands on flat ground: snap depth lookups to texel centres in the screen-space passes; cockpit view, wipers, scratches
+- 2026-12-23 534010d City stage: contact shadows, sun shafts, wet reflections, scanned street props and trees, sidewalk sheds, street light on everything
+- 2026-12-23 49f74fe New realistic people: 15 artist-made and scanned models with exchangeable, recolourable clothes
+- 2026-12-23 a9e9c8f Realistic vehicles: 20 new car models with baked occlusion, real lamp units and road light; neutral night grading; fix invalid pixels in light beams
+- 2026-12-23 b1073f3 Fix mission contact prompts, endless foot chases, tailing difficulty and credit links
+- 2026-12-23 5b61399 Fix missions found by real-input playthrough: tower roof, boxed-in cars, raids, difficulty
+- 2026-12-23 319c691 Finish interiors and heists; fix truck robbery, new-game intro, getting out of the water
+- 2026-12-22 649a346 Finish story missions, lockpick, police map data; fix endless car alarm lights and credit links
+- 2026-12-22 f56f5a8 Finish audio, shops, garage tuning and business empire
+- 2026-12-22 87085cf Finish player, characters, traffic, pedestrians, police, combat and touch UI
+- 2026-12-22 45d77f2 Finish vehicles, driving physics and fix black car paint
+- 2026-12-22 7627e14 Finish New York building exteriors and rename the Altstadt bank
+- 2026-12-22 42e409c Finish street props, trees, beach and harbour statue
+- 2026-12-22 caba23a Work in progress: buildings, props, characters, vehicles, AI, combat, missions, shops, interiors, UI, audio
+- 2026-12-22 680f2a3 Add terrain, roads, water, bridges, park and piers
+- 2026-12-22 a382bc0 Fix clouds stretching into streaks
+- 2026-12-22 5652ef3 Add renderer, sky, weather and far skyline
+- 2026-12-22 9d2afde Rebuild the city as a New York style map
+- 2026-12-22 0c6c1f5 Ignore raw asset link
+- 2026-12-22 8494aee Foundation: asset pipeline, engine core, city data, module contract, headless QA harness

@@ -33,7 +33,8 @@ export default function create(G){
   const forced=G.Q.get('tier'),KEY='bordstein.tier',aq=new AutoQuality(1,(t,s)=>{apply(t,s);try{localStorage.setItem(KEY,t)}catch{}});   // the level this device settled on is where the next visit starts
   const seen=()=>{try{const n=localStorage.getItem(KEY);return n===null?null:clamp(+n|0,0,3)}catch{return null}};
   function setQuality(q,save=true){if(q==null)q='auto';const auto=q==='auto',t=auto?seen()??guessTier(r.getContext()):clamp(Math.round(+q)||0,0,3);quality.auto=auto;aq.reset(t,auto);apply(t,1);if(save&&G.state.d.settings)G.state.d.settings.quality=auto?'auto':t;return t}
-  G.bus.on('loaded',d=>{if(forced==null&&d.settings&&String(d.settings.quality)!==(quality.auto?'auto':String(quality.tier)))setQuality(d.settings.quality,false)});
+  function setFps(){const f=G.state.d.settings.fps===30?30:60;if(f!==(aq.fps||60))aq.cap(f);G.minFrame=f===30?1000/30-4:0}
+  G.bus.on('loaded',d=>{setFps();if(forced==null&&d.settings&&String(d.settings.quality)!==(quality.auto?'auto':String(quality.tier)))setQuality(d.settings.quality,false)});
 
   /* ---- sun shadow: square frustum ahead of the camera, snapped to shadow texels ---- */
   const L0={dir:new THREE.Vector3(.4,.8,.45).normalize(),color:new THREE.Color(1,.93,.82),intensity:3.6,shadow:1,hemiSky:new THREE.Color(.75,.85,1),hemiGnd:new THREE.Color(.5,.44,.38),hemiI:2,exposure:1,bloom:.4,threshold:1.1};
@@ -98,7 +99,7 @@ export default function create(G){
     }catch(e){console.error('[thumbnail]',e)}finally{for(const m of cul)m.frustumCulled=true;o.position.copy(pos);o.quaternion.copy(qu);o.visible=vis;if(par)par.add(o);else ts.s.remove(o);r.setRenderTarget(tg);r.setClearColor(cc,ca);rt.dispose()}
     if(k&&url){if(cache.size>240)cache.delete(cache.keys().next().value);cache.set(k,url)}return url}
 
-  const api={r,post,probe,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,draw,thumbnail,
+  const api={r,post,probe,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,setFps,draw,thumbnail,
     flash(color='#fff',strength=.8,secs=.45){flashC.set(color);fl.a=clamp(strength);fl.k=1/Math.max(.05,secs)},
     hurt(v=.5){hurt=Math.max(hurt,clamp(v))},
     grade(name=null,secs=.7){gName=GRADES[name]?name:'normal';gTo=GRADES[gName];gK=secs>0?3/secs:1e4;css()},

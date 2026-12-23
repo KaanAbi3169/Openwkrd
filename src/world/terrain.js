@@ -208,7 +208,7 @@ export default function create(G){
   const T={group,water,uniforms:U,park:PK,pier:PIER,piers,rocks,manholes,quay:{island:QI,eastX:QX},beachZ:BW,tris:B.tris,surface,surfaceY,waterHeight,addLight,dirty:true,lamps:0,
     init(){for(const b of C.buildings){const g=GLOW[b.kind]||(b.district==='neon'?['#b060ff',9,.6]:b.district==='downtown'?['#ffe0b8',9,.35]:null);if(g){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),n=b.district==='neon';addLight(b.door.x+s*3,b.door.z+c*3,g[1]*(n?1.15:1),n&&hash(b.seed,9)<.6?['#ff2fa0','#22d8ff','#8a5cff'][b.seed%3]:g[0],n?Math.min(.7,g[2]):g[2])}}
       for(const b of C.blocks)if(b.open==='square')for(let i=0;i<9;i++)addLight(b.x0+(b.x1-b.x0)*hash(i,1),b.z0+(b.z1-b.z0)*hash(i,2),14,['#ff2fa0','#22d8ff','#ffd23a','#ff4a30','#ffffff'][i%5],.34);
-      const l=G.props&&G.props.lamps;if(Array.isArray(l))for(const p of l){addLight(p.x,p.z,p.r||11,p.color||'#ffc98a',p.k||.62);T.lamps++}
+      const l=G.props&&G.props.lamps;if(Array.isArray(l))for(const p of l){addLight(p.x,p.z,(p.r||11)*1.3,p.color||'#ffc98a',(p.k||.62)*1.08);T.lamps++}
       T.quality(G.render&&G.render.quality);G.bus.on('quality',q=>T.quality(q&&q.tier!==undefined?q:G.render&&G.render.quality))},
     quality(q){const h=q&&q.tier===0?0:1;if(h&&!U.uDet.value)U.uDet.value=detailArray(G,[0,1,2,3,4].map(k=>'ground_d'+k));if(h!==hq){hq=h;if(h)mat.defines.HQ=mat.defines.DET=1;else{delete mat.defines.HQ;delete mat.defines.DET}mat.needsUpdate=true}},
     always(dt){if(own){const S=G.sky||{};U.uTimeT.value=G.time;U.uNightT.value=U.uLampT.value=S.night||0;U.uWetT.value=S.wet||0}

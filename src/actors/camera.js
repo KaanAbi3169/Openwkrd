@@ -52,7 +52,7 @@ export default function create(G){
 
   function foot(dt,a){const s=G.state.d.settings,inside=!!G.interiors?.current,aim=!!a.aiming,scoped=!!a.scoped,sprint=a.sprinting&&a.speed>5;
     const m=scoped?'scope':aim?'aim':'foot';if(m!==C.mode){if(C.mode==='vehicle'){occl=1.5;startBlend()}C.mode=m;if(m!=='foot'){lastAim=null}}
-    shoulder=s.lefty?-1:1;const moved=readLook(dt);
+    shoulder=(s.shoulder??(s.lefty?'l':'r'))==='l'?-1:1;const moved=readLook(dt);
     C.pitch=clamp(C.pitch,-1.05,1.2);
     // aim magnetism for touch: strong while snapping on, then soft; any look input wins
     if(aim&&!scoped&&a.autoAim&&I.lastDevice!=='kb'&&moved<.02*dt*60){if(a.autoAim!==lastAim){lastAim=a.autoAim;aimIn=.4}G.actors.bodyPos(a.autoAim,V);V.sub(cam.position);const ty=Math.atan2(V.x,V.z),tp=-Math.atan2(V.y,Math.hypot(V.x,V.z));const k=aimIn>0?11:3.2;aimIn=Math.max(0,aimIn-dt);const e=1-Math.exp(-k*dt);C.yaw=wrap(C.yaw+wrap(ty-C.yaw)*e);C.pitch+=(clamp(tp,-1,1.1)-C.pitch)*e}
@@ -65,9 +65,10 @@ export default function create(G){
     const hd=a.swimming?1.75:a.isDown?.8:a.crouch?1.12:inside?1.5:1.58;height=damp(height,hd,9,dt);dipV=damp(dipV,0,7,dt);
     let rise=0;if(a.camRise&&a.motion&&G.time<a.camRise.t+a.camRise.dur+.3){const r=a.camRise;rise=EASE.inout(clamp((G.time-r.t)/r.dur))*r.h}const tx=a.pos.x,ty=a.pos.y+a.stepOff+rise+height-dipV,tz=a.pos.z;
     if(!ready||Math.abs(piv.x-tx)+Math.abs(piv.z-tz)>7)piv.set(tx,ty,tz);else{piv.x=damp(piv.x,tx,24,dt);piv.z=damp(piv.z,tz,24,dt);piv.y=damp(piv.y,ty,a.grounded?13:22,dt)}
-    dist=damp(dist,aim?(inside?1.55:1.95):inside?2.7:sprint?4.9:a.swimming?4.8:4.2,aim?13:6,dt);side=damp(side,aim?.58:inside?.3:.32,aim?13:6,dt);
+    const K=s.camDist==='near'?.74:s.camDist==='far'?1.22:1;   // over the shoulder: the figure stands left or right of the middle
+    dist=damp(dist,aim?(inside?1.5:1.85):inside?2.5*Math.min(1,K):a.swimming?4.8:(sprint?4.1:3.45)*K,aim?13:6,dt);side=damp(side,aim?.58:inside?.34:sprint?.42:.55,aim?13:5,dt);
     place(dt);if(C.free<.75)a.object.visible=false;
-    finish(dt,aim?(G.combat?.weapons?.[a.weapon]?.zoom||44):inside?64:sprint?68:60,aim?13:6)}
+    finish(dt,aim?(G.combat?.weapons?.[a.weapon]?.zoom||44):(inside?64:sprint?66:60)+(s.fov||0),aim?13:6)}
 
   const near=n=>{if(cam.near!==n){cam.near=n;cam.updateProjectionMatrix()}};let near0=.2;
   /** driver's eye inside a real cabin; the head follows the chassis, look input turns it */

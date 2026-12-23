@@ -1,6 +1,6 @@
 // Exteriors of every building. Base mesh (massing, windows, roofs, crowns) = a few big chunks, always visible, so the skyline has no
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
-import * as THREE from 'three';import {Geo} from './building-geo.js';import {facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
+import * as THREE from 'three';import {Geo} from './building-geo.js';import {F,facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
 import {neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {SIDEWALK} from './city.js';
 const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
 const POOL=12,CELL=250;
@@ -66,7 +66,10 @@ export default function create(G){
     warm(x,z,r=90){if(job)stepJob(1e9);const p={x,y:0,z};for(const c of chunks)if(!c.mesh&&dist(c,p)<r){startJob(c);stepJob(1e9)}},
     stats:()=>({baseTris,signQuads:sg.nv/4,detail:chunks.filter(c=>c.mesh).length,bootMs:api.bootMs,texMs:api.texMs}),
     /** coloured light of LED walls on side streets (door fronts are lit by terrain) */
-    init(){const T=G.terrain;if(!T||!T.addLight)return;for(const b of B){if(sp[b.id].st!=='times')continue;for(const k of[1,3])if(b._nb[k].g>6){const a=b.yaw+k*Math.PI/2,o=b.w/2+5;T.addLight(b.x+Math.sin(a)*o,b.z+Math.cos(a)*o,12,['#ff2fa0','#22d8ff','#8a5cff'][(b.seed+k)%3],.5)}}},
+    init(){const T=G.terrain;if(!T||!T.addLight)return;const WARM=new Set([F.arcade,F.shop,F.shop2,F.kiosk]);
+      for(const b of B){const s=sp[b.id];if(!WARM.has(s.g))continue;const col=['#ffd2a0','#ffe6c8','#ffc68c','#f2ecff'][b.seed&3];   // lit shop windows spill onto the pavement
+        for(let k=0;k<4;k++){if(k&&!(b._nb[k].g>6))continue;const a=b.yaw+k*Math.PI/2,sx=Math.sin(a),cx=Math.cos(a),o=(k&1?b.w:b.d)/2+1.6,l=(k&1?b.d:b.w)-3,n=Math.max(1,Math.round(l/4.5));for(let i=0;i<n;i++){const q=n>1?(i/(n-1)-.5)*l:0;T.addLight(b.x+sx*o+cx*q,b.z+cx*o-sx*q,4.6,col,.19)}}}
+      for(const b of B){if(sp[b.id].st!=='times')continue;for(const k of[1,3])if(b._nb[k].g>6){const a=b.yaw+k*Math.PI/2,o=b.w/2+5;T.addLight(b.x+Math.sin(a)*o,b.z+Math.cos(a)*o,12,['#ff2fa0','#22d8ff','#8a5cff'][(b.seed+k)%3],.5)}}},
     lateUpdate(dt){if(G.camera3.position.x>2000||!group.visible)return;tick-=dt;if(tick<=0||Math.hypot(G.camera3.position.x-lx,G.camera3.position.z-lz)>60){tick=.2;scan();refreshDoors()}if(job)stepJob(1.5);
       if(mat.userData.own){U.uTime.value+=dt;if(G.sky){U.uNight.value=G.sky.night||0;U.uWet.value=G.sky.wet||0}}
       const pl=G.player,foot=pl&&!pl.vehicle&&!pl.dead;

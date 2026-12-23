@@ -35,5 +35,5 @@ async function boot(){
   for(const m of G.order)if(m.o.init)try{await m.o.init()}catch(e){fail(m.id,e)}   // init(): every G.<module> exists now
   document.getElementById('boot').remove();G.ready=true;G.bus.emit('ready');
   if(Q.get('auto'))G.start('new');
-  let last=performance.now();const loop=now=>{requestAnimationFrame(loop);if(G.manual)return;const raw=(now-last)/1000;last=now;G.rawDt=raw;G.step(Math.min(raw,1/20)*G.timeScale);try{G.render.draw(raw)}catch(e){fail('draw',e)}};requestAnimationFrame(loop)}
+  let last=performance.now();const loop=now=>{requestAnimationFrame(loop);if(G.manual||G.minFrame&&now-last<G.minFrame)return;const raw=(now-last)/1000;last=now;G.rawDt=raw;G.step(Math.min(raw,1/20)*G.timeScale);try{G.render.draw(raw)}catch(e){fail('draw',e)}};requestAnimationFrame(loop)}
 boot().catch(e=>{fail('boot',e);const m=document.getElementById('bootmsg');if(m)m.textContent='Start fehlgeschlagen: '+e.message});

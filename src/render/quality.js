@@ -15,6 +15,8 @@ export function guessTier(gl){
 /** apply(tier,scale) is called when something changes. */
 export class AutoQuality{
   constructor(tier,apply){this.tier=tier;this.scale=1;this.auto=true;this.apply=apply;this.target=1000/60;this.n=0;this.sum=0;this.good=0;this.bad=0;this.hold=4;this.block=[0,0,0,0];this.fails=[0,0,0,0];this.clock=0;this.flat=0;this.last=0;this.ms=16.7}
+  /** 30: the loop is capped, so quality may rise until a frame needs most of 33 ms */
+  cap(fps){this.fps=fps;this.target=1000/fps;this.good=this.bad=this.flat=0;this.n=this.sum=0;this.hold=3}
   reset(tier,auto){this.tier=tier;this.auto=auto;this.scale=1;this.good=this.bad=0;this.n=this.sum=0;this.hold=3}
   sample(dt){ // dt seconds, real time
     if(!(dt>0)||dt>.25)return;                 // tab switch / loading hitch

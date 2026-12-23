@@ -76,6 +76,7 @@ export default function create(G){
     r.toneMappingExposure=post.U.exposure.value=L.exposure;post.U.bloom.value=L.bloom;stats.shadowCalls=stats.shadowTris=0;
     probe.update(Math.min(raw,.1),quality.tier>1&&fxOk);const W=G.buildings&&G.buildings.windows;if(W)W.update();   // needs the final camera: a stale one leaves holes in the walls
     const sh=placeSun(L);if(sh)r.shadowMap.needsUpdate=true;
+    if(G.studio)G.studio.before(cam);   // shop sets: room reflections
     if(T.post){r.setRenderTarget(post.target);r.render(scene,cam);const i=r.info.render,c=i.calls,t=i.triangles,p=i.points,l=i.lines;
       {const u=G.sky&&G.sky.uniforms,inn=G.interiors&&G.interiors.current,day=u?1-u.uNight.value:1;env.dir=L.dir;env.col=L.color;env.sun=inn?0:L.shadow*day;env.rays=inn?0:L.shadow*day*(G.sky?.raysK??1);env.wet=inn?0:u?u.uWet.value:0;post.render(T.fxaa,L.threshold,env)};i.calls=c;i.triangles=t;i.points=p;i.lines=l}
     else{r.setRenderTarget(null);r.render(scene,cam)}}

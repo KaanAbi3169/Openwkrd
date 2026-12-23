@@ -162,6 +162,6 @@ export default function create(G){
   return M}
 
 /** Uniform wrapper around G.vehicles.previewObject. Falls back to the raw body mesh so shops never show an empty stage. */
-export function preview(G,model,paint,mods={},plate){let r=null;try{r=G.vehicles.previewObject?.(model,{paint,mods:{...mods},plate:plate||mods.plate})}catch(e){console.warn('[preview]',e)}
+export function preview(G,model,paint,mods={},plate,cabin=false){let r=null;try{r=G.vehicles.previewObject?.(model,{paint,mods:{...mods},plate:plate||mods.plate,cabin})}catch(e){console.warn('[preview]',e)}
   const meta=G.assets.meta.cars?.[model];let hx=meta?(meta.max[0]-meta.min[0])/2:1,hz=meta?(meta.max[2]-meta.min[2])/2:2.2;if(r){const o=r.object||r;return{object:o,raw:r,hx:r.hx||hx,hz:r.hz||hz,dispose(){o.removeFromParent();try{(r.dispose||o.userData?.dispose||o.dispose)?.call(r)}catch{}}}}
   const g=G.assets.packs.cars?.['car_'+model]||G.assets.packs.cars?.car_sedan;if(!g)return null;const T=G.THREE,o=new T.Group(),mt=new T.MeshLambertMaterial({color:paint||'#888888'}),wm=new T.MeshLambertMaterial({color:'#1a1a1c'});o.add(new T.Mesh(g,mt));const wg=G.assets.packs.cars['wheel_'+model];for(const w of meta?.wheels||[]){const m=new T.Mesh(wg,wm);m.position.set(...w);if(w[0]<0)m.rotation.y=Math.PI;o.add(m)}return{object:o,raw:null,hx,hz,dispose(){o.removeFromParent();mt.dispose();wm.dispose()}}}

@@ -12,7 +12,7 @@ export function createPhysics(G,hooks){
   const pick=b=>{if(b.y1<=fm&&b.y1>fb&&b.tag!=='ceiling'){const dx=fx-b.x,dz=fz-b.z;if(Math.abs(dx*b.c-dz*b.s)<=b.hx&&Math.abs(dx*b.s+dz*b.c)<=b.hz)fb=b.y1}};let fx=0,fz=0,fm=0;
   const floor=(x,z,maxY)=>{let y=C.ground(x,z);if(y>maxY+.6&&bridgeAt(x,z))y=baseHeight(x,z);fb=y;fx=x;fz=z;fm=maxY;C.query(x,z,.01,pick);return fb};
   const water=(x,z)=>{const t=G.terrain;const y=t&&t.waterHeight?t.waterHeight(x,z):SEA;return Number.isFinite(y)?y:SEA};
-  const grip=(v)=>{let s=null;const t=G.terrain;if(t&&t.surface)s=t.surface(v.pos.x,v.pos.z);const n=typeof s==='string'?s:s&&(s.type||s.name||s.kind);let k=n?SURF[n]??1:typeof s==='number'?s:s&&s.grip||1;v.surf=n||'road';const off=v.M.off||0;if(k<.9)k+=(1-k)*off*.8;v.drag=(1-Math.min(1,k))*2.2;return k*(1-(G.sky?.wet||0)*.17)};
+  const grip=(v)=>{let s=null;const t=G.terrain;if(t&&t.surface)s=t.surface(v.pos.x,v.pos.z);const n=typeof s==='string'?s:s&&(s.type||s.name||s.kind);let k=n?SURF[n]??1:typeof s==='number'?s:s&&s.grip||1;v.surf=n||'road';const off=v.M.off||0;if(k<.9)k=Math.min(.97,(k+(1-k)*off*.8)*(v.P.soft||1));v.drag=(1-Math.min(1,k))*2.2;return k*(1-(G.sky?.wet||0)*.17*(v.P.wet??1))};
   /** sample the four wheel heights -> ground plane (gy, gp pitch, gr roll) and per wheel residual */
   function ground(v,all=true){const m=v.m,s=Math.sin(v.yaw),c=Math.cos(v.yaw),x=v.pos.x,z=v.pos.z,Y=v.pos.y+(v.M.crush?1.1:.55),a=m.wz1,b=m.wz0,t=v.M.kind==='bike'?0:m.tw*.92;let h0,h1,h2,h3;
     if(t&&all){h0=floor(x+s*a+c*t,z+c*a-s*t,Y);h1=floor(x+s*a-c*t,z+c*a+s*t,Y);h2=floor(x+s*b+c*t,z+c*b-s*t,Y);h3=floor(x+s*b-c*t,z+c*b+s*t,Y);const mx=Math.max(h0,h1,h2,h3)-1.3;h0=Math.max(h0,mx);h1=Math.max(h1,mx);h2=Math.max(h2,mx);h3=Math.max(h3,mx)}else{h0=h1=floor(x+s*a,z+c*a,Y);h2=h3=floor(x+s*b,z+c*b,Y)}
@@ -43,7 +43,7 @@ export function createPhysics(G,hooks){
     let rev=0;if(thr<0){if(vf>.6){br=Math.max(br,-thr);thr=0}else{rev=-thr;thr=0}}else if(br>0&&vf<.6&&!hb&&thr<=0&&on&&!v.noReverse){rev=br;br=0}else if(thr>0&&vf<-.6){br=thr;thr=0}
     const sg=vf<0?-1:1,flat=(v.tyres[0]+v.tyres[1])*.25+(v.tyres[2]+v.tyres[3])*.25,mu=P.mu*v.gripS*(.55+.45*flat),load=1+P.df*vf*vf*100;
     // steering: speed dependent lock, smoothed, with counter-steer help while sliding
-    const lim=Math.min(M.steer,Math.atan(L*mu*g*1.18/Math.max(vf*vf,1))+.045),st=clamp(+c.steer||0,-1,1),rate=(Math.abs(st)<Math.abs(v.steerS)||st*v.steerS<0)?9:5.5;v.steerS+=clamp(st-v.steerS,-rate*dt,rate*dt);
+    const lim=Math.min(M.steer*(P.lock||1),Math.atan(L*mu*g*1.18/Math.max(vf*vf,1))+.045),st=clamp(+c.steer||0,-1,1),rate=(Math.abs(st)<Math.abs(v.steerS)||st*v.steerS<0)?9:5.5;v.steerS+=clamp(st-v.steerS,-rate*dt,rate*dt);
     const beta=av>4?Math.atan2(vl,av):0;let de=-v.steerS*lim+(av>5&&vf>0?clamp(beta*.62-v.w0*.035,-.45,.45)*(Math.abs(beta)>.07?1:Math.abs(beta)/.07):0);de+=(v.tyres[0]-v.tyres[1])*.03;de=clamp(de,-.75,.75);v.steerA=de;
     let ax=0,ay=0;
     if(v.grounded){const cut=gearbox(v,P,dt,thr),nit=v.nitroActive?1:0,N0=1-clamp(v.ax/g*M.cg/L,-.35,.35),Wf=.5*N0,Wr=1-Wf,cap=mu*g*load;
@@ -53,7 +53,7 @@ export function createPhysics(G,hooks){
       // tyres
       const cf=Math.max(av,2.2),af=Math.atan2(vl+v.w0*a,cf)-de*sg,ar=Math.atan2(vl-v.w0*b,cf),rwdUse=M.drive==='fwd'?0:Math.abs(drive)/(cap*(M.drive==='awd'?1:Wr)+.01),fUse=M.drive==='rwd'?0:Math.abs(drive)/(cap*(M.drive==='awd'?1:Wf)+.01),bu=bk/(cap+.01);
       const fz=Math.sqrt(Math.max(.2,1-Math.min(1,fUse*fUse*.5+bu*bu*.55))),rz=Math.sqrt(Math.max(.22,1-Math.min(1,rwdUse*rwdUse*.62+bu*bu*.5)))*(hb&&av>3?.42:1);
-      const Ff=-cap*Wf*2*.5*pac(af)*fz*1.0,Fr=-cap*Wr*pac(ar)*rz*(bike?1.25:1.07);
+      const Ff=-cap*Wf*2*.5*pac(af)*fz*1.0,Fr=-cap*Wr*pac(ar)*rz*(bike?1.25:1.07)*(P.rear||1);
       ax=drive-Math.sin(v.gp)*g-P.k*vf*av;ay=Ff*Math.cos(de)+Fr;v.w0+=(a*Ff*Math.cos(de)-b*Fr)/v.I*dt;if(Math.abs(beta)>.55&&beta*v.w0<0)v.w0*=1-Math.min(.9,(Math.abs(beta)-.55)*15*dt);v.w0*=1-Math.min(1,dt*(.35+(bike?2.2:0)));if(Math.abs(v.gr)>.3)ay-=Math.sin(v.gr)*g;
       ax-=Math.abs(Ff*Math.sin(de))*sg*.6;stop+=(.12+(thr===0&&!rev?.55+av*.012:0)+(v.drag||0)+(1-flat)*2.5+Math.max(0,v.wade)*4)*dt;
       vf+=ax*dt;vl+=ay*dt;const hold=br>0||hb||(!thr&&!rev&&av<.5);if(Math.abs(vf)<=stop&&hold&&Math.abs(Math.sin(v.gp)*g*dt)<=stop+dt*8)vf=0;else vf-=Math.sign(vf)*Math.min(Math.abs(vf),stop);

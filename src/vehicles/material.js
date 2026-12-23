@@ -2,7 +2,7 @@
 // 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, nDents, decal cell | 5 hx, y0, y1, hz | 6..9 dents xyz+depth | 10 blink left, blink right, plate cell, scratches | 11 windscreen normal y, plane distance, wiper phase, cabin attached (glass dropped)
 // slot 13 = wiper: uv = pivot x, sweep angle; colour rg = pivot y (packed by tools/build-cars.mjs)
 import * as THREE from 'three';import {PROBE_GLSL} from '../render/probe.js';
-export const W=12,ROWS=128,PREVIEW0=112;
+export const W=13,ROWS=128,PREVIEW0=112;
 export const FINISH={gloss:0,matte:1,metal:2,pearl:3};
 export const LIV={none:0,police:1,medic:2,taxi:3,company:4,bus:5,racing:6,side:7,twotone:8,checker:9,flames:10};
 const VP=/*glsl*/`
@@ -38,7 +38,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i
 vec4 decal(float cell,vec2 u){u=clamp(u,0.,1.);vec2 o=vec2(mod(cell,2.),floor(cell*.5));return textureLod(uDecal,(o*vec2(512.,64.)+vec2(4.,3.)+u*vec2(504.,58.))/1024.,clamp(log2(length(vViewPosition)*.1),0.,2.5));}
 float inR(vec2 u){vec2 a=step(vec2(0.),u)*step(u,vec2(1.));return a.x*a.y;}
 // sky + skyline gradient that slides with the world position: cheap, always plausible reflections
-vec3 envC(vec3 d,vec3 w,float lod){if(uLocOn>.5)return streetEnv(d,w,lod);vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(d.y,0.,1.),.55));
+vec3 envC(vec3 d,vec3 w,float lod){if(uLocOn>.5)return streetEnv(d,w,lod);if(uEnvOn>1.5)return textureLod(uEnv,d,lod).rgb;vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(d.y,0.,1.),.55));
  if(uEnvOn>.5)sky=mix(sky,texture(uEnv,d).rgb,.75);
  float a=atan(d.x,d.z)*3.4+(w.x*d.z-w.z*d.x)*.035;float c=floor(a),f=fract(a);float h=mix(.06,.34,h21(vec2(c,7.)));h=mix(h,mix(.06,.34,h21(vec2(c+1.,7.))),smoothstep(.93,1.,f));
  float b=smoothstep(h+.02,h-.02,d.y)*step(-.02,d.y);vec3 bl=uSkyHor*.32+vec3(.012);vec2 wu=vec2(a*7.,d.y*42.),wf=abs(fract(wu)-.5);float wa=max(fwidth(d.x)+fwidth(d.z),fwidth(d.y)*2.)*20.;float wn=step(.6,h21(floor(wu)))*smoothstep(.42,.28,wf.x)*smoothstep(.42,.28,wf.y);bl+=mix(wn,.16,smoothstep(.25,.9,wa))*uNight*vec3(.85,.62,.36)*.42;
@@ -103,8 +103,9 @@ const FM=/*glsl*/`
 const FN=/*glsl*/`
 if(bdTread>.5){float q=vCol.g,dist=length(vViewPosition);if(dist<9.){vec3 p=vLP.xyz;float an=atan(p.y,p.z),h;
   // tread: three grooves around, sipes across that are offset per rib; side wall: rings and a ribbed band
-  float x=p.x*17.,rib=floor(x+.5);float gr=1.-smoothstep(.0,.09,abs(fract(x+.5)-.5));
-  float sp=abs(fract(an*9.5+rib*.37+x*.22)-.5);float tr=min(1.-gr,smoothstep(.03,.1,sp));
+  float ty=vd(12).x;   // 0 road 1 sport 2 slick 3 rain 4 terrain
+  float x=p.x*(ty>3.5?9.:ty>2.5?22.:17.),rib=floor(x+.5);float gr=1.-smoothstep(.0,.09,abs(fract(x+.5)-.5));
+  float sp=abs(fract(an*(ty>3.5?5.5:ty>2.5?13.:9.5)+rib*(ty>3.5?.5:.37)+x*(ty>2.5&&ty<3.5?.6:.22))-.5);float tr=min(1.-gr,smoothstep(.03,ty>3.5?.2:.1,sp));if(ty>1.5&&ty<2.5)tr=1.;else if(ty>.5&&ty<1.5)tr=max(tr,step(1.5,abs(rib)));
   float rg=smoothstep(.0,.012,abs(q-.80))*smoothstep(.0,.01,abs(q-.88));float bd=step(.82,q)*step(q,.86)*.35*step(.5,fract(an*24.));
   float t=smoothstep(.93,.96,q);h=mix(rg+bd,tr*1.6,t);float k=smoothstep(9.,3.,dist)*.0035;
   vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition),r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 gd=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2)*k;normal=normalize(abs(dt)*normal-gd);

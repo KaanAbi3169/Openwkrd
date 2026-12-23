@@ -32,13 +32,13 @@ export const JEWELS=[['chain_silver','Silberkette',420,2],['ring_signet','Siegel
 export const CAR_PRICE={compact:7800,hatchback:14e3,wagon:19e3,sedan:26e3,minivan:23e3,van:27e3,pickup:32e3,offroad:46e3,coupe:58e3,suv:72e3,truck:85e3,limo:165e3,sport:189e3,bike1:9500,bike2:34e3,boat:120e3,heli:1.4e6};
 export const basePrice=(G,model)=>{const m=G.vehicles?.models?.[model];return Math.round((m&&m.price)||CAR_PRICE[model]||18e3)};
 // tuning price for one option, scales softly with the car value
-const T={paint:.006,finish:.01,paint2:.004,rimColor:.004,wheels:.018,spoiler:.012,neon:.02,tint:.008,plate:.003,livery:.012,engine:.05,brakes:.028,suspension:.018,turbo:.11,nitro:.08,armor:.07};
-const MIN={paint:90,finish:140,paint2:70,rimColor:60,wheels:260,spoiler:220,neon:380,tint:120,plate:75,livery:240,engine:650,brakes:380,suspension:240,turbo:1900,nitro:1400,armor:1100};
+const T={paint:.006,finish:.01,paint2:.004,rimColor:.004,wheels:.018,spoiler:.012,neon:.02,tint:.008,plate:.003,livery:.012,engine:.05,brakes:.028,suspension:.018,turbo:.11,nitro:.08,armor:.07,tyres:.014,height:.006,track:.006,exhaust:.012,kit:.03,trim:.01,map:.022};
+const MIN={paint:90,finish:140,paint2:70,rimColor:60,wheels:260,spoiler:220,neon:380,tint:120,plate:75,livery:240,engine:650,brakes:380,suspension:240,turbo:1900,nitro:1400,armor:1100,tyres:280,height:160,track:140,exhaust:240,kit:850,trim:190,map:420};
 const CARB=[0,1,2.3,4.2];
 export function modPrice(base,key,val){const k=key in T?key:'paint';if(['engine','brakes','suspension','armor'].includes(k)){const l=clamp(+val||0,0,3);return l?Math.round((MIN[k]+base*T[k])*CARB[l]/5)*5:0}
   if(val===null||val===undefined||val===false||val===0||val==='')return 0;const f=k==='finish'?({gloss:.4,metal:1,matte:1.3,pearl:2.2}[val]||1):1;return Math.round((MIN[k]+base*T[k])*f/5)*5}
 /** Money already sunk into upgrades (cosmetics excluded: they have no resale value). */
-export const modsValue=(base,m={})=>['engine','brakes','suspension','armor','turbo','nitro'].reduce((a,k)=>a+modPrice(base,k,m[k]),0);
+export const modsValue=(base,m={})=>['engine','brakes','suspension','armor','turbo','nitro','tyres','map','kit','exhaust'].reduce((a,k)=>a+(m[k]?modPrice(base,k,m[k]):0),0);
 export const SELL_OWN=.55,SELL_MODS=.25;
 export const sellValue=(base,mods,health=1000)=>Math.round((base*SELL_OWN+modsValue(base,mods)*SELL_MODS)*(.4+.6*clamp(health/1000)));
 /** Scrap price for a car that is not yours. Falls 25 % with each car sold on the same day. */

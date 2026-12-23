@@ -31,3 +31,11 @@
 - Drivers are visible behind clear glass of near vehicles; the driver's seat is derived from the steering wheel of each cabin.
 - `tools/build-vehicles.mjs`: drops triangles nobody can see from outside, simplifies with normals and UVs kept, bakes ambient occlusion into vertex colours, cuts lamps out by colour. Atlas now 2048 x 1280.
 - Riders hold the real handlebar (`grips` in `models.js`, inverse kinematics in `anim-ctl.js`); the chopper rider sits upright. Light sprites sit on the lamps.
+## Phase 4 - garage and tuning
+- Files: `src/shops/studio.js` (room light, mirror floor, room reflections), `set.js`, `garage.js`, `src/vehicles/kits.js` (body kits, exhausts), `models.js`, `physics.js`, `view.js`, `cabin.js`, `material.js`, `src/shops/economy.js`, `tools/build-shop.mjs`.
+- Workshop, showroom and home garage rebuilt: per-pixel tube lights, brick relief, 19 scanned props, lift that follows the car. From quality tier 1 the floor mirrors the car; the paint reflects the room, no longer the street.
+- New options, all stored with the car: tyres (5), ride height (4), track (3), body kits (3), exhausts (4), upholstery (7), engine maps (3). Stock cars and old saves keep their values.
+- Shop preview shows the real cabin through clear glass. Fixed: front side windows of the coupe were opaque because the source names them "Body_Driver".
+- Tests: `qa/test-tuning.mjs`; pictures: `qa/garage-room.mjs`, `qa/set-rooms.mjs`, `qa/tuning-parts.mjs`.
+- Measured (simulation): coupe from 20 m/s stops wet after 14.5 m on rain tyres, 16.2 m on street tyres, 20.7 m on slicks.
+- Limits: kits are not offered for lorry, bus, fire engine, monster truck; far models show no kit. Frame rate on phones not measured.

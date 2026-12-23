@@ -21,7 +21,7 @@ export function createProbe(G,r){
   const start=()=>{const p=P[to];p.pos.copy(at);p.hour=G.state.d.time;p.c.position.copy(at);p.c.updateMatrixWorld(true);face=0};
   return{U,reset(){ready=false;face=-1;U.uLocOn.value=0;age=0},
     /** once per frame before the main pass */
-    update(dt,on){if(!on||G.interiors&&G.interiors.current||!G.player||!G.player.pos){U.uLocOn.value=0;if(!on&&P){for(const p of P)p.rt.dispose();P=null;ready=false;face=-1}return}
+    update(dt,on){if(!on||G.studio||G.interiors&&G.interiors.current||!G.player||!G.player.pos){U.uLocOn.value=0;if(!on&&P){for(const p of P)p.rt.dispose();P=null;ready=false;face=-1}return}
       if(!P){P=[mk(),mk()];to=0;ready=false;face=-1;U.uLocA.value=P[0].rt.texture;U.uLocB.value=P[1].rt.texture}
       const v=G.player.vehicle,q=v?v.pos:G.player.pos;at.set(q.x,q.y+1.25,q.z);age+=dt;
       const goal=to?0:1;   // the cube on show is the one that is not being drawn

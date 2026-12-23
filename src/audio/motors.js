@@ -33,7 +33,7 @@ export function createMotors(G,E){
         boost+=((mod.turbo?thr*clamp(n*1.3):0)-boost)*Math.min(1,dt*3);
         if(thrOld>.7&&thr<.15){if(boost>.45)E.play('blowoff',{pos:v.pos});else if(n>.7&&/sport|v8|bike|chopper/.test(M.cls)&&(mod.engine|0)+(M.cls==='sport'?1:0)>0)E.play('backfire',{pos:v.pos,vol:.55,cd:1.2})}thrOld=thr;
         const r=C.rpm,x=Math.log(Math.max(200,M.rpm)),l0=Math.log(r[0]),l1=Math.log(r[1]),l2=Math.log(r[2]);const m=clamp((x-l0)/(l1-l0)),h=clamp((x-l1)/(l2-l1));
-        const vol=on?(.42+.5*M.load+.22*h)*(shift>0?.55:1)*(1+(mod.engine|0)*.05):0,cut=700+M.rpm*(M.load*2.2+.45)+M.load*2600,W=[Math.sqrt(1-m),Math.sqrt(m*(1-h)),Math.sqrt(h)];
+        const vol=on?(.42+.5*M.load+.22*h)*(shift>0?.55:1)*(1+(mod.engine|0)*.05)*({twin:1.06,big:1.2,quad:1.12,side:1.16}[mod.exhaust]||1):0,cut=700+M.rpm*(M.load*2.2+.45)+M.load*2600,W=[Math.sqrt(1-m),Math.sqrt(m*(1-h)),Math.sqrt(h)];
         for(let i=0;i<3;i++){const q=M.layers[i];q.has=false;q.vol=vol*W[i];q.rate=M.rpm/r[i];q.cut=cut}
         L('turbo','nitro').vol=0}
       else if(M.layers[0]){const q=M.layers[0],lift=on?.6+.4*clamp(sp/20+Math.abs(c.lift||0)*.4):0;M.rpm+=((on?1:0)-M.rpm)*Math.min(1,dt*.7);q.has=false;q.vol=.6*lift*clamp(M.rpm*1.4);q.rate=.45+.55*M.rpm+.06*(c.lift||0)}

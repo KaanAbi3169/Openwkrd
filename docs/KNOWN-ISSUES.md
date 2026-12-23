@@ -9,3 +9,5 @@
 - Bus and fire engine have no brake details. Their cabins reuse dashboard and seats of the lorry; the fire engine has a mirror on one side only.
 - Motorbikes: tyres of the chopper have no tread; the side stand of the sport bike is always folded out and painted in the body colour; from far away the front end does not turn.
 - Boat: passengers on the rear bench touch the bulkhead behind them. Wheel arches of bus and fire engine have visible corners from very close up.
+- `test-police` failed once in a full parallel run (no road block within 60 s at four stars while driving) and passed three times alone; cause unknown.
+- Workshop at the lowest quality tier: no brick relief and no mirror floor.

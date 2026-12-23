@@ -19,8 +19,8 @@ export function convert(list,extra){const L=list.map(e=>e.geo?e:{geo:e});let nv=
     const ix=geo.index.array;for(let i=0;i<ix.length;i++)I[q+i]=ix[i]+o;o+=cnt;q+=ix.length}
   if(extra){P.set(extra.p,o*3);N.set(extra.n.map(Math.round),o*4);T.set(extra.t,o*2);C.set(extra.c,o*4);for(let i=0;i<extra.i.length;i++)I[q+i]=extra.i[i]+o}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,4,true));g.setAttribute('uv',new THREE.BufferAttribute(T,2));g.setAttribute('vcol',new THREE.BufferAttribute(C,4,true));g.setIndex(new THREE.BufferAttribute(I,1));return g}
-/** outermost surface along an axis. axis 'y': highest y at (x,z); 'z+'/'z-': front/rear surface at (x,y). null when nothing is hit */
-export function probe(geo,axis,a,b){const p=geo.attributes.position.array,ix=geo.index.array,k=axis[0]==='y'?[0,2,1]:[0,1,2],sg=axis==='z-'?-1:1;let best=null;
+/** outermost surface along an axis. axis 'y': highest y at (x,z); 'x+'/'x-': side surface at (z,y); 'z+'/'z-': front/rear surface at (x,y). null when nothing is hit */
+export function probe(geo,axis,a,b){const p=geo.attributes.position.array,ix=geo.index.array,k=axis[0]==='y'?[0,2,1]:axis[0]==='x'?[2,1,0]:[0,1,2],sg=axis[1]==='-'?-1:1;let best=null;
   for(let i=0;i<ix.length;i+=3){const A=ix[i]*3,B=ix[i+1]*3,C=ix[i+2]*3,x0=p[A+k[0]],y0=p[A+k[1]],x1=p[B+k[0]],y1=p[B+k[1]],x2=p[C+k[0]],y2=p[C+k[1]];if(Math.min(x0,x1,x2)>a||Math.max(x0,x1,x2)<a||Math.min(y0,y1,y2)>b||Math.max(y0,y1,y2)<b)continue;const d=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2);if(Math.abs(d)<1e-9)continue;const u=((y1-y2)*(a-x2)+(x2-x1)*(b-y2))/d,v=((y2-y0)*(a-x2)+(x0-x2)*(b-y2))/d;if(u<-.001||v<-.001||u+v>1.001)continue;const z=u*p[A+k[2]]+v*p[B+k[2]]+(1-u-v)*p[C+k[2]];if(best===null||z*sg>best*sg)best=z}return best}
 /** wheel geometry: green = distance from the axle / tyre radius (read by the tyre shader), plus a drilled brake disc behind the spokes */
 export function wheelRig(g,R){const p=g.attributes.position.array,c=g.attributes.vcol.array;for(let i=0;i<p.length/3;i++)c[i*4+1]=Math.min(255,Math.hypot(p[i*3+1],p[i*3+2])/R*255);return g}

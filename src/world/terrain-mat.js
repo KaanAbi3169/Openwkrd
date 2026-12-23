@@ -35,7 +35,7 @@ float gFlat,gPud,gRef,gRgh;vec2 gB;vec4 gDet;
 #ifdef DET
 uniform sampler2DArray uDet;
 const float DS[5]=float[5](.25,.33,.42,.4,.42);
-const vec3 DC[5]=vec3[5](vec3(.088,.088,.091),vec3(.074,.074,.077),vec3(.33,.315,.29),vec3(.27,.257,.235),vec3(.2,.18,.15));
+const vec3 DC[5]=vec3[5](vec3(.094,.093,.092),vec3(.098,.096,.094),vec3(.33,.315,.29),vec3(.27,.257,.235),vec3(.2,.18,.15));
 // no visible tiling: two differently shifted copies, chosen by low frequency noise (after I. Quilez)
 vec4 det(float l,vec2 uv,vec2 gx,vec2 gy,float nk){float s=DS[int(l+.5)];float q=nk*7.,i=floor(q),f=q-i;vec2 a=sin(vec2(3.,7.)*i)*3.1,b=sin(vec2(3.,7.)*(i+1.))*3.1;uv*=s;gx*=s;gy*=s;
   vec4 A=textureGrad(uDet,vec3(uv+a,l),gx,gy),B=textureGrad(uDet,vec3(uv+b,l),gx,gy);return mix(A,B,smoothstep(.25,.75,f-.12*(A.r-B.r)*4.));}
@@ -140,6 +140,8 @@ const OUT=`
  vec3 V=normalize(cameraPosition-vWP);vec2 w=vWP.xz;
  vec2 luv=(w-uLB.xy)*uLB.zw;vec3 lm=texture2D(uLM,luv).rgb;lm*=lm;
  outgoingLight+=diffuseColor.rgb*lm*uLampT*5.5;gRef=0.;
+ {float lit=clamp(dot(reflectedLight.directDiffuse,vec3(1.))/max(dot(diffuseColor.rgb*uSunC,vec3(1.))*max(uSunD.y,.12),1e-3)*3.14159,0.,1.);   // shade in a street: light bounced off the sunlit walls
+  outgoingLight+=diffuseColor.rgb*mix(uSunC,vec3(dot(uSunC,vec3(.333))),.5)*(.085*(1.-lit)*(1.-uNightT));}
  {vec3 H=normalize(V+uSunD);vec3 GN=normalize((vec4(normal,0.)*viewMatrix).xyz);
 #ifdef DET
   float a2=gRgh*gRgh;a2*=a2;float nh=max(dot(GN,H),0.),nl=max(dot(GN,uSunD),0.),nv=max(dot(GN,V),.05),q=nh*nh*(a2-1.)+1.,k=gRgh*gRgh*.5,F=.04+.96*pow(1.-max(dot(V,H),0.),5.);

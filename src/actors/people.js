@@ -15,7 +15,7 @@ const FTOP={...TOP,casual:'joe',suit:'justman',punk:'leather',adventurer:'justma
 const CUT={casual:'crop',suit:'cards',hoodie:'buzz',beach:'long',punk:'mohawk',adventurer:'wild',worker:'bald',farmer:'bald'};
 
 export function createPeople(G){
-  const meta=G.assets.meta.people.people,ids=Object.keys(meta),pack=G.assets.packs.people,bits=new Map(),heads=new Map();let reload=null;
+  const meta=G.assets.meta.people.people,ids=Object.keys(meta),pack=G.assets.packs.people,bits=new Map(),heads=new Map(),api={morph:{value:null}};let reload=null;
   for(const id of ids)meta[id].id=id;
   /** all textures in one array: a person stays one draw call however mixed the outfit is */
   function texture(size){const n=ids.length,c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';
@@ -28,25 +28,35 @@ export function createPeople(G){
   function bit(id,r,lo){const k=id+'_'+r+(lo?'_lo':'');let p=bits.get(k);if(p!==undefined)return p;const g=pack[k];if(!g){bits.set(k,null);return null}
     const A=g.attributes,P=A.position,N=A._nm,U=A.uv,S=A._slot,I=A.skinIndex,W=A.skinWeight,n=P.count,skin=({H:0,T:2,L:3,F:4})[r];p={n,lay:ids.indexOf(id),pos:new Float32Array(n*3),nor:new Int8Array(n*4),uv:new Uint16Array(n*2),si:new Uint8Array(n*4),sw:new Uint8Array(n*4),slot:new Uint8Array(n),idx:Uint16Array.from(g.index.array)};
     for(let i=0;i<n;i++){p.pos[i*3]=P.getX(i)*2;p.pos[i*3+1]=P.getY(i)*2;p.pos[i*3+2]=P.getZ(i)*2;p.uv[i*2]=Math.round(U.getX(i)*65535);p.uv[i*2+1]=Math.round(U.getY(i)*65535);const s=S.getX(i);p.slot[i]=s===0?skin:s;for(let q=0;q<4;q++){p.nor[i*4+q]=Math.round(N.getComponent(i,q)*127);p.si[i*4+q]=I.getComponent(i,q);p.sw[i*4+q]=Math.round(W.getComponent(i,q)*255)}}
+    if(A._m0)addMorph(p,A);
     if(id==='justman'&&r==='T')for(let i=0;i<n;i++){const y=p.pos[i*3+1],h=lo?1.12:1.04;if(y<h&&Math.abs(p.pos[i*3])<.3){p.pos[i*3+1]=y-(lo?.09:.05)*sst(h,h-.07,y)}} // the jacket reaches over every waistband
     g.dispose();delete pack[k];bits.set(k,p);return p}
+  /* face targets: one small texture for all heads, 11 texels per vertex; index 0 = no targets */
+  const names=Object.keys(G.assets.meta.people.morph||{}),scale=names.map(n=>G.assets.meta.people.morph[n]);let mTex=null,mN=1;
+  function addMorph(p,A){const w=2046,at=mN,old=mTex&&mTex.image.data;mN+=p.n;const h=Math.ceil(mN*11/w),d=new Int8Array(w*4*h);if(old)d.set(old);for(let k=0;k<11;k++){const q=A['_m'+k];for(let i=0;i<p.n;i++)for(let c=0;c<4;c++)d[((at+i)*11+k)*4+c]=Math.round(q.getComponent(i,c)*127)}
+    if(mTex)mTex.dispose();mTex=new THREE.DataTexture(d,w,h,THREE.RGBAFormat,THREE.ByteType);mTex.internalFormat='RGBA8_SNORM';mTex.needsUpdate=true;api.morph.value=mTex;p.mid=Float32Array.from({length:p.n},(_,i)=>at+i)}
   const has=id=>!!meta[id];
   /** {H,T,L,F} of a look */
   function cast(l){if(l._c)return l._c;const f=l.sex==='f';let c;if(l.who){const a=l.who.split('/');c={H:a[0],T:a[1]||a[0],L:a[2]||a[1]||a[0],F:a[3]||a[2]||a[1]||a[0]}}
-    else c={H:l.Head==='swat'?'swat':f?'leather':'joe',T:(f?FTOP:TOP)[l.Body]||'joe',L:(f?FLEG:LEG)[l.Legs]||'nathan',F:(f?FFOOT:FOOT)[l.Feet]||'joe'};
+    else c={H:l.Head==='swat'?'swat':f?'leather':'mika',T:(f?FTOP:TOP)[l.Body]||'joe',L:(f?FLEG:LEG)[l.Legs]||'nathan',F:(f?FFOOT:FOOT)[l.Feet]||'joe'};
     for(const r of REG)if(!has(c[r]))c[r]='joe';Object.defineProperty(l,'_c',{value:c,configurable:true,writable:true});return c}
-  const cutOf=(l,id)=>id==='joe'?({worker:'buzz',farmer:'buzz',swat:'buzz'})[l.Head]||CUT[l.Head]||'cards':id==='work'?l.cut||CUT[l.Head]||'bald':'';
-  const headKey=(l,lo)=>{const c=cast(l);return[c.H,c.T===c.H?1:0,c.T==='joe'?1:0,cutOf(l,c.H),l.sex==='m'&&(c.H==='joe'||c.H==='work')&&!l.Mask&&l.Beard||'',l.Hat&&l.Hat!=='headphones'?1:0,l.Mask||'',lo?1:0].join()};
+  const own=id=>id==='joe'||!!(meta[id]&&meta[id].own);
+  const cutOf=(l,id)=>own(id)?({worker:'buzz',farmer:'buzz',swat:'buzz'})[l.Head]||CUT[l.Head]||'cards':id==='work'?l.cut||CUT[l.Head]||'bald':'';
+  const headKey=(l,lo)=>{const c=cast(l);return[c.H,c.T===c.H?1:0,c.T==='joe'?1:0,cutOf(l,c.H),l.sex==='m'&&(own(c.H)||c.H==='work')&&!l.Mask&&l.Beard||'',l.Hat&&l.Hat!=='headphones'?1:0,l.Mask||'',lo?1:0].join()};
+  /** top under an own head: that head brings its neck, the neck of the garment's source goes */
+  function top(id,lo,h){const q=bit(id,'T',lo);if(!q||!meta[h].own||id!=='joe')return q;const k='neck'+id+lo;let o=heads.get(k);if(o)return o;const I=q.idx,out=[];for(let t=0;t<I.length;t+=3){const a=I[t],b=I[t+1],c=I[t+2],P=q.pos;if(q.slot[a]===2&&Math.min(P[a*3+1],P[b*3+1],P[c*3+1])>1.455&&Math.abs(P[a*3])<.125)continue;out.push(a,b,c)}o={...q,idx:Uint16Array.from(out)};heads.set(k,o);return o}
   /** head with hair cut, beard, room for a hat, ski mask or neckerchief */
   function head(l,lo){const k=headKey(l,lo);let h=heads.get(k);if(h)return h;const c=cast(l),id=c.H,q=bit(id,'H',lo);if(!q)return null;const m=meta[id].head,eye=m.eye,zc=(m.z0+m.z1)/2,cut=cutOf(l,id),beard=l.sex==='m'&&!l.Mask&&l.Beard,hat=l.Hat&&l.Hat!=='headphones'||l.Mask==='ski',o={...q,pos:q.pos.slice(),nor:q.nor.slice(),slot:q.slot.slice()},P=o.pos,N=o.nor;
-    const bust=c.T!==id&&c.T!=='gang1'?c.T==='biz'||c.T==='work'?.42:.26:0;
+    const bust=c.T!==id&&c.T!=='gang1'?m.own||meta[id].own?c.T==='joe'?.04:.2:c.T==='biz'||c.T==='work'?.42:.26:0;
     for(let i=0;i<q.n;i++){const a=i*3,b=i*4,x=q.pos[a],y=q.pos[a+1],z=q.pos[a+2];let w=N[b+3],h=0;
-      if(w>0){const ax=Math.abs(x);if(cut==='bald')w=0;else if(cut==='buzz'){w*=.72;h=.0015}else if(cut==='crop')h=.009;else if(cut==='wild')h=.017+.006*Math.sin(x*190+z*90)*Math.sin(z*150-x*60);else if(cut==='cards'||cut==='long')h=.001;else if(cut==='mohawk'){const e=Math.max(0,1-(ax/.03)**2);if(e<=0)w*=.45;h=.052*e**.6}if(hat&&y>eye+.035)h=Math.min(h,.002);h*=w/127}
-      else if(w<0){const ax=Math.abs(x);if(!beard)w=0;else if(beard==='stubble')w*=.5;else if(beard==='goatee'){w*=1-sst(.03,.042,ax);h=.004}else{h=.009}h*=-w/127}
+      if(w>0){const ax=Math.abs(x);if(cut==='bald')w=0;else if(cut==='buzz'){w*=.72;h=.0015}else if(cut==='crop')h=meta[id].own?.001:.009;else if(cut==='wild'&&meta[id].own)h=.001;else if(cut==='wild')h=.017+.006*Math.sin(x*190+z*90)*Math.sin(z*150-x*60);else if(cut==='cards'||cut==='long')h=.001;else if(cut==='mohawk'){const e=Math.max(0,1-(ax/.03)**2);if(e<=0)w*=meta[id].own?.7:.45;h=(meta[id].own?.03*sst(eye+.05,eye+.085,y):.052)*e**.6}if(hat&&y>eye+.035)h=Math.min(h,.002);h*=w/127}
+      else if(w<0){const ax=Math.abs(x);if(!beard)w=0;else if(beard==='stubble')w*=.5;else if(beard==='goatee'){w*=1-sst(.022,.045,ax);h=meta[id].own?.002:.004}else{h=meta[id].own?.004:.009}h*=-w/127}
       N[b+3]=w;if(h){P[a]+=N[b]/127*h;P[a+1]+=N[b+1]/127*h;P[a+2]+=N[b+2]/127*h}
+      if(q.slot[i]===1&&meta[id].own&&(cut==='wild'||cut==='mohawk')){const u=Math.max(0,y-eye-.045);P[a]=x*(cut==='wild'?1.05:1);P[a+1]=y+u*(cut==='wild'?.22:.42)}
       if(q.slot[i]===1&&cut==='long'){P[a]=x*1.07;P[a+1]=eye+.03+(y-eye-.03)*(y<eye+.03?1.35:1.05);P[a+2]=zc+(z-zc)*1.06}
       if(bust&&y<1.545){const t=1-sst(1.42,1.545,y),f=1-bust*t;P[a]*=f;P[a+2]=.0+(P[a+2])*f-.012*t}}
-    const I=q.idx,out=[],cards=id==='joe'?cut==='cards'||cut==='long':true;for(let t=0;t<I.length;t+=3){if(q.slot[I[t]]===1){if(!cards)continue;if(hat&&meta[id].alpha&&(P[I[t]*3+1]+P[I[t+1]*3+1]+P[I[t+2]*3+1])/3>eye+.045)continue;if(l.Mask==='ski')continue}out.push(I[t],I[t+1],I[t+2])}
+    const I=q.idx,out=[],cards=own(id)?cut==='cards'||cut==='long'||meta[id].own&&(cut==='crop'||cut==='wild'||cut==='mohawk'):true;for(let t=0;t<I.length;t+=3){if(q.slot[I[t]]===1){if(!cards)continue;if(hat&&meta[id].alpha&&(P[I[t]*3+1]+P[I[t+1]*3+1]+P[I[t+2]*3+1])/3>eye+.045)continue;if(l.Mask==='ski')continue;if(cut==='mohawk'&&meta[id].own&&Math.abs(q.pos[I[t]*3])>.026)continue}
+      if(lo&&meta[id].own&&c.T!=='joe'&&Math.max(P[I[t]*3+1],P[I[t+1]*3+1],P[I[t+2]*3+1])<(P[I[t]*3+2]<zc?1.53:1.47))continue;out.push(I[t],I[t+1],I[t+2])}
     o.idx=Uint16Array.from(out);h=l.Mask?masked(o,l.Mask,eye,zc,m):o;heads.set(k,h);return h}
   /** cloth over the face: polygons are cut at the eye window so the edge is clean */
   function masked(q,type,eye,zc,m){const V=[],NV=11,at=i=>[q.pos[i*3],q.pos[i*3+1],q.pos[i*3+2],q.nor[i*4],q.nor[i*4+1],q.nor[i*4+2],q.nor[i*4+3],q.uv[i*2],q.uv[i*2+1],i,q.slot[i]],mixv=(a,b,t)=>{const o=a.map((x,k)=>x+(b[k]-x)*t);const s=t<.5?a:b;o[9]=s[9];o[10]=s[10];return o};
@@ -55,7 +65,7 @@ export function createPeople(G){
     const I=q.idx;for(let t=0;t<I.length;t+=3){const P=[at(I[t]),at(I[t+1]),at(I[t+2])];const s=P[0][10];if(s!==0){emit(P,false);continue}
       if(type==='ski'){if(P.every(v=>v[1]<1.5)){emit(P,true);continue}if(P.every(v=>v[1]>eye-.05&&v[1]<eye+.07))emit(P,false);const [low,r]=cut(P,1,eye-.021),[mid,high]=cut(r,1,eye+.03),[side,win]=cut(mid,2,m.ez-.062);emit(low,true);emit(high,true);emit(side,true);if(!P.every(v=>v[1]>eye-.05&&v[1]<eye+.07))emit(win,false)}
       else{const [low,up]=cut(P,1,eye-.02),[neck,face]=cut(low,1,eye-.17),[back,f]=cut(face,2,zc-.005);emit(up,false);emit(neck,false);emit(back,false);emit(f,true)}}
-    const n=V.length,o={n,lay:q.lay,pos:new Float32Array(n*3),nor:new Int8Array(n*4),uv:new Uint16Array(n*2),si:new Uint8Array(n*4),sw:new Uint8Array(n*4),slot:new Uint8Array(n),idx:Uint16Array.from({length:n},(_,i)=>i)};V.forEach((v,i)=>{o.pos.set(v.slice(0,3),i*3);const l=Math.hypot(v[3],v[4],v[5])||1;o.nor.set([v[3]/l*127,v[4]/l*127,v[5]/l*127,v[6]],i*4);o.uv.set([v[7],v[8]],i*2);const j=v[9]*4;for(let k=0;k<4;k++){o.si[i*4+k]=q.si[j+k];o.sw[i*4+k]=q.sw[j+k]}o.slot[i]=v[10]});return o}
+    const n=V.length,o={n,lay:q.lay,pos:new Float32Array(n*3),nor:new Int8Array(n*4),uv:new Uint16Array(n*2),si:new Uint8Array(n*4),sw:new Uint8Array(n*4),slot:new Uint8Array(n),idx:Uint16Array.from({length:n},(_,i)=>i)};V.forEach((v,i)=>{o.pos.set(v.slice(0,3),i*3);const l=Math.hypot(v[3],v[4],v[5])||1;o.nor.set([v[3]/l*127,v[4]/l*127,v[5]/l*127,v[6]],i*4);o.uv.set([v[7],v[8]],i*2);if(q.mid)(o.mid||(o.mid=new Float32Array(n)))[i]=q.mid[v[9]];const j=v[9]*4;for(let k=0;k<4;k++){o.si[i*4+k]=q.si[j+k];o.sw[i*4+k]=q.sw[j+k]}o.slot[i]=v[10]});return o}
   /** the baseball cap of one source, cut loose so that everybody can wear it */
   function cap(id,back,lo){const k='cap'+id+back+lo;let o=heads.get(k);if(o)return o;const q=bit('gang2','H',lo);const map=new Map(),idx=[];for(let t=0;t<q.idx.length;t+=3)if(q.slot[q.idx[t]]===6)for(let e=0;e<3;e++){const v=q.idx[t+e];if(!map.has(v))map.set(v,map.size);idx.push(map.get(v))}
     const n=map.size,m=meta[id].head,zc=(m.z0+m.z1)/2,w=id==='leather'?.016:id==='joe'?.011:.006;o={n,lay:q.lay,pos:new Float32Array(n*3),nor:new Int8Array(n*4),uv:new Uint16Array(n*2),si:new Uint8Array(n*4),sw:new Uint8Array(n*4),slot:new Uint8Array(n).fill(6),idx:Uint16Array.from(idx)};
@@ -81,7 +91,7 @@ export function createPeople(G){
     dye(13,c.L,legs);if(c.F!=='leather'&&c.F!=='cop')dye(17,c.F,col('Feet',17));if(c.H!=='gang2'&&(l.Hat==='cap'||l.Hat==='capback'))dye(6,'gang2',C[24])}
   /** scanned people never carry weapons: the same outfit idea on an artist-made person */
   const armed=l=>{const c=cast(l);if(!SCANS.has(c.H))return null;const {_c,...n}=l;n.who=l.sex==='f'?(l.Body==='suit'?'leather/justman/biz/biz':'leather'):c.H==='eric'?'biz':'work/justman/justman/joe';if(l.sex!=='f'&&c.H!=='eric')n.cut='crop';n.colors={...l.colors};return n};
-  return{armed,cap,meta,ids,texture,reload:k=>reload(k),bit,cast,head,headKey,fit,palette,SCANS,OWNHAT,OWNVEST,NOTEX}}
+  return Object.assign(api,{armed,cap,meta,ids,texture,reload:k=>reload(k),bit,top,cast,head,headKey,fit,palette,SCANS,OWNHAT,OWNVEST,NOTEX,names,scale})}
 
 /* ---- casting of random people ---- */
 const R=Math.random,pick=a=>a[R()*a.length|0],ch=p=>R()<p;

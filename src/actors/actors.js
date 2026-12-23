@@ -69,7 +69,7 @@ export default function create(G){
     /** drop every clip and ragdoll state, back to locomotion */
     resetPose(){say(()=>{const m=this.model;m.stop?.();if(m.anim){m.anim.rag=null;m.anim.down=null;m.force=true}});this.object.rotation.x=this.object.rotation.z=0}
     showWeapon(id=this.weapon){const w=G.combat?.weapons?.[id];say(()=>this.model.hold?.(id==='fists'?null:(w?(w.geo||null):id)))}
-    say(text,secs=2.6){bubble(this,text,secs)}
+    say(text,secs=2.6){this.model.face?.say(text,secs*.75);bubble(this,text,secs)}
     hurt(n,o){return hurt(this,n,o)}
     jump(v=6.8){if(!this.grounded||this.busy)return false;this.vel.y=v;this.grounded=false;this.airT=.02;this.jumpT=t;this.standOn=null;return true}
     /** scripted move through [x,y,z] points (vault, climb, door slide) – collision and gravity are off meanwhile */
@@ -110,7 +110,7 @@ export default function create(G){
     a.health=Math.max(0,a.health-n);a.lastHurt=t;a.lastHurtBy=by;
     G.bus.emit('actorHurt',{actor:a,amount:n,by,type,dir,pos});
     if(a.health<=0){die(a,by,type,dir);return n}
-    if(!silent&&t>a.painCd){a.painCd=t+.45+Math.random()*.4;if(!a.vehicle&&!a.isDown&&!a.motion){if(dir&&a.model.flinch&&type!=='melee'){const c=Math.cos(a.yaw),q=Math.sin(a.yaw);say(()=>a.model.flinch(dir.x*c-dir.z*q,dir.x*q+dir.z*c,clamp(n/22,.5,1.6)))}else a.play(Math.random()<.5?'HitRecieve':'HitRecieve_2',{loop:false,fade:.06,upper:true,speed:1.4})}say(()=>a.model.hit?.());
+    if(!silent&&t>a.painCd){a.painCd=t+.45+Math.random()*.4;if(!a.vehicle&&!a.isDown&&!a.motion){if(dir&&a.model.flinch&&type!=='melee'){const c=Math.cos(a.yaw),q=Math.sin(a.yaw);say(()=>a.model.flinch(dir.x*c-dir.z*q,dir.x*q+dir.z*c,clamp(n/22,.5,1.6)))}else a.play(Math.random()<.5?'HitRecieve':'HitRecieve_2',{loop:false,fade:.06,upper:true,speed:1.4})}say(()=>{a.model.hit?.();a.model.face?.pain(clamp(n/18,.45,1))});
       G.audio?.play?.(a.look?.sex==='f'?'hurt_f':'hurt_m',{pos:a.pos,vol:.7});if(a.kind==='ped'&&Math.random()<.35)a.say(PAIN[Math.random()*PAIN.length|0],1.4)}
     if(type==='explosion'&&!a.vehicle){V.set(dir?.x||0,0,dir?.z||0);if(V.lengthSq()<.01)V.set(Math.sin(a.yaw+3),0,Math.cos(a.yaw+3));V.normalize().multiplyScalar(4+n*.05);V.y=4+n*.03;a.ragdoll(V)}
     return n}

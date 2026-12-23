@@ -15,8 +15,9 @@ export function createProbe(G,r){
   const U=probeUniforms();
   const hidden=[];
   function shoot(p,i){const s=G.scene;for(const o of s.children)if(o.visible&&!o.isLight&&!KEEP.has(o.name)&&!(o.type==='Object3D'&&!o.children.length)){o.visible=false;hidden.push(o)}
+    const W=G.buildings&&G.buildings.windows,un=W&&W.suspend();   // the window models only exist where the main camera looks
     const t=p.rt.texture,tg=r.getRenderTarget(),need=r.shadowMap.needsUpdate;t.generateMipmaps=i===5;r.shadowMap.needsUpdate=false;
-    try{r.setRenderTarget(p.rt,i);r.render(s,p.c.children[i])}finally{t.generateMipmaps=true;r.setRenderTarget(tg);r.shadowMap.needsUpdate=need;for(const o of hidden)o.visible=true;hidden.length=0}}
+    try{r.setRenderTarget(p.rt,i);r.render(s,p.c.children[i])}finally{t.generateMipmaps=true;r.setRenderTarget(tg);r.shadowMap.needsUpdate=need;for(const o of hidden)o.visible=true;hidden.length=0;if(un)un()}}
   const start=()=>{const p=P[to];p.pos.copy(at);p.hour=G.state.d.time;p.c.position.copy(at);p.c.updateMatrixWorld(true);face=0};
   return{U,reset(){ready=false;face=-1;U.uLocOn.value=0;age=0},
     /** once per frame before the main pass */

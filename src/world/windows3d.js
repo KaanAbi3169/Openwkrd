@@ -35,4 +35,6 @@ export function createWindows(G,mat,quads){
     cnt=pick.length;tris=0;for(const l in types){const T=types[l];if(T.n>T.cap)grow(T,Math.ceil(T.n*1.5));tris+=T.n*T.tris;T.k=0}
     for(const c of pick){const T=types[c.l];put(T,T.k++,c)}
     for(const l in types){const T=types[l],m=T.mesh;m.count=T.n;m.visible=T.n>0;if(T.n)for(const [a,s] of [[m.instanceMatrix,16],[T.iA,4],[T.iC,4],[T.iF,4],[T.iT,4],[T.iK,4]]){a.clearUpdateRanges();a.addUpdateRange(0,T.n*s);a.needsUpdate=true}}}
-  return{group,update,stats:()=>({cells:cells.length,shown:cnt,tris})}}
+  /** flat windows for a pass with another camera; returns the undo function */
+  const suspend=()=>{const w=U.uW.value.w,v=group.visible;U.uW.value.w=0;group.visible=false;return()=>{U.uW.value.w=w;group.visible=v}};
+  return{group,update,suspend,stats:()=>({cells:cells.length,shown:cnt,tris})}}

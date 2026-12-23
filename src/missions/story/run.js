@@ -2,7 +2,7 @@
 // Scripts are plain async functions; every await goes through until(), which is driven by game time and rejects when the attempt ends.
 import * as THREE from 'three';
 import {flood,Driver,Fighter,Follower,Runner,roadRoute,place,flat} from './ai.js';
-import {line,CAST} from './cast.js';
+import {line,CAST} from './cast.js';import {moodOf} from '../../actors/face.js';
 import {clamp,wrap} from '../../core/util.js';
 export const CANCEL=Symbol('mission-cancel');
 const GOLD='#ffb21a',RED='#ff3b30',BLUE='#2f8cff',GREEN='#34c759';
@@ -30,7 +30,9 @@ export class Run{
     for(const f of [...this.loops])f(dt);
     if(!this.cine)for(const g of [...this.guards]){const r=g.fn(dt);if(r){this.fail(typeof r==='string'?r:'Mission fehlgeschlagen');return}}
     for(const w of [...this.waits]){let r;try{r=w.fn(dt)}catch(e){this.waits.delete(w);w.rej(e);continue}if(this.dead)return;if(r){this.waits.delete(w);w.res(r)}}
-    if(this.subs.length&&!this.cine){this.subT-=dt;if(this.subT<=0){const l=this.subs.shift(),q=line(l),s=clamp(1.6+l[1].length*.055,2.4,7);this.subT=s+.25;this.G.ui.subtitle?this.G.ui.subtitle(q.who+': '+q.text,s):0}}}
+    if(this.subs.length&&!this.cine){this.subT-=dt;if(this.subT<=0){const l=this.subs.shift(),q=line(l),s=clamp(1.6+l[1].length*.055,2.4,7);this.subT=s+.25;this.G.ui.subtitle?this.G.ui.subtitle(q.who+': '+q.text,s):0;this._voice(q,s*.85)}}}
+  /** The actor who speaks a line moves the mouth and shows the mood of it. */
+  _voice(q,sec){const a=q.id==='mika'?this.G.player:this.named['npc_'+q.id]||this.talkW&&this.talkW._cast===q.id&&this.talkW||null,f=a&&a.model&&a.model.face;if(!f)return;f.mood(q.mood||moodOf(q.text),.8,sec+.6);f.say(q.text,sec)}
   /* ---------- phases, checkpoints ---------- */
   async play(from=0){for(let i=from;i<this.def.phases.length;i++){this.chk();this.pi=i;this._snapshot();this.host._phase(this);try{await this.def.phases[i].run(this)}catch(e){if(e===CANCEL)throw e;console.error('[mission '+this.def.id+'/'+i+']',e);this.G.errors.push('mission '+this.def.id+'/'+i+': '+(e&&e.stack||e))}this.chk();this._endPhase()}}
   _endPhase(){this.steps.clear();this.guards.length=0;this.loops.length=0;this.timer(null);for(const m of [...this.marks])this.unmark(m);for(const id of this.points)this.G.interact.remove(id);this.points.clear();this.G.ui.setRoute?.(null);this.G.ui.progress?.(null,null)}
@@ -160,13 +162,15 @@ export class Run{
     const y=A.y+1.62;const from=new THREE.Vector3(cx,y+.12,cz);const h=this.G.collision.raycast(A.x,y,A.z,(cx-A.x)/d,0,(cz-A.z)/d,d);if(h&&h.t<d){const q=Math.max(1,h.t-.3)/d;from.x=A.x+(cx-A.x)*q;from.z=A.z+(cz-A.z)*q}
     this.G.camera.cut?.({pos:from,look:new THREE.Vector3(A.x,y-.08,A.z),fov:38,dur:0})}
   /** Scene list items: ['who','text'] | {cam:[a,b,opts]} | {do:fn} | {wait:s} | {ots:[actor,actor]}. Fully skippable. o.with = conversation partner (auto shot / reverse shot). */
-  async talk(items,o={}){this.chk();const G=this.G;this._cineBegin();const st={type:'dialog'};this.steps.add(st);const W=o.with,p=G.player;
+  async talk(items,o={}){this.chk();const G=this.G;this._cineBegin();const st={type:'dialog'};this.steps.add(st);const W=o.with,p=G.player;this.talkW=W||null;const faces=[p,W].map(a=>a&&a.model&&a.model.face).filter(Boolean),off=G.bus.on('dialogLine',l=>{for(const f of faces){f.hush();f.look(0,0)}this._voice(l,Math.max(.7,l.text.length*.062))}),rest=()=>{off();for(const f of faces){f.hush();f.mood('neutral');f.look(null)}this.talkW=null};this.offs.push(off);
+   try{
     if(W){W.move?.(0,0);p.move?.(0,0);const y=Math.atan2(p.pos.x-W.pos.x,p.pos.z-W.pos.z);W.yaw=y;W.face?.(y);p.yaw=y+Math.PI;p.face?.(y+Math.PI)}
     let last=null;const flow=W&&!o.fixed;for(let ii=0;ii<items.length;ii++){const it=items[ii];this.chk();if(Array.isArray(it)){if(this.skip)continue;const grp=[it];if(!flow)while(Array.isArray(items[ii+1]))grp.push(items[++ii]);if(W&&!o.fixed&&last!==it[0]){last=it[0];const isW=it[0]===(W._cast||o.id);try{isW?this.ots(W,p,1):this.ots(p,W,1)}catch{}}
         const who=it[0]==='mika'?p:this.named['npc_'+it[0]]||(W&&W._cast===it[0]?W:null);who&&who.play?.('Talk'in(who.clips||{})?'Talk':'Interact',{upper:true});
         let d=false;Promise.resolve(G.ui.dialog?.(grp.map(line))).then(()=>d=true,()=>d=true);const e=this.t+Math.max(14,grp.reduce((a,l)=>a+l[1].length*.16+4,0));await this.until(()=>d||this.skip||this.t>e);if(!d&&(this.skip||this.t>e))G.ui.closeDialog?.()}
       else if(it.cam)this.skip||this.cam(...it.cam);else if(it.ots)this.skip||this.ots(...it.ots);else if(it.do)await it.do(this);
       else if(it.wait){const e=this.t+it.wait;await this.until(()=>this.skip||this.t>=e)}}
+    }finally{rest()}
     this.steps.delete(st);if(!o.hold){this._cineEnd()}else this.cine=1}
   endScene(){if(this.cine)this._cineEnd()}
   async choice(title,sub,items){this.chk();const st={type:'choice',items:items.map(i=>i.id),pick:null};this.steps.add(st);let r=null;for(let k=0;k<4&&!r;k++){r=await this.ext(Promise.race([Promise.resolve(this.G.ui.menu?.({title,subtitle:sub,items,wide:true})),new Promise(ok=>st.solve=ok)]),600);if(!r)await this.wait(.3)}

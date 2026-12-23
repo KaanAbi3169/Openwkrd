@@ -67,7 +67,7 @@ export default function create(G){
     stats:()=>({baseTris,signQuads:sg.nv/4,detail:chunks.filter(c=>c.mesh).length,bootMs:api.bootMs,texMs:api.texMs}),
     /** coloured light of LED walls on side streets (door fronts are lit by terrain) */
     init(){const T=G.terrain;if(!T||!T.addLight)return;for(const b of B){if(sp[b.id].st!=='times')continue;for(const k of[1,3])if(b._nb[k].g>6){const a=b.yaw+k*Math.PI/2,o=b.w/2+5;T.addLight(b.x+Math.sin(a)*o,b.z+Math.cos(a)*o,12,['#ff2fa0','#22d8ff','#8a5cff'][(b.seed+k)%3],.5)}}},
-    lateUpdate(dt){if(G.camera3.position.x>2000||!group.visible)return;win.update();tick-=dt;if(tick<=0||Math.hypot(G.camera3.position.x-lx,G.camera3.position.z-lz)>60){tick=.2;scan();refreshDoors()}if(job)stepJob(1.5);
+    lateUpdate(dt){if(G.camera3.position.x>2000||!group.visible)return;tick-=dt;if(tick<=0||Math.hypot(G.camera3.position.x-lx,G.camera3.position.z-lz)>60){tick=.2;scan();refreshDoors()}if(job)stepJob(1.5);
       if(mat.userData.own){U.uTime.value+=dt;if(G.sky){U.uNight.value=G.sky.night||0;U.uWet.value=G.sky.wet||0}}
       const pl=G.player,foot=pl&&!pl.vehicle&&!pl.dead;
       for(const s of slots){if(s.id<0)continue;const D=DOORS[sp[s.id].door];if(D.slide&&foot){if(dd(B[s.id],pl.pos)<7){if(!s.to){s.to=1}s.hold=Math.max(s.hold,.6)}}

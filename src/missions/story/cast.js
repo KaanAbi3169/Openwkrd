@@ -21,4 +21,4 @@ export const CAST={
   guest:{name:'Kundin',color:'#d9d9d9',icon:'🍔'},debtor:{name:'Schuldner',color:'#d9d9d9',icon:'💸'},vip:{name:'Donna Benedetta',color:'#ffd86b',icon:'💎'},
   foreman:{name:'Vorarbeiter Knut',color:'#d9d9d9',icon:'👷'},crew:{name:'Abrisstrupp',color:'#d9d9d9',icon:'🚧'},boss:{name:'Sicherheitschef Reuter',color:'#d9d9d9',icon:'🕶️'},
 };
-export const line=l=>{const c=CAST[l[0]]||{name:l[0]};return{who:c.name,text:l[1],color:c.color,portrait:c.portrait||null,icon:c.icon,id:l[0]}};
+export const line=l=>{const c=CAST[l[0]]||{name:l[0]};return{who:c.name,text:l[1],color:c.color,portrait:c.portrait||null,icon:c.icon,id:l[0],mood:l[2]||null}};

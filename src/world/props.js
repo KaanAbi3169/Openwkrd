@@ -37,10 +37,11 @@ export default function create(G){
     if(o.lens)for(const l of o.lens){const [hx,hy,hz]=l.h;L.makeTranslation(hx,hy,hz);M.copy(compose(x,y,z,yaw,1,1,1)).multiply(L);it.h.push(I.add(gLens,x,z,[M.toArray(),[l.phase,l.axis]]))}
     if(type==='bench')benches.push({x,z,y,yaw,id:it.id,used:0});if(o.atm)atms.push(it);if(o.steam)steam.push({x,y:y+2.9,z,s:1,it});if(o.water)water.push([x,y,z]);
     return it}
+  const paintings=[];   // graffiti on house fronts, for the tests
   function quad(atlas,rect,o){const p=o.parent,x=p?p.x:o.x,z=p?p.z:o.z,yw=p?p.yaw:o.yaw||0;let g=atlas==='boards'?gBoard:o.flat?gDecal:p?gSign:gGraf;const w=o.w,h=o.h||o.w;
     if(p){L.compose(P.set(o.x,o.y,o.z),Q.setFromAxisAngle(UP,o.yaw||0),S.set(w,h,1));const loc=L.clone();M.copy(compose(p.x,p.y,p.z,p.yaw,p.sc,p.sc,p.sc)).multiply(L);const d=[M.toArray(),rect,[o.glow||0]];p.h.push(I.add(g,x,z,d));p.kids.push({t:g.t,loc,rect,glow:o.glow||0})}
     else if(o.flat){const y=ground(x,z)+.025;M.compose(P.set(x,y,z),Q.setFromEuler(E.set(-Math.PI/2,0,yw)),S.set(w,h,1));I.add(g,x,z,[M.toArray(),rect,[0]]);if(o.steam)steam.push({x,y,z,s:0})}
-    else I.add(g,x,z,[compose(x,o.y,z,yw,w,h,1).toArray(),rect,[o.glow||0]])}
+    else{paintings.push({x,z,w});I.add(g,x,z,[compose(x,o.y,z,yw,w,h,1).toArray(),rect,[o.glow||0]])}}
   const park=()=>({fx:PLAZA.x,fz:PLAZA.z,free:lawnFree,d:(x,z)=>Math.min(pathD(x,z),lakeE(x,z)-1,plazaD(x,z),fieldD(x,z))});
   const info=place(G,{add,quad,ground,rects:RC,park});
   if(TR?.manholes)TR.manholes.forEach((m,i)=>{if(m.x<260&&i%3===0)steam.push({x:m.x,y:m.y,z:m.z,s:0})});
@@ -90,7 +91,7 @@ export default function create(G){
   let sx=1e9,sz=0,sn='';const areaAt=(x,z)=>city.blocks.find(b=>b.open&&b.name&&x>b.x0+4&&x<b.x1-4&&z>b.z0+4&&z<b.z1-4);
   function streetName(x,z){if(Math.abs(x-sx)+Math.abs(z-sz)<2)return sn;sx=x;sz=z;const a=areaAt(x,z);if(a)return sn=a.name;if(Math.hypot(x-city.statue.x,z-city.statue.z)<40)return sn='Lotseninsel';const q=city.nearestEdge(x,z),e=q.edge;if(!e||q.dist>75)return sn=city.districtAt(x,z)?'Hafenbecken':'';if(e.bridge)return sn=e.bridge.name;const n=city.nodes[e.a];return sn=e.axis==='x'?H_NAMES[n.j]:V_NAMES[n.i]}
   const quality=()=>{const t=G.render?.quality?.tier??2;I.scale=[.6,.8,1,1.2][t]??1;I.nearK=[.5,.72,1,1.25][t]??1;I.shadowR=[0,60,75,95][t]??75;mat.u.far.value=300*I.scale;I.dirty=true};G.bus.on('quality',quality);quality();
-  const api={cells:()=>I.list,lamps,streetName,hitTest,knock,blast,benches,atms,items,info,sheds:info.sheds,root,
+  const api={paintings,cells:()=>I.list,lamps,streetName,hitTest,knock,blast,benches,atms,items,info,sheds:info.sheds,root,
     counts(){const o={calls:0,tris:0,by:{}};root.traverse(m=>{if(m.isInstancedMesh&&m.visible&&m.count){o.calls++;const g=m.geometry,n=(g.index?g.index.count:g.attributes.position.count)/3*m.count;o.tris+=n;o.by[m.name.slice(6)||'jets']=[m.count,Math.round(n)]}});return o},
     init(){quality()},
     update(dt){if(G.interiors?.current)return;vehicles(dt);for(let i=queue.length-1;i>=0;i--){const q=queue[i];if(G.time<q.t)continue;queue.splice(i,1);const it=q.it;if(it.state===0){it.state=2;it.time=G.time;gone.push(it);for(const h of it.h)I.hide(h);unbox(it)}G.combat?.explode?.({x:it.x,y:it.y+.5,z:it.z},5.5,130,q.by)}

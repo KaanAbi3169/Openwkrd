@@ -4,6 +4,18 @@ export const TIERS=[
  {tier:1,pixelRatio:1.25,shadow:true, shadowSize:1024,shadowRadius:42,shadowEvery:2,pcf:1,drawDist:330,post:true, msaa:0,fxaa:true, bloom:3,rain:700, minScale:.65},
  {tier:2,pixelRatio:1.6, shadow:true, shadowSize:1536,shadowRadius:55,shadowEvery:1,pcf:2,drawDist:480,post:true, msaa:4,fxaa:false,bloom:4,fx:1,rain:1200,minScale:.65},
  {tier:3,pixelRatio:2,   shadow:true, shadowSize:2048,shadowRadius:75,shadowEvery:1,pcf:2,drawDist:720,post:true, msaa:4,fxaa:false,bloom:5,fx:2,rain:2000,minScale:.7}];
+const D={tier:3,post:true,shadow:true,msaa:4,fxaa:false,bloom:5,fx:2,shadowEvery:1,pcf:2};
+/** Named profiles. 0-3 are the levels the automatic mode moves between; 4-6 keep level 3 content and raise resolution, shadows and range. fixed = resolution never drops. */
+export const PROFILES=[
+ {id:'mobile',label:'Leistung',note:'Flüssig auf älteren Handys'},
+ {id:'balanced',label:'Ausgewogen',note:'Schatten und Glanz, sparsam gerechnet'},
+ {id:'high',label:'Hoch',note:'Kantenglättung, mehr Details, weitere Sicht'},
+ {id:'ultra',label:'Ultra',note:'Alles, was ein starkes Handy schafft'},
+ {id:'desktop',label:'Desktop Hoch',note:'Schärfere, weitere Schatten für Grafikkarten',desktop:true,...D,pixelRatio:2,shadowSize:3072,shadowRadius:95,drawDist:900,rain:2600,minScale:.7},
+ {id:'desktop-ultra',label:'Desktop Ultra',note:'Volle Auflösung, größte Schatten',desktop:true,...D,pixelRatio:2.5,shadowSize:4096,shadowRadius:115,drawDist:1200,rain:3200,minScale:.8},
+ {id:'cinema',label:'Kino',note:'Für Bilder und Videos, ohne Rücksicht auf die Bildrate',desktop:true,fixed:true,...D,pixelRatio:3,over:1.5,msaa:8,shadowSize:4096,shadowRadius:115,drawDist:1400,rain:4000,minScale:1}
+].map((p,i)=>i<4?{...p,...TIERS[i]}:p);
+export const isDesktop=()=>!matchMedia('(pointer:coarse)').matches;
 export function guessTier(gl){
   let n='';try{const e=gl.getExtension('WEBGL_debug_renderer_info');n=String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER))}catch{}
   if(/swiftshader|llvmpipe|software/i.test(n))return 1;
@@ -17,15 +29,16 @@ export class AutoQuality{
   constructor(tier,apply){this.tier=tier;this.scale=1;this.auto=true;this.apply=apply;this.target=1000/60;this.n=0;this.sum=0;this.good=0;this.bad=0;this.hold=4;this.block=[0,0,0,0];this.fails=[0,0,0,0];this.clock=0;this.flat=0;this.last=0;this.ms=16.7}
   /** 30: the loop is capped, so quality may rise until a frame needs most of 33 ms */
   cap(fps){this.fps=fps;this.target=1000/fps;this.good=this.bad=this.flat=0;this.n=this.sum=0;this.hold=3}
-  reset(tier,auto){this.tier=tier;this.auto=auto;this.scale=1;this.good=this.bad=0;this.n=this.sum=0;this.hold=3}
+  reset(tier,auto,prof=null){this.prof=prof;this.fixed=!!prof?.fixed;this.tier=tier;this.auto=auto;this.scale=1;this.good=this.bad=0;this.n=this.sum=0;this.hold=3}
   sample(dt){ // dt seconds, real time
     if(!(dt>0)||dt>.25)return;                 // tab switch / loading hitch
     this.clock+=dt;this.sum+=dt;this.n++;if(this.sum<1)return;
     const ms=this.ms=this.sum/this.n*1000;this.n=this.sum=0;
     if(this.hold>0){this.hold--;return}
+    if(this.fixed)return;
     if(!this.auto)return this.dyn(ms,false);
     this.dyn(ms,true)}
-  dyn(ms,tiers){const T=TIERS[this.tier],slow=ms>this.target*1.22,fast=ms<this.target*1.08;
+  dyn(ms,tiers){const T=this.prof||TIERS[this.tier],slow=ms>this.target*1.22,fast=ms<this.target*1.08;
     this.bad=slow?this.bad+1:0;this.good=fast?this.good+1:0;
     if(this.bad>=2){this.bad=0;
       // iOS low-power mode / 30 Hz panels: stays at 33 ms whatever we remove -> accept 30 fps and give the quality back

@@ -1,4 +1,5 @@
 // Deterministic placement of all props. Works purely on G.city data; `out(type,x,z,yaw,opts)` receives every accepted prop.
+import {neighbours,frontWall} from './building-styles.js';
 import {makeRng,clamp} from '../core/util.js';import {SIDEWALK,ISLAND,EAST,CURB} from './city.js';import {HEADS} from './props-geo.js';import {greenD} from './terrain-park.js';
 const PI=Math.PI,SW=SIDEWALK;
 class Hash{constructor(c){this.c=c;this.m=new Map()}k(i,j){return i*7919+j}add(x0,x1,z0,z1,o){for(let i=Math.floor(x0/this.c);i<=Math.floor(x1/this.c);i++)for(let j=Math.floor(z0/this.c);j<=Math.floor(z1/this.c);j++){const k=this.k(i,j);let l=this.m.get(k);if(!l)this.m.set(k,l=[]);l.push(o)}}
@@ -136,13 +137,15 @@ export function place(G,{add,quad,ground,rects:RC,park}){
       if(d==='sonnenberg'){ // clipped hedges around the villa gardens
         for(const [a0,a1,f] of[[b.x0,b.x1,v=>[v,b.z0+SW+.7,0]],[b.x0,b.x1,v=>[v,b.z1-SW-.7,0]],[b.z0,b.z1,v=>[b.x0+SW+.7,v,PI/2]],[b.z0,b.z1,v=>[b.x1-SW-.7,v,PI/2]]])for(let v=a0+SW+1.7;v<a1-SW-1;v+=2){const [x,z,y]=f(v);if(D.some(x,z,9,q=>Math.abs((x-q.x)*Math.cos(q.yaw)-(z-q.z)*Math.sin(q.yaw))<3&&Math.hypot(x-q.x,z-q.z)<9))continue;put('hedge',x,z,y,.3,{sc:1,syy:R.range(1.05,1.3)});if(R.chance(.1)){const q=y?[x+Math.sign((b.x0+b.x1)/2-x)*1.3,z]:[x,z+Math.sign((b.z0+b.z1)/2-z)*1.3];put('cypress',q[0],q[1],R()*6,.6,{sc:R.range(.8,1.05)})}}}
     }}
+  neighbours(city);
   /* ---- on and at buildings: ATMs, roof billboards, graffiti ---- */
   let atms=0;for(const b of city.buildings){const s=Math.sin(b.yaw),c=Math.cos(b.yaw);const at=(u,v)=>[b.door.x+c*u+s*v,b.door.z-s*u+c*v];
     const want=['bank','casino','hospital','police'].includes(b.poi)||b.poi==='kiosk'||b.poi==='burger'||((b.district==='downtown'||b.district==='neon'||b.district==='altstadt')&&R.chance(.055));
     if(want)for(const u of[3.6,-3.6,4.6,-4.6]){if(Math.abs(u)>b.w/2-.5)continue;const [x,z]=at(u,.42);const p=put('atm',x,z,b.yaw,.5,{wall:.2,dr:3.05,atm:1});if(p){quad('signs',RC.atm,{parent:p,x:0,y:1.38,z:.33,w:.66,h:.5,glow:1.2});atms++;break}}
     const low=b.floors<=(b.district==='strand'?7:5),flat=b.district!=='sonnenberg'&&b.district!=='gartenstadt';
     if(low&&flat&&b.poi!=='burger'&&b.w>10.5&&b.d>12&&b.district!=='downtown'&&R.chance({neon:1,strand:.4,suedpier:.35,hafen:.22,gosse:.13,altstadt:.07}[b.district]||0)){const [x,z]=at(0,-2.4),y=b.y+b.h+.15,k=R.int(0,7);const p=add('roofboard',x,z,b.yaw,{y});quad('boards',[(k%2)*.5,Math.floor(k/2)*.25,.5,.25],{parent:p,x:0,y:3.4,z:.13,w:8.1,h:4.05,glow:1.15})}
-    if(['gosse','hafen','suedpier'].includes(b.district)&&R.chance(b.district==='gosse'?.42:.3)){const w=R.range(1.8,2.8),u=(R.chance(.5)?1:-1)*R.range(1.4+w/2,Math.max(1.5+w/2,b.w/2-w/2-.15));if(Math.abs(u)+w/2<b.w/2){const [x,z]=at(u,.07);quad('signs',RC['gr'+R.int(0,7)],{x,z,y:b.y+R.range(.85,1.25),yaw:b.yaw,w,h:w/2,glow:0})}}}
+    if(['gosse','hafen','suedpier'].includes(b.district)&&R.chance(b.district==='gosse'?.42:.3)){const w0=R.range(1.8,2.8),t=R.next?R.next():R.range(0,1),L=frontWall(b).filter(([a,z])=>z-a>1.05);   // only on bare wall, never across a window
+      if(L.length){const [a,z0]=L[Math.floor(t*L.length)%L.length],w=Math.min(w0,z0-a-.05),u=Math.min(z0-w/2,Math.max(a+w/2,(a+z0)/2));b._paint=a;const [x,z]=at(u,.07);quad('signs',RC['gr'+R.int(0,7)],{x,z,y:b.y+R.range(.85,1.25),yaw:b.yaw,w,h:w/2,glow:0})}}}
   // free-standing billboards at the edge of the docks, the beach and the villa hill
   for(const [x,z,y,k] of[[EAST.x0+1.2+8,ZS[17]+14,PI,2],[XS[6]+90,(G.terrain?.beachZ||EAST.z1+14)+3.2,PI,5],[XS[9]+8.6,60,-PI/2,1],[XS[9]+8.6,-190,-PI/2,7]]){const p=put('billboard',x,z,y,3,{});if(p)quad('boards',[(k%2)*.5,Math.floor(k/2)*.25,.5,.25],{parent:p,x:0,y:5.4,z:.15,w:8.1,h:4.05,glow:1.15})}
   // quayside containers and cranes on the hafen shore

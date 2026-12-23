@@ -3,7 +3,7 @@
 //             thumbnail(object3D,{w,h,yaw,pitch,dist,bg,key,fill})->dataURL, stats, shadowFocus (Vector3|null override)}
 // r.info describes the main scene pass only (no shadow, env or post calls); stats.shadowCalls has the shadow pass.
 import * as THREE from 'three';
-import {patchShading} from './shading.js';import {TIERS,guessTier,AutoQuality} from './quality.js';import {createPost,GRADES} from './post.js';import {createProbe} from './probe.js';
+import {patchShading} from './shading.js';import {TIERS,PROFILES,guessTier,AutoQuality,isDesktop} from './quality.js';import {createPost,GRADES} from './post.js';import {createProbe} from './probe.js';
 import {clamp} from '../core/util.js';
 patchShading();
 export default function create(G){
@@ -19,22 +19,23 @@ export default function create(G){
   const shR=r.shadowMap.render;r.shadowMap.render=function(...a){const i=r.info.render,c=i.calls,t=i.triangles;shR.apply(this,a);if(i.calls>c){stats.shadowCalls=i.calls-c;stats.shadowTris=i.triangles-t}};
 
   /* ---- size & tiers ---- */
-  const env={cam,dir:null,sun:0,rays:0,col:null,wet:0},fxOk=G.Q.get('fx')!=='0';let dirty=true,W=0,H=0,lost=false,T=TIERS[1];
+  const env={cam,dir:null,sun:0,rays:0,col:null,wet:0},fxOk=G.Q.get('fx')!=='0';let dirty=true,W=0,H=0,lost=false,T=TIERS[1],prof=null;   // prof: a desktop profile replaces the values of level 3
   const mark=()=>{dirty=true};addEventListener('resize',mark);addEventListener('orientationchange',()=>{mark();setTimeout(mark,250);setTimeout(mark,700)});window.visualViewport&&visualViewport.addEventListener('resize',mark);
-  function resize(){dirty=false;W=Math.max(2,innerWidth);H=Math.max(2,innerHeight);const pr=Math.min(devicePixelRatio||1,T.pixelRatio)*(T.post?1:quality.scale);
+  function resize(){dirty=false;W=Math.max(2,innerWidth);H=Math.max(2,innerHeight);const pr=Math.min((devicePixelRatio||1)*(T.over||1),T.pixelRatio)*(T.post?1:quality.scale);
     r.setPixelRatio(pr);r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();quality.pixelRatio=pr;
     if(T.post)post.size(W*pr*quality.scale,H*pr*quality.scale,Math.min(T.msaa,r.capabilities.maxSamples||0),T.bloom,fxOk?T.fx||0:0);else post.free()}
-  function apply(tier,scale){const ch=tier!==quality.tier||!apply.once;apply.once=true;T=TIERS[tier];quality.tier=tier;quality.scale=scale;quality.shadow=T.shadow;quality.drawDist=T.drawDist;quality.rain=T.rain;dirty=true;
+  function apply(tier,scale){const N=prof||TIERS[tier],ch=N!==T||!apply.once;apply.once=true;T=N;quality.profile=prof?prof.id:PROFILES[tier].id;quality.tier=tier;quality.scale=scale;quality.shadow=T.shadow;quality.drawDist=T.drawDist;quality.rain=T.rain;dirty=true;
     if(ch){sun.castShadow=T.shadow;cam.near=.2;cam.far=2200;   // the whole map (1260 x 1440 m) stays visible through the haze; modules cull detail at quality.drawDist
-      const s=sun.shadow;if(T.shadow&&s.mapSize.x!==T.shadowSize){s.mapSize.set(T.shadowSize,T.shadowSize);if(s.map){s.map.dispose();s.map=null}}
+      const s=sun.shadow;if(T.shadow&&s.mapSize.x!==Math.min(T.shadowSize,r.capabilities.maxTextureSize)){s.mapSize.setScalar(Math.min(T.shadowSize,r.capabilities.maxTextureSize));if(s.map){s.map.dispose();s.map=null}}
       s.radius=T.pcf;s.normalBias=T.shadow?T.shadowRadius*2/T.shadowSize*.9:0;const R=T.shadowRadius||10;Object.assign(s.camera,{left:-R,right:R,top:R,bottom:-R,near:1,far:620});s.camera.updateProjectionMatrix();shadowAge=99;
       cam.updateProjectionMatrix();css();G.bus.emit('quality',quality)}}
   let shadowAge=99;
-  const forced=G.Q.get('tier'),KEY='bordstein.tier',aq=new AutoQuality(1,(t,s)=>{apply(t,s);try{localStorage.setItem(KEY,t)}catch{}});   // the level this device settled on is where the next visit starts
+  const forced=G.Q.get('tier'),KEY='bordstein.tier',aq=new AutoQuality(1,(t,s)=>{apply(t,s);if(aq.auto)try{localStorage.setItem(KEY,t)}catch{}});   // the level this device settled on is where the next visit starts
   const seen=()=>{try{const n=localStorage.getItem(KEY);return n===null?null:clamp(+n|0,0,3)}catch{return null}};
-  function setQuality(q,save=true){if(q==null)q='auto';const auto=q==='auto',t=auto?seen()??guessTier(r.getContext()):clamp(Math.round(+q)||0,0,3);quality.auto=auto;aq.reset(t,auto);apply(t,1);if(save&&G.state.d.settings)G.state.d.settings.quality=auto?'auto':t;return t}
+  function setQuality(q,save=true){if(q==null)q='auto';const auto=q==='auto',n=auto?seen()??guessTier(r.getContext()):clamp(Math.round(+q)||0,0,PROFILES.length-1);prof=n>3&&(isDesktop()||forced!=null)?PROFILES[n]:null;const t=Math.min(3,n);   // a save made on a desktop falls back to Ultra on a phone
+    quality.auto=auto;quality.level=n;aq.reset(t,auto,prof);apply(t,1);if(save&&G.state.d.settings)G.state.d.settings.quality=auto?'auto':n;return t}
   function setFps(){const f=G.state.d.settings.fps===30?30:60;if(f!==(aq.fps||60))aq.cap(f);G.minFrame=f===30?1000/30-4:0}
-  G.bus.on('loaded',d=>{setFps();if(forced==null&&d.settings&&String(d.settings.quality)!==(quality.auto?'auto':String(quality.tier)))setQuality(d.settings.quality,false)});
+  G.bus.on('loaded',d=>{setFps();if(forced==null&&d.settings&&String(d.settings.quality)!==(quality.auto?'auto':String(quality.level)))setQuality(d.settings.quality,false)});
 
   /* ---- sun shadow: square frustum ahead of the camera, snapped to shadow texels ---- */
   const L0={dir:new THREE.Vector3(.4,.8,.45).normalize(),color:new THREE.Color(1,.93,.82),intensity:3.6,shadow:1,hemiSky:new THREE.Color(.75,.85,1),hemiGnd:new THREE.Color(.5,.44,.38),hemiI:2,exposure:1,bloom:.4,threshold:1.1};
@@ -100,7 +101,7 @@ export default function create(G){
     }catch(e){console.error('[thumbnail]',e)}finally{for(const m of cul)m.frustumCulled=true;o.position.copy(pos);o.quaternion.copy(qu);o.visible=vis;if(par)par.add(o);else ts.s.remove(o);r.setRenderTarget(tg);r.setClearColor(cc,ca);rt.dispose()}
     if(k&&url){if(cache.size>240)cache.delete(cache.keys().next().value);cache.set(k,url)}return url}
 
-  const api={r,post,probe,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,setFps,draw,thumbnail,
+  const api={profiles:PROFILES,r,post,probe,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,setFps,draw,thumbnail,
     flash(color='#fff',strength=.8,secs=.45){flashC.set(color);fl.a=clamp(strength);fl.k=1/Math.max(.05,secs)},
     hurt(v=.5){hurt=Math.max(hurt,clamp(v))},
     grade(name=null,secs=.7){gName=GRADES[name]?name:'normal';gTo=GRADES[gName];gK=secs>0?3/secs:1e4;css()},

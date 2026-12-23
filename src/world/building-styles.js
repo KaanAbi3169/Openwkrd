@@ -67,7 +67,17 @@ export function makeSpec(b){
 function side(g,b,v,k){const c=round(cos(b.yaw)),s=round(sin(b.yaw)),ks=[0,1,0,-1][k],kc=[1,0,-1,0][k],out=k&1?v.w/2:v.d/2,lx=v.x+ks*out,lz=v.z+kc*out;g.frame(b.x+lx*c+lz*s,b.y,b.z-lx*s+lz*c,b.yaw+k*H);return k&1?v.d:v.w}
 const centre=(g,b)=>g.frame(b.x,b.y,b.z,b.yaw);
 const cells=(L,bay)=>max(1,round(L/bay));
-export const base=(g,sg,b,s,ground)=>{const nb=b._nb;g.seed=b.seed%251;g.room=ROOM[b.kind]||0;g.front=s.fasc?rgb(s.fasc):null;
+/** opening inside a facade cell (left, right as fraction); layers not listed fill the whole cell */
+const OPEN={[F.low]:[.24,.77],[F.tall]:[.29,.71],[F.slum]:[.26,.74],[F.bars]:[.27,.73],[F.house]:[.29,.71],[F.villa]:[.33,.67]};
+/** bare wall of a street-level piece: [x0,x1] in side coordinates, everything between the openings */
+function bare(out,wl,x0,x1,m){if(!wl){out.push([x0,x1]);return}const o=OPEN[wl];if(!o)return;const w=(x1-x0)/m;for(let i=0;i<=m;i++)out.push([i?x0+w*(i-1+o[1]):x0,i<m?x0+w*(i+o[0]):x1])}
+/** pieces of the street front beside the door: [x0,x1,cells,layer] */
+const fronts=(L,s,wl)=>{const e=L/2,dx=DOORS[s.door].w/2;return[[-e,-dx],[dx,e]].filter(([a,z])=>z-a>=.05).map(([a,z])=>[a,z,cells(z-a,s.gBay),z-a<1.3?0:wl])};
+/** bare wall of the street front, known before the houses are built (the props come first) */
+export function frontWall(b){const s=makeSpec(b),v=s.vols[0],n=b._nb[0],out=[];for(const [a,z,m,w] of fronts(v.w,s,n.g>6?s.g:0))bare(out,w,a,z,m);return out}
+/** a place for a painting of about w metres on side k, or null; keeps clear of the downpipe at the left edge */
+function wallSpot(b,k,L,w,R){const c=(b._bare?.[k]||[]).filter(q=>k||q[0]!==b._paint).map(([a,z])=>[max(a,-L/2+.5),min(z,L/2-.15)]).filter(([a,z])=>z-a>1.15);if(!c.length)return null;const [a,z]=R.pick(c),W=min(w,z-a-.1);return[R.range(a+W/2,z-W/2),W]}
+export const base=(g,sg,b,s,ground)=>{b._bare=[[],[],[],[]];const nb=b._nb;g.seed=b.seed%251;g.room=ROOM[b.kind]||0;g.front=s.fasc?rgb(s.fasc):null;
   const D=DOORS[s.door],main=s.vols[0];
   for(let vi=0;vi<s.vols.length;vi++){const v=s.vols[vi];
     for(let k=0;k<4;k++){const L=side(g,b,v,k),n=nb[k],blocked=vi===0&&n.g<1.2,tight=vi===0&&n.g<2.4;
@@ -76,10 +86,9 @@ export const base=(g,sg,b,s,ground)=>{const nb=b._nb;g.seed=b.seed%251;g.room=RO
         const gh=min(s.gh,v.y1),street=n.g>6;let wl=street?s.g:k===2&&n.g>3?s.home?s.g:0:0;const al=street?s.gAlt:0;
         if(blocked&&n.h>=v.y1-.2)continue;
         g.ao(.62,1).col(s.gcol||s.col).mat(wl,s.wal,0,al);
-        if(k===0){const e=L/2,dx=D.w/2;const seg=(x0,x1)=>{if(x1-x0<.05)return;const m=cells(x1-x0,s.gBay);g.mat(x1-x0<1.3?0:wl,s.wal,0,al);g.face(x0,x1,0,gh,0,x0<0?0:20,0,(x0<0?0:20)+m,1)};
-          if(s.g===F.low||s.g===F.tall||s.win===F.house){const nn=cells(L,s.bay),bw=L/nn;if(nn%2===0&&nn>1&&s.st!=='house'){seg(-e,-dx);seg(dx,e)}else{seg(-e,-dx);seg(dx,e)}}else{seg(-e,-dx);seg(dx,e)}
+        if(k===0){const dx=D.w/2;for(const [x0,x1,m,wk] of fronts(L,s,wl)){bare(b._bare[0],wk,x0,x1,m);g.mat(wk,s.wal,0,al);g.face(x0,x1,0,gh,0,x0<0?0:20,0,(x0<0?0:20)+m,1)}
           g.mat(0,s.wal).ao(.95,1).face(-dx,dx,D.h,gh)}
-        else{g.face(-L/2,L/2,0,gh,0,40*k,0,40*k+cells(L,wl===s.g?s.gBay:s.bay),1)}
+        else{const m=cells(L,wl===s.g?s.gBay:s.bay);bare(b._bare[k],wl,-L/2,L/2,m);g.face(-L/2,L/2,0,gh,0,40*k,0,40*k+m,1)}
         g.ao(.5,.62).col('#77736b').mat(0,W.conc).face(-L/2,L/2,ground-.6,0);
         y=gh;vf=1}
       if(v.gar)continue;
@@ -225,7 +234,7 @@ const DET={
       // washing line across two bays
       if(n>3&&R.chance(.7)){const f=R.int(1,max(1,b.floors-2)),i=s.fire&&(b.seed&1)?n-2:0,x0=-e+(i+.2)*bw,x1=x0+bw*1.6,y=f*s.fh+s.fh*.98;g.mat(0,W.plain).col('#ddd').ao(1);g.beam(x0,y,.75,x1,y,.75,.025);g.col('#333').beam(x0,y,0,x0,y,.8,.04);g.beam(x1,y,0,x1,y,.8,.04);const m=5;for(let q=0;q<m;q++){const x=x0+.2+(x1-x0-.5)*q/m,w=R.range(.35,.6),h=R.range(.5,.95);g.mat(0,W.stucco).col(R.pick(['#e9e6dc','#c1473c','#3f6fa8','#e0b84a','#6f8f6a','#d98fa6','#2f3440']));g.quad(x,y-h,.8,x+w,y-h,.78,x+w,y,.75,x,y,.75);g.quad(x+w,y-h,.77,x,y-h,.79,x,y,.74,x+w,y,.74)}}}
     // graffiti on the plinth
-    if(R.chance(k?.9:.45)){const sd=k?0:(b.seed&2?1:-1),x=k?R.range(-e+2,e-2):sd*R.range(1.8,max(1.9,e-1.7)),w=R.range(2,2.7);g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col).ao(1);const o=[x-w/2,x+w/2,.1,.1+w];graf(g,...o)}
+    if(R.chance(k?.9:.45)){const p=wallSpot(b,k,l,R.range(2,2.7),R);if(p){const [x,w]=p,y=w<1.9?.5:.1;g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col).ao(1);graf(g,x-w/2,x+w/2,y,y+w)}}
     if(R.chance(.6)){const x=-e+.25;g.mat(0,W.plain).col('#5a5550').ao(1).box(x-.07,x+.07,.2,v.y1-.6,0,.14,13)}},
   loft(g,b,s,v,l,k,R){const n=cells(l,s.bay),bw=l/n,e=l/2;
     if(s.cast){g.mat(0,W.stucco).col(s.trim,1.06).ao(.92,1);for(let i=0;i<=n;i++){const x=-e+i*bw;for(let f=1;f<b.floors;f++){if(f>(k?2:4))break;const y=f*s.fh;g.box(max(-e,x-.16),min(e,x+.16),y+.3,y+s.fh-.32,0,.24,13);g.box(max(-e,x-.24),min(e,x+.24),y+s.fh-.42,y+s.fh-.26,0,.32,61)}}for(let f=1;f<b.floors;f++)g.box(-e,e,f*s.fh-.14,f*s.fh+.2,0,.34,61)}
@@ -255,7 +264,7 @@ const DET={
   ware(g,b,s,v,l,k,R){const n=cells(l,s.bay),e=l/2;g.mat(0,W.plain).col(s.trim).ao(1);if(s.wal<W.corr){g.mat(0,s.wal).col(s.col,.95);for(let i=0;i<=n;i++){const x=-e+i*l/n;g.box(max(-e,x-.28),min(e,x+.28),0,v.y1,0,.24,13)}}else for(const x of[-e+.1,e-.1])g.box(x-.1,x+.1,0,v.y1,0,.12,13);
     if(k===0){const d=DOORS.steel;g.mat(0,W.corr).col('#6f7679').ao(1);g.quad(-1.6,2.62,1.2,1.6,2.62,1.2,1.6,2.95,0,-1.6,2.95,0);const m=cells(l/2-d.w/2,s.gBay),q=(l/2-d.w/2)/m;for(const c of[-1,1])for(let i=0;i<m;i++){const x=c*(d.w/2+q*(i+.5));g.mat(0,W.plain).col('#15161a').ao(1);for(const a of[-q*.4,q*.4])g.box(x+a-.13,x+a+.13,.35,1,0,.28,61);g.mat(0,W.plain,T.glow).col('#ffd28a').box(x-.22,x+.22,min(4.9,v.y1-.6),min(5.1,v.y1-.4),0,.4,61)}
       if(s.kind==='garage'){for(let i=0;i<4;i++){g.mat(0,W.plain).col('#17181a').ao(.8,1).cyl(-e+.75,.55,.36,i*.24,.22+i*.24,10)}g.mat(0,W.plain,T.neon).col(s.neon).box(-e,e,v.y1-.25,v.y1-.12,.05,.16,61)}
-      if(s.kind==='gang_hq'||s.wal===W.old){g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col);graf(g,e-3.4,e-.6,.1,2.9)}}
+      if(s.kind==='gang_hq'||s.wal===W.old){const p=wallSpot(b,k,l,2.8,R);if(p){const [x,w]=p;g.mat(R.pick([F.graf1,F.graf2,F.graf3]),s.wal).col(s.col);graf(g,x-w/2,x+w/2,.1,.1+w)}}}
     if(s.lowGable&&k===1){centre(g,b);for(let i=0;i<3;i++)if(v.d>12){const z=(i-1)*v.d*.28;g.mat(0,W.plain).col('#8f9596').ao(1).lathe(v.x,z,[[.35,v.y1+v.w*.08-.2],[.35,v.y1+v.w*.08+.7],[.6,v.y1+v.w*.08+.75],[.5,v.y1+v.w*.08+1.1],[0,v.y1+v.w*.08+1.25]],8)}}
     if(k===1&&b._nb[1].g>4&&b.district==='hafen'){const o=g.sub(-l*.2,0,1.75);g.mat(0,W.corr,T.uv).col('#c3c6c4').ao(.8,1);g.lathe(0,0,[[1.5,0],[1.5,8],[.3,9.6],[0,9.7]],12,0,PI*2,3);g.pop(o)}},
   deco(g,b,s,v,l,k,R){const n=cells(l,s.bay),bw=l/n,e=l/2;for(let f=1;f<b.floors;f++){const y=f*s.fh;g.mat(0,W.stucco).col(s.trim).ao(.9,1).box(-e-.03,e+.03,y+2.68,y+2.82,0,.42,61);if(k===0&&f%2===1)for(let i=0;i<n;i++){const x=-e+(i+.5)*bw;if(abs(x)<1.7||(i+f)%2)continue;balcony(g,x-1.2,x+1.2,y+.1,.95,s.col,false)}}

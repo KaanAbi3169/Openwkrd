@@ -39,3 +39,9 @@
 - Tests: `qa/test-tuning.mjs`; pictures: `qa/garage-room.mjs`, `qa/set-rooms.mjs`, `qa/tuning-parts.mjs`.
 - Measured (simulation): coupe from 20 m/s stops wet after 14.5 m on rain tyres, 16.2 m on street tyres, 20.7 m on slicks.
 - Limits: kits are not offered for lorry, bus, fire engine, monster truck; far models show no kit. Frame rate on phones not measured.
+## Phase 4 - motorbikes, phase 7 - profiles, phase 3 - street fronts (started)
+- Files: `src/vehicles/bike-parts.js` (new), `view.js`, `physics.js`; `src/render/quality.js`, `renderer.js`, `src/ui/title.js`, `style.js`; `src/world/building-styles.js`, `props-place.js`, `props.js`.
+- Both motorbikes: rubber with tread on both wheels, own metal side stand that folds as soon as somebody rides, parked bikes lean onto it. Pictures: `node qa/bike-park.mjs bike1|bike2`.
+- Seven named graphics profiles (Leistung, Ausgewogen, Hoch, Ultra, Desktop Hoch, Desktop Ultra, Kino) plus Auto; the desktop ones are offered only with a mouse, a save from a desktop falls back to Ultra on a phone. Kino never lowers the resolution. Test: `qa/test-profiles.mjs`.
+- Graffiti was placed at random and could cover shop windows. Houses now report their bare wall (`frontWall`), paintings use only that. Test: `qa/test-graffiti.mjs`.
+- Limits: frame rate of the profiles not measured on any real device; the side stand and turning fork are near-model parts only.

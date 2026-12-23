@@ -1,6 +1,8 @@
 // Architecture: turns one city.js building into a spec (deterministic), then into base geometry (massing, always drawn)
 // and detail geometry (fire escapes, cornices, balconies …, only near the camera).
-import {makeRng} from '../core/util.js';import {W,F,T} from './building-mat.js';
+import {makeRng} from '../core/util.js';import {W,F,T} from './building-mat.js';import {rgb} from './building-geo.js';
+/** picture of assets/rooms.webp behind the shop windows, +1 */
+const ROOM={clothing:1,cafe:2,bar:2,restaurant:2,burger:2,club:2,casino_small:2,kiosk:3,pawnshop:4,jewelry:4,gunshop:4,barber:5,office:12,office_small:12,hotel:12,bank:12,casino:12,police:12,hospital:12,penthouse:12,estate:11,gym:12};
 const H=Math.PI/2,{round,max,min,abs,floor,sin,cos,PI}=Math;
 export const DOORS={home:{w:1.25,h:2.3,n:1,lay:F.dHome,slide:false},apt:{w:1.6,h:2.45,n:1,lay:F.dApt,slide:false},glass:{w:2.6,h:2.5,n:2,lay:F.dGlass,slide:true},steel:{w:1.35,h:2.4,n:1,lay:F.dSteel,slide:false},villa:{w:2.2,h:2.7,n:2,lay:F.dHome,slide:false}};
 const SHOP=new Set(['pawnshop','kiosk','bar','restaurant','clothing','cafe','barber','gunshop','casino_small','club','burger','jewelry','gym','hotel','bank','casino','estate','cardealer','police','hospital','penthouse','office','office_small']);
@@ -22,7 +24,7 @@ export function makeSpec(b){
   if(k==='bar'&&d!=='neon')s.door='apt';
   s.doorC=R.pick(['#2f4a3a','#6b2a22','#28405c','#3a2a20','#7a5a2c','#1f2326']);
   // ground floor window layer
-  s.g=s.shop?{pawnshop:F.kiosk,kiosk:F.kiosk,gunshop:F.kiosk,clothing:F.shop2,jewelry:F.shop2,hotel:F.lobby,office:F.lobby,estate:F.shop2,penthouse:F.lobby,bank:F.bars,casino_small:F.shop,club:F.shop}[k]||F.shop:F.low;s.gAlt=0;s.gBay=3.4;s.fasc=s.shop?R.pick(['#22262a','#3c2320','#1f3a33','#2a2f45','#4a3a28']):null;
+  s.g=s.shop?{pawnshop:F.kiosk,kiosk:F.kiosk,gunshop:F.kiosk,clothing:F.shop2,jewelry:F.shop2,hotel:F.lobby,office:F.lobby,estate:F.shop2,penthouse:F.lobby,bank:F.bars,casino_small:F.shop,club:F.shop}[k]||F.shop:F.low;s.gAlt=0;s.gBay=3.4;s.fasc=s.shop?R.pick(['#4a5058','#7a4238','#3f6b5e','#4a5680','#8a6c48','#5c2f33','#c4b795','#2f4a6b']):null;
   if(st==='tene'){s.wal=R.pick([W.brick,W.brick,W.old,W.old,W.patch,W.crumble,W.pale]);s.col=s.wal===W.brick?R.pick(['#c9a294','#b98f82','#a88278']):s.wal===W.old?R.pick(['#bda59a','#a88f86','#9a8a86']):s.wal===W.crumble?R.pick(['#c2b08c','#a9b0a0','#b99a86','#a7a29a']):R.pick(['#c8bcae','#b8a590','#a99c96']);s.trim=R.pick(['#8e8473','#6d4a3c','#55604f','#7c776e','#b5a88f']);s.win=F.slum;s.alt=1;s.bay=2.6;s.fire=R.chance(.8);s.gAlt=s.shop?4:0;if(k==='home_start'){s.wal=W.crumble;s.col='#c9b98d';s.trim='#6f8c63';s.doorC='#4d7a4a';s.fire=true}}
   if(st==='loft'){s.cast=R.chance(.45);if(s.cast){s.wal=R.pick([W.stucco,W.stucco,W.ashlar]);s.col=R.pick(['#e6dfcf','#d9d3c4','#c8cdc6','#d8c4a6','#b9c2c8','#cfa892','#8f9d94']);s.trim=s.col;s.win=R.pick([F.arch,F.tall]);s.bay=2.5}else{s.wal=R.pick([W.brick,W.brick,W.pale,W.old]);s.col=R.pick(['#c4a496','#b48d7e','#cbb9ab','#a87f72']);s.trim=R.pick(['#d8ceb8','#b9ab92','#6e7a6c','#8d4f3e']);s.win=F.tall;s.alt=2;s.bay=2.7;s.fire=R.chance(.4)}if(!s.shop)s.g=F.tall;else if(s.g===F.shop&&R.chance(.6)){s.g=F.arcade;s.gBay=3}}
   if(st==='brown'){s.wal=R.pick([W.ashlar,W.stucco,W.brick,W.ashlar,W.pale]);s.col=s.wal===W.brick?R.pick(['#b98f82','#a87a6c']):R.pick(['#8a5a44','#7a4c3a','#9a6a50','#a88468','#6e473a','#b89a7c','#8d6a5c']);s.trim=s.wal===W.brick?'#d8ceb8':s.col;s.win=F.tall;s.bay=2.5;s.bow=!s.shop&&b.w>7.5&&R.chance(.6);s.bowSide=R.chance(.5)?-1:1;s.stoop=!s.shop;if(!s.shop)s.g=F.tall;s.doorC=R.pick(['#26392e','#5e1f1a','#1f2d45','#1c1c1e','#6b4a26'])}
@@ -65,7 +67,7 @@ export function makeSpec(b){
 function side(g,b,v,k){const c=round(cos(b.yaw)),s=round(sin(b.yaw)),ks=[0,1,0,-1][k],kc=[1,0,-1,0][k],out=k&1?v.w/2:v.d/2,lx=v.x+ks*out,lz=v.z+kc*out;g.frame(b.x+lx*c+lz*s,b.y,b.z-lx*s+lz*c,b.yaw+k*H);return k&1?v.d:v.w}
 const centre=(g,b)=>g.frame(b.x,b.y,b.z,b.yaw);
 const cells=(L,bay)=>max(1,round(L/bay));
-export const base=(g,sg,b,s,ground)=>{const nb=b._nb;g.seed=b.seed%251;
+export const base=(g,sg,b,s,ground)=>{const nb=b._nb;g.seed=b.seed%251;g.room=ROOM[b.kind]||0;g.front=s.fasc?rgb(s.fasc):null;
   const D=DOORS[s.door],main=s.vols[0];
   for(let vi=0;vi<s.vols.length;vi++){const v=s.vols[vi];
     for(let k=0;k<4;k++){const L=side(g,b,v,k),n=nb[k],blocked=vi===0&&n.g<1.2,tight=vi===0&&n.g<2.4;
@@ -175,7 +177,7 @@ export function detail(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v
   const dz=-.42;g.ao(.8,1).mat(0,s.wal).col(s.col,.8);g.quad(-dx,0,0,-dx,0,dz,-dx,D.h,dz,-dx,D.h,0);g.quad(dx,0,dz,dx,0,0,dx,D.h,0,dx,D.h,dz);g.ao(.55).quad(-dx,D.h,dz,dx,D.h,dz,dx,D.h,0,-dx,D.h,0);
   g.ao(1).mat(0,W.conc).col('#8d8a82').flat(-dx,dx,dz,.02,.015);
   const V=-1.9;g.mat(0,W.stucco,T.inside).col(s.shop?'#d8cdb8':'#b9a07c');g.quad(-dx,0,V,dx,0,V,dx,D.h,V,-dx,D.h,V);g.quad(-dx,0,dz,-dx,0,V,-dx,D.h,V,-dx,D.h,dz);g.quad(dx,0,V,dx,0,dz,dx,D.h,dz,dx,D.h,V);g.quad(-dx,D.h,V,dx,D.h,V,dx,D.h,dz,-dx,D.h,dz);g.mat(0,W.wood,T.inside).col('#6b4a30').flat(-dx,dx,V,dz,.01);
-  const fc=s.shop&&D.slide?'#30353a':s.trim,ft=.13;g.ao(1).mat(0,W.plain).col(fc);g.box(-dx-ft,-dx,0,D.h+ft,-.1,.09,13);g.box(dx,dx+ft,0,D.h+ft,-.1,.09,13);g.box(-dx,dx,D.h,D.h+ft,-.1,.09,33);
+  const fc=s.shop&&D.slide?'#4c5358':s.trim,ft=.13;g.ao(1).mat(0,W.plain).col(fc);g.box(-dx-ft,-dx,0,D.h+ft,-.1,.09,13);g.box(dx,dx+ft,0,D.h+ft,-.1,.09,13);g.box(-dx,dx,D.h,D.h+ft,-.1,.09,33);
   if(D.n===1||!D.slide){g.mat(0,W.plain,T.glow).col('#ffd9a0').box(-.14,.14,D.h+.2,D.h+.42,.05,.25,61)}
   if(st==='villa'||st==='house')g.mat(0,W.ashlar).col('#d8d0be').ao(.7,1).box(-dx-.5,dx+.5,-.8,.015,.01,1.15,29);
   /* shop fascia + awning */

@@ -149,8 +149,8 @@ const R=Math.random,pick=a=>a[R()*a.length|0],ch=p=>R()<p;
 const SKIN=['#f0c8a4','#e6b48c','#d9a077','#c68a5e','#a86f46','#8a5534','#6b3f26','#4e2c1b'];
 const HAIR=['#17110d','#17110d','#2a1a10','#3b2416','#5a3820','#8a5a30','#c49a58','#8d9096'];
 const JEANS=['#2b3a54','#45566e','#1c1e24','#5c6b80','#33302c'],DULL=['#5a564c','#3b3f47','#6a4a3a','#40503e','#7a7468','#2a3346','#6e2a28'],
-  FRESH=['#e8e6df','#c8452e','#2c6ea8','#e0a82c','#3f8a5a','#d87a9a','#22252b'],SOFT=['#d8cdb8','#a8b8c4','#b88a72','#8a9a7a','#e8e2d4','#5a6a80'],
-  SUITS=['#1c2230','#2c2f36','#3a3f48','#4a3f36','#14151a'],ELEG=['#e9e3d6','#14151a','#5a1420','#1b2b4a','#c4b08a'],TIE=['#7a1f28','#23407a','#2c5a44','#a8862f','#2a2c33'],SHOES=['#e8e6df','#cfcabd','#22252b','#15161a','#5a5f68','#7c2a26','#2c4a7a','#e8e6df'],LEATHER=['#1c1512','#3a1f12','#101013'];
+  FRESH=['#e8e6df','#c8452e','#2c6ea8','#e0a82c','#3f8a5a','#d87a9a','#22252b'],SOFT=['#d8cdb8','#a8b8c4','#7d4a3c','#8a9a7a','#e8e2d4','#5a6a80'],
+  TWEED=['#4a4d55','#5b5348','#2e3a4e','#3c4438','#6b6f76'],SUITS=['#1c2230','#2c2f36','#3a3f48','#4a3f36','#14151a'],ELEG=['#e9e3d6','#14151a','#5a1420','#1b2b4a','#c4b08a'],TIE=['#7a1f28','#23407a','#2c5a44','#a8862f','#2a2c33'],SHOES=['#e8e6df','#cfcabd','#22252b','#15161a','#5a5f68','#7c2a26','#2c4a7a','#e8e6df'],LEATHER=['#1c1512','#3a1f12','#101013'];
 const C=(l,o)=>{Object.assign(l.colors,o);return l};
 /** outfit builders: k = [Body, Legs, Feet] + colours */
 const O={
@@ -168,10 +168,10 @@ const O={
 const W={
   gosse:[[['hood',DULL],4],[['tee',DULL],3],[['punk',DULL],1.3],[['field',DULL],1],[['overall'],.7]],
   hafen:[[['work'],3],[['overall'],2],[['tee',DULL],2],[['field',DULL],1.4],[['hood',DULL],1]],
-  altstadt:[[['tee',FRESH],3],[['punk',FRESH],1.2],[['field',SOFT],2],[['dress',FRESH],1.5],[['suit',SOFT],1],[['hood',FRESH],1]],
+  altstadt:[[['tee',FRESH],3],[['punk',FRESH],1.2],[['field',SOFT],2],[['dress',FRESH],1.5],[['suit',TWEED],1],[['hood',FRESH],1]],
   downtown:[[['suit',SUITS],5],[['tee',FRESH],1.6],[['dress',ELEG],1.4],[['field',SOFT],1],[['hood',DULL],.5]],
-  gartenstadt:[[['tee',SOFT],3],[['field',SOFT],2],[['hood',SOFT],1.5],[['dress',SOFT],1.2],[['suit',SOFT],.6],[['overall'],.4]],
-  sonnenberg:[[['suit',ELEG],3],[['dress',ELEG],3],[['tee',SOFT],1.4],[['beach'],.6]],
+  gartenstadt:[[['tee',SOFT],3],[['field',SOFT],2],[['hood',SOFT],1.5],[['dress',SOFT],1.2],[['suit',TWEED],.6],[['overall'],.4]],
+  sonnenberg:[[['suit',['#e9e3d6','#14151a','#3c1a22','#1b2b4a','#6b6f76']],3],[['dress',ELEG],3],[['tee',SOFT],1.4],[['beach'],.6]],
   strand:[[['beach'],5],[['tee',FRESH],3],[['dress',FRESH],1.5]],
   neon:[[['punk',FRESH],3],[['tee',FRESH],2],[['dress',FRESH],2],[['hood',FRESH],1.5],[['suit',SUITS],1]],
 };

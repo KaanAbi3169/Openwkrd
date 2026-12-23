@@ -1,0 +1,6 @@
+// Graphics context lost and restored: the scanned textures must come back. node qa/test-context.mjs -> mean colour before/after
+import {launch} from './lib.mjs';import sharp from 'sharp';const g=await launch({q:'tier=2',w:640,h:360,dpr:1});
+const view=()=>g.ev(()=>{const G=__G;G.state.d.time=15;G.sky.setWeather('clear',.1,50);G.camera.cut({pos:[66,1.7,184.5],look:[72,3.5,174],fov:60})});const mean=async f=>{await g.shot(f);const o=[];for(let y=0;y<6;y++)for(let x=0;x<8;x++){const s=await sharp(await sharp(f).extract({left:x*80,top:y*60,width:80,height:60}).toBuffer()).stats();o.push([s.channels[1].mean,s.channels[1].stdev])}return o};
+await view();await g.sim(1);const a=await mean('qa/out/ctx_a.png');
+await g.ev(async()=>{const x=__G.render.r.getContext().getExtension('WEBGL_lose_context');x.loseContext();await new Promise(r=>setTimeout(r,1200));x.restoreContext();await new Promise(r=>setTimeout(r,2500))});
+await view();await g.sim(1);const b=await mean('qa/out/ctx_b.png');const bad=a.map((v,i)=>[i,v.map(Math.round),b[i].map(Math.round)]).filter(([,v,w])=>Math.abs(v[0]-w[0])>22||w[1]<v[1]*.55-2);console.log('changed tiles (8 x 6 grid) [index,[mean,stdev] before, after]',JSON.stringify(bad));const ok=!bad.length;console.log(ok?'ALL PASSED':'FAILED',(await g.errors()).map(e=>e.slice(0,200)));await g.close();process.exit(ok?0:1);

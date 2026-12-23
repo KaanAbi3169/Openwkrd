@@ -52,3 +52,6 @@
 - Trees (assets/trees.*, tools/build-trees.mjs): **Poly Haven**, CC0 1.0: tree_small_02, island_tree_01
 - "Low Poly Palms Pack" by **Rusoski** (sketchfab.com/3d-models/low-poly-palms-pack-bf1cadd21a704739bc19d535ae741728), CC BY 4.0, modified
 - Street and yard props (street and props packs): **Quaternius**, CC0 1.0, recoloured
+- Wall detail scans (assets/wall_d0..5.webp, tools/wall-detail.mjs): **Poly Haven**, CC0 1.0: brick_wall_006, brick_wall_10, worn_brick_wall, plastered_wall, white_rough_plaster, concrete_wall_007
+- Rooms behind the windows (assets/rooms.webp, tools/rooms.blend.py): own scenes rendered with Blender Cycles, furnished with **Poly Haven** models and textures (CC0 1.0)
+- Windows and shop fronts (assets/windows.json, tools/windows.blend.py): own models, ambient occlusion baked with Blender Cycles

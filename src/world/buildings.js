@@ -1,7 +1,7 @@
 // Exteriors of every building. Base mesh (massing, windows, roofs, crowns) = a few big chunks, always visible, so the skyline has no
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
 import * as THREE from 'three';import {Geo} from './building-geo.js';import {facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
-import {neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {SIDEWALK} from './city.js';
+import {neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {SIDEWALK} from './city.js';
 const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
 const POOL=12,CELL=250;
 export default function create(G){
@@ -10,11 +10,11 @@ export default function create(G){
   const st=G.assets.tex('facade_signs'),smat=makeSignMaterial(G,st,U),t1=performance.now();
   neighbours(G.city);const sp=B.map(makeSpec),sg=new Signs(G.assets.meta.facade_signs),parts=new Map(),byBlock=new Map();
   const blocks=new Map(G.city.blocks.map(b=>[b.id,b])),col=o=>G.collision.add(o);
-  const leaf=new Geo(B.length*5);const leafAt=[];
+  const leaf=new Geo(B.length*5),quads=[];const leafAt=[];
   for(const b of B){const s=sp[b.id],k=blocks.get(b.block),sn=Math.round(Math.sin(b.yaw)),cs=Math.round(Math.cos(b.yaw));
     b._front=k?Math.max(0,(cs>0?k.z1-b.door.z:cs<0?b.door.z-k.z0:sn>0?k.x1-b.door.x:b.door.x-k.x0)-SIDEWALK):0;
     let lo=0;for(const u of[-1,1])for(const v of[-1,1])lo=Math.min(lo,ht(b.x+u*b.hx,b.z+v*b.hz)-b.y);
-    const key=Math.floor(b.x/CELL)*100+Math.floor(b.z/CELL);let g=parts.get(key);if(!g)parts.set(key,g=new Geo(16384));
+    const key=Math.floor(b.x/CELL)*100+Math.floor(b.z/CELL);let g=parts.get(key);if(!g){parts.set(key,g=new Geo(16384));g.rec=quads}
     base(g,sg,b,s,lo);(byBlock.get(b.block)||byBlock.set(b.block,[]).get(b.block)).push(b);
     /* collision: footprint with a shallow niche at the door */
     const D=DOORS[s.door],R=.45,add=(lx,lz,hx,hz,y0,y1,tag='building')=>col({x:b.x+lx*cs+lz*sn,z:b.z-lx*sn+lz*cs,hx:sn?hz:hx,hz:sn?hx:hz,y0:b.y+y0,y1:b.y+y1,tag,data:b});
@@ -29,6 +29,7 @@ export default function create(G){
   const mesh=(geo,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;group.add(m);return m};
   let baseTris=0;for(const g of parts.values()){baseTris+=g.ni/3;mesh(g.build())}
   const far=mesh(leaf.build(),false);far.frustumCulled=false;const fp=far.geometry.attributes.position,fp0=fp.array.slice();fp.setUsage(THREE.DynamicDrawUsage);
+  const win=createWindows(G,mat,quads);group.add(win.group);
   const signs=sg.mesh(smat);group.add(signs);if(sg.missing.size)console.warn('signs missing (run tools/facades.mjs)',[...sg.missing].join(', '));
   /* ---- animated door leaves ---- */
   const lg=new Geo(32);lg.box(0,1,0,1,-.025,.025,3+4+8+16);const pg=new THREE.BufferGeometry();{const s=lg.build();for(const k of['position','normal','aUV'])pg.setAttribute(k,s.attributes[k]);pg.setIndex(s.index)}
@@ -57,7 +58,7 @@ export default function create(G){
     for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<28;if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
     if(jump){if(job)stepJob(1e9);for(const c of chunks)if(!c.mesh&&c.d<55){startJob(c);stepJob(1e9)}U.uNear.value=[38,60,80,100][G.render&&G.render.quality?G.render.quality.tier:1]||60}
     else if(!job&&best)startJob(best)};
-  const api={group,farSkyline:true,material:mat,specs:sp,
+  const api={group,farSkyline:true,material:mat,specs:sp,windows:win,
     openDoor(id,hold=4){const s=slotFor(id,true);if(!s.to&&s.t<.05)G.audio&&G.audio.play&&G.audio.play('door_open',{pos:{x:B[id].door.x,y:B[id].y+1,z:B[id].door.z}});s.to=1;s.hold=hold},
     closeDoor(id){const s=slotFor(id);if(s&&s.to){s.to=0;s.hold=0;G.audio&&G.audio.play&&G.audio.play('door_close',{pos:{x:B[id].door.x,y:B[id].y+1,z:B[id].door.z}})}},
     setVisible(v){group.visible=v},
@@ -66,7 +67,7 @@ export default function create(G){
     stats:()=>({baseTris,signQuads:sg.nv/4,detail:chunks.filter(c=>c.mesh).length,bootMs:api.bootMs,texMs:api.texMs}),
     /** coloured light of LED walls on side streets (door fronts are lit by terrain) */
     init(){const T=G.terrain;if(!T||!T.addLight)return;for(const b of B){if(sp[b.id].st!=='times')continue;for(const k of[1,3])if(b._nb[k].g>6){const a=b.yaw+k*Math.PI/2,o=b.w/2+5;T.addLight(b.x+Math.sin(a)*o,b.z+Math.cos(a)*o,12,['#ff2fa0','#22d8ff','#8a5cff'][(b.seed+k)%3],.5)}}},
-    lateUpdate(dt){if(G.camera3.position.x>2000||!group.visible)return;tick-=dt;if(tick<=0||Math.hypot(G.camera3.position.x-lx,G.camera3.position.z-lz)>60){tick=.2;scan();refreshDoors()}if(job)stepJob(1.5);
+    lateUpdate(dt){if(G.camera3.position.x>2000||!group.visible)return;win.update();tick-=dt;if(tick<=0||Math.hypot(G.camera3.position.x-lx,G.camera3.position.z-lz)>60){tick=.2;scan();refreshDoors()}if(job)stepJob(1.5);
       if(mat.userData.own){U.uTime.value+=dt;if(G.sky){U.uNight.value=G.sky.night||0;U.uWet.value=G.sky.wet||0}}
       const pl=G.player,foot=pl&&!pl.vehicle&&!pl.dead;
       for(const s of slots){if(s.id<0)continue;const D=DOORS[sp[s.id].door];if(D.slide&&foot){if(dd(B[s.id],pl.pos)<7){if(!s.to){s.to=1}s.hold=Math.max(s.hold,.6)}}

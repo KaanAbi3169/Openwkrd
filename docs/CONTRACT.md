@@ -74,3 +74,9 @@ The user wants the open world to look like New York. Names stay fictional (Port 
 - `src/vehicles/cabin.js`: interiors for the nearest cars (steering wheel, live speedometer / rev counter, wiped and wet glass). `view` input toggles the driver camera (`G.camera.inCar`). Vehicle vertex slot 13 = wiper; data texel 10.w scratches (`v.scr`), 11 windscreen plane, wiper phase, cabin flag.
 - `assets/ground_d0..4.webp` (tools/ground-detail.mjs): R relative albedo sqrt(x/4), G roughness, BA GL normal for ground layers 0-4; active from tier 1 (`DET`).
 - Screen-space passes read depth only through `sn()` (texel centres). `qa/test-stripes.mjs` guards against dark bands; `G.render.post.dbg` switches effects off for tests.
+
+## Windows, shop fronts, rooms
+- `tools/windows.blend.py` models one mesh per window layer in cell space and bakes AO; `src/world/windows3d.js` instances them for every facade cell within `[0,24,38,55]` m (by tier). The wall shader discards the opening of the same cells (`uW`, `uOp`). CPU `variant()/wh()` and GLSL `wh()` must stay identical.
+- `Geo.rec` collects whole window cells (integer uv, upright quad); `aW` = cell width + 100 * room, cell height.
+- `assets/rooms.webp`: 12 perspective views into a cube, order in `RO` of `tools/rooms.blend.py`; `ROOM` in `building-styles.js` maps a building kind to picture + 1.
+- Large array textures use `leanArray()` (terrain-mat.js): pixels leave main memory after upload and are read again after a lost graphics context (`qa/test-context.mjs`).

@@ -2,14 +2,19 @@
 import * as THREE from 'three';
 import {hash,smooth} from '../core/util.js';
 
-export function layerArray(img){const S=512,N=12;const c=document.createElement('canvas');c.width=S*4;c.height=S*3;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,S*4,S*3);const D=new Uint8Array(S*S*4*N);
-  for(let k=0;k<N;k++)D.set(x.getImageData((k%4)*S,(k/4|0)*S,S,S).data,k*S*S*4);c.width=c.height=1;
-  const t=new THREE.DataArrayTexture(D,S,S,N);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;t.onUpdate=()=>{t.image.data=null;t.onUpdate=null};return t}
+export const layerArray=G=>leanArray(G,['ground'],512,12,layerPixels,{colorSpace:THREE.SRGBColorSpace,anisotropy:4});
+function layerPixels([img]){const S=512,N=12;const c=document.createElement('canvas');c.width=S*4;c.height=S*3;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,S*4,S*3);const D=new Uint8Array(S*S*4*N);
+  for(let k=0;k<N;k++)D.set(x.getImageData((k%4)*S,(k/4|0)*S,S,S).data,k*S*S*4);c.width=c.height=1;return D}
 
 // scanned detail of the five hard layers (tools/ground-detail.mjs): R relative albedo, G roughness, BA normal
-export function detailArray(imgs){const S=1024,N=imgs.length,c=document.createElement('canvas');c.width=c.height=S*2;const x=c.getContext('2d',{willReadFrequently:true}),D=new Uint8Array(S*S*4*N);
-  imgs.forEach((im,k)=>{x.drawImage(im,0,0,S*2,S*2);for(let p=0;p<4;p++){const s=x.getImageData((p&1)*S,(p>>1)*S,S,S).data,o=k*S*S*4+p;for(let i=0;i<S*S*4;i+=4)D[o+i]=s[i]}});c.width=c.height=1;
-  const t=new THREE.DataArrayTexture(D,S,S,N);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;t.onUpdate=()=>{t.image.data=null;t.onUpdate=null};return t}
+/** Array texture whose pixels leave main memory after the upload; when the browser throws the graphics context away they are read from the files again.
+ * build(images) -> Uint8Array */
+export function leanArray(G,names,S,N,build,o={}){const T=G.assets.textures,t=new THREE.DataArrayTexture(build(names.map(k=>T[k].image)),S,S,N);for(const k of names)delete T[k];
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;Object.assign(t,o);const free=()=>{t.onUpdate=null;setTimeout(()=>{t.image.data=null},0)};t.onUpdate=free;t.needsUpdate=true;
+  G.canvas&&G.canvas.addEventListener('webglcontextlost',()=>{t.image.data=new Uint8Array(S*S*4*N).fill(128);t.onUpdate=null;Promise.all(names.map(k=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=no;i.src=G.assets.base+k+'.webp'}))).then(im=>{t.image.data=build(im);t.onUpdate=free;t.needsUpdate=true}).catch(()=>{})});return t}
+export const detailArray=(G,names)=>leanArray(G,names,1024,names.length,detailPixels);
+function detailPixels(imgs){const S=1024,N=imgs.length,c=document.createElement('canvas');c.width=c.height=S*2;const x=c.getContext('2d',{willReadFrequently:true}),D=new Uint8Array(S*S*4*N);
+  imgs.forEach((im,k)=>{x.drawImage(im,0,0,S*2,S*2);for(let p=0;p<4;p++){const s=x.getImageData((p&1)*S,(p>>1)*S,S,S).data,o=k*S*S*4+p;for(let i=0;i<S*S*4;i+=4)D[o+i]=s[i]}});c.width=c.height=1;return D}
 
 // RG: fbm / second fbm, BA: tileable normal xy
 export function noiseTex(){const S=256,f=(seed,x,y,p)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,s=u*u*(3-2*u),t=v*v*(3-2*v),h=(a,b)=>hash((a%p+p)%p,(b%p+p)%p,seed);return(h(i,j)*(1-s)+h(i+1,j)*s)*(1-t)+(h(i,j+1)*(1-s)+h(i+1,j+1)*s)*t};

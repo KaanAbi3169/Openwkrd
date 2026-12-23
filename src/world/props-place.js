@@ -41,7 +41,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
   const KERB={gosse:[['hydrant',2],['newsbox',1.2],['ashcan',2.5],['ashcan2',2.5],['utilbox',.8],['trashbags',7],['meter',2],['phonebox',.9],['bicycle',1],['postbox',.6]],altstadt:[['bicycle',4],['trashbags',3.5],['bin',2],['hydrant',2],['newsbox',2],['postbox',1],['meter',3],['bollard',1]],downtown:[['newsbox',3.5],['hydrant',2.5],['bin',2.5],['planter',3],['trashbags',2.5],['postbox',1.2],['phonebox',1],['bicycle',1.4],['bollard',2]],neon:[['newsbox',4],['hydrant',2],['bin',3],['trashbags',2.5],['planter',2],['phonebox',1.4],['bollard',3]],
     gartenstadt:[['trashbags',3],['hydrant',2],['bin',1],['bicycle',3],['postbox',1],['meter',1]],sonnenberg:[['hydrant',2],['postbox',1.4]],hafen:[['barrier',2],['cone',2],['pallet',2.5],['trashbags',2],['hydrant',1.4],['tires',2],['bollard',1.5]],suedpier:[['barrier',1.4],['trashbags',2.5],['hydrant',2],['bollard',2.5],['bicycle',1.5],['newsbox',1]],strand:[['bin',2.5],['bicycle',3.5],['hydrant',1.6],['newsbox',1.4],['planter',2],['phonebox',1]]};
   const DENS={gosse:.62,altstadt:.62,downtown:.6,neon:.7,gartenstadt:.42,sonnenberg:.16,hafen:.4,suedpier:.45,strand:.5};
-  const TREE={gosse:[20,['tree1']],altstadt:[13,['tree1','tree1','tree2']],downtown:[25,['tree1']],neon:[40,['tree1']],gartenstadt:[9.5,['tree1','tree1','tree2']],sonnenberg:[13,['tree1','tree2']],suedpier:[30,['tree2']],strand:[17,['palm1','palm2']]};
+  const TREE={gosse:[20,['tree1']],altstadt:[13,['tree1','tree1','tree2']],downtown:[25,['tree1']],neon:[40,['tree1']],gartenstadt:[9.5,['tree1','tree1','tree2']],sonnenberg:[13,['tree1','tree2']],suedpier:[30,['tree2']],strand:[17,['palm1']]};
   const RAD={bin:.36,ashcan:.36,ashcan2:.36,utilbox:.42,hydrant:.3,trashbags:.75,newsbox:.42,postbox:.42,phonebox:.62,bicycle:.8,meter:.2,planter:.6,bollard:.2,barrier:.9,cone:.3,pallet:.8,tires:.7};
   const sheds=[],quay=[];let stopN=0;
   for(const e of city.edges){const A=city.nodes[e.a],N=city.nodes[e.b],ax=e.axis==='x';
@@ -81,7 +81,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
     }
     // carriageway: manholes (some steam), drains, stains, cracks
     const L=c1-c0;if(!G.terrain?.manholes)for(let k=0;k<Math.max(1,L/32);k++){const t=R.range(c0+4,c1-4),o=R.pick([-1,1])*R.range(1.2,e.w/2-2.6);const x=ax?A.x+t:A.x+o,z=ax?A.z+o:A.z+t;quad('signs',RC.manhole,{flat:1,x,z,w:.8,yaw:0,steam:x<300&&R.chance(.35)})}
-    for(let k=0;k<L/22;k++){const t=R.range(c0,c1),o=R.range(-1,1)*(e.w/2-1);const x=ax?A.x+t:A.x+o,z=ax?A.z+o:A.z+t;quad('signs',RC[R.pick(['stain','stain','cracks','cracks','litter'])],{flat:1,x,z,w:R.range(1.2,2.8),yaw:R.range(0,6.28)})}
+    for(let k=0;k<L/22;k++){const t=R.range(c0,c1),o=R.range(-1,1)*(e.w/2-1);const x=ax?A.x+t:A.x+o,z=ax?A.z+o:A.z+t;quad('signs',RC[R.pick(['cracks','cracks','litter','cracks','litter'])],{flat:1,x,z,w:R.range(1.2,2.8),yaw:R.range(0,6.28)})}
     for(const s of[-1,1])if(R.chance(.6)){const t=R.pick([c0+1.5,c1-1.5]),o=s*(e.w/2-.45);quad('signs',RC.drain,{flat:1,x:ax?A.x+t:A.x+o,z:ax?A.z+o:A.z+t,w:.75,yaw:ax?0:PI/2})}
     // orange-white steam stacks stand in the parking strip of side streets, fenced by cones
     if(e.lanes===1&&A.x<235&&R.chance(.17)){const t=R.range(c0+8,c1-8),s=R.pick([-1,1]),o=s*(e.w/2-1.15);const x=ax?A.x+t:A.x+o,z=ax?A.z+o:A.z+t;if(!PK.some(x,z,5,p=>Math.hypot(p.x-x,p.z-z)<4.6)){add('steamstack',x,z,ax?(s>0?PI:0):(s>0?-PI/2:PI/2),{steam:1});for(const u of[-1.6,1.6])add('cone',x+(ax?u:0),z+(ax?0:u),R.range(0,6),{})}}

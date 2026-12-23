@@ -27,9 +27,9 @@ const GV=/*glsl*/`varying vec3 vP;varying vec3 vN;varying vec3 vW;void main(){vP
 const GF=/*glsl*/`
 uniform samplerCube uEnv;uniform float uEnvOn;uniform float uT;uniform float uNight;uniform float uWet;uniform float uRainG;uniform vec3 uSkyTop;uniform vec3 uSkyHor;uniform float uTint;uniform float uDirt;
 ${PROBE_GLSL}
-uniform vec4 uPv[2];uniform float uWork;varying vec3 vP;varying vec3 vN;varying vec3 vW;
+uniform vec4 uPv[2];uniform vec4 uDoor;uniform float uWork;varying vec3 vP;varying vec3 vN;varying vec3 vW;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-void main(){vec3 V=normalize(cameraPosition-vW),N=normalize(vN);bool inside=dot(N,V)<0.;if(inside)N=-N;vec3 R=reflect(-V,N);float nv=clamp(dot(N,V),0.,1.),fr=.05+.95*pow(1.-nv,5.);
+void main(){if((vP.x>0.?uDoor.z:uDoor.w)>.5&&vP.z>uDoor.x&&vP.z<uDoor.y&&abs(normalize(cross(dFdx(vP),dFdy(vP))).x)>.29)discard;vec3 V=normalize(cameraPosition-vW),N=normalize(vN);bool inside=dot(N,V)<0.;if(inside)N=-N;vec3 R=reflect(-V,N);float nv=clamp(dot(N,V),0.,1.),fr=.05+.95*pow(1.-nv,5.);
  vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(R.y,0.,1.),.55));if(uEnvOn>.5)sky=mix(sky,texture(uEnv,R).rgb,.75);sky*=smoothstep(-.25,.15,R.y)*.85+.15;if(uLocOn>.5)sky=streetEnv(R,vW,0.);
  float k=inside?fr*.3:min(1.,fr*1.25);vec3 c=sky*k;float a=mix(inside?.05:.26,.9,uTint)+k*(1.-mix(.26,.9,uTint));
  float d=uDirt*.35;c+=vec3(.16,.13,.09)*uSkyHor*d;a+=d*(1.-a);
@@ -54,7 +54,7 @@ export function createCabins(G,view){
   const shellMat=new THREE.MeshLambertMaterial({color:0x77787a,emissive:0x77787a,emissiveIntensity:1,side:THREE.BackSide});shellMat.name='cabin-shell';const shellU={value:new THREE.Color()};shellMat.onBeforeCompile=s=>{s.uniforms.uSkyF=shellU;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uSkyF;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=uSkyF*.42;')};
   const TC=new THREE.Color();
   function build(){const U=view.U,o=new THREE.Group();o.name='cabin';o.matrixAutoUpdate=false;const gm=new THREE.ShaderMaterial({name:'cabin-glass',vertexShader:GV,fragmentShader:GF,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
-      uniforms:{uLocA:U.uLocA,uLocB:U.uLocB,uLocPA:U.uLocPA,uLocPB:U.uLocPB,uLocMix:U.uLocMix,uLocOn:U.uLocOn,uEnv:U.uEnv,uEnvOn:U.uEnvOn,uT:U.uT,uNight:U.uNight,uWet:U.uWet,uSkyTop:U.uSkyTop,uSkyHor:U.uSkyHor,uRainG:{value:0},uTint:{value:0},uDirt:{value:0},uPv:{value:[]},uWork:{value:0}}});
+      uniforms:{uLocA:U.uLocA,uLocB:U.uLocB,uLocPA:U.uLocPA,uLocPB:U.uLocPB,uLocMix:U.uLocMix,uLocOn:U.uLocOn,uEnv:U.uEnv,uEnvOn:U.uEnvOn,uT:U.uT,uNight:U.uNight,uWet:U.uWet,uSkyTop:U.uSkyTop,uSkyHor:U.uSkyHor,uRainG:{value:0},uTint:{value:0},uDirt:{value:0},uDoor:{value:new THREE.Vector4()},uPv:{value:[]},uWork:{value:0}}});
     const im=interiorMaterial(tex),e=new THREE.BufferGeometry(),c={o,v:null,id:'',cab:new THREE.Mesh(e,im),shell:new THREE.Mesh(e,shellMat),glass:new THREE.Mesh(e,gm)};
     for(const m of [c.cab,c.shell,c.glass]){m.matrixAutoUpdate=false;m.frustumCulled=false;m.raycast=()=>{};o.add(m)}c.cab.receiveShadow=c.shell.receiveShadow=true;c.glass.renderOrder=4;o.visible=false;return c}
   const make=()=>{const c=build();G.scene.add(c.o);pool.push(c);return c};
@@ -62,14 +62,14 @@ export function createCabins(G,view){
   /** cabin of a shop preview (own materials, not in the pool); null when the body has none */
   function still(id,mods={}){if(!tex||!meta[id])return null;const g=geos(id),c=build(),u=c.cab.material.userData.u,q=c.glass.material.uniforms;c.cab.geometry=g.cab;c.shell.geometry=g.shell;c.glass.geometry=g.glass;u.uWc.value.fromArray(g.m.wheel);u.uWa.value.fromArray(g.m.axis);u.uDash.value=.3;u.uRpm.value=.75;u.uSkyF.value.setRGB(.62,.62,.62);shellU.value.setRGB(.62,.62,.62);q.uPv.value=g.pv;q.uTint.value=Math.min(1,+mods.tint||0);trim(u,mods.trim);c.o.visible=true;c.o.matrixAutoUpdate=true;return{object:c.o,dispose(){c.o.removeFromParent();c.cab.material.dispose();c.glass.material.dispose()}}}
   const flag=(v,b)=>{if(!v||!v.w)return;const o=v.w.row*W*4+47;if(D[o]!==b){D[o]=b;view.dataTex.needsUpdate=true}};
-  function drop(c){flag(c.v,0);if(c.v)c.v.cab=null;c.v=null;c.o.visible=false}
-  function take(v){const c=pool.find(q=>!q.v)||make(),g=geos(v.M.geo);c.v=v;v.cab=c;if(c.id!==v.M.geo){c.id=v.M.geo;c.cab.geometry=g.cab;c.shell.geometry=g.shell;c.glass.geometry=g.glass;const u=c.cab.material.userData.u;u.uWc.value.fromArray(g.m.wheel);u.uWa.value.fromArray(g.m.axis);c.glass.material.uniforms.uPv.value=g.pv}flag(v,1);c.o.visible=true;return c}
+  function drop(c){flag(c.v,0);if(c.v){c.v.cab=null;c.v.dirty=true}c.v=null;c.o.visible=false}
+  function take(v){const c=pool.find(q=>!q.v)||make(),g=geos(v.M.geo);c.v=v;v.cab=c;v.dirty=true;if(c.id!==v.M.geo){c.id=v.M.geo;c.cab.geometry=g.cab;c.shell.geometry=g.shell;c.glass.geometry=g.glass;const u=c.cab.material.userData.u;u.uWc.value.fromArray(g.m.wheel);u.uWa.value.fromArray(g.m.axis);c.glass.material.uniforms.uPv.value=g.pv}flag(v,1);c.o.visible=true;return c}
   const ok=v=>v.w&&v.w.vis&&!v.w.far&&!v.wrecked&&!v.sunk&&meta[v.M.geo];
   let kmh=0,rpm=0,out=0;
   return{still,meta,has:v=>!!(v&&meta[v.M?.geo]),pool,
-    update(list,dt){if(!tex)return;const q=G.render?.quality?.tier??2,lim=LIMIT[q]??2,rg=RANGE[q]??16;cand.length=0;for(const v of list){if(!ok(v)){if(v.cab)drop(v.cab);continue}const d=v.isPlayer?-1:v.camD*(v.cab?.85:1);if(d<rg)cand.push([d,v])}
+    update(list,dt){if(!tex)return;const q=G.render?.quality?.tier??2,lim=LIMIT[q]??2,rg=RANGE[q]??16;cand.length=0;for(const v of list){if(!ok(v)){if(v.cab)drop(v.cab);continue}const d=v.isPlayer||v===G.player?.entering||v===G.player?.leaving?-1:v.camD*(v.cab?.85:1);if(d<rg)cand.push([d,v])}
       cand.sort((a,b)=>a[0]-b[0]);if(cand.length>lim)cand.length=lim;for(const c of pool)if(c.v&&(c.v.removed||!cand.some(e=>e[1]===c.v)))drop(c);
       const rain=G.sky?.rain||0,night=G.sky?.night||0;for(const [,v] of cand){const c=v.cab||take(v);flag(v,1);trim(c.cab.material.userData.u,v.mods?.trim);c.o.matrix.copy(v.object.matrix);c.o.matrixWorldNeedsUpdate=true;const u=c.cab.material.userData.u,g=c.glass.material.uniforms;
         u.uSteer.value+=((v.steerA||0)*6.5-u.uSteer.value)*Math.min(1,dt*14);u.uKmh.value+=(Math.abs(v.speed||0)*3.6-u.uKmh.value)*Math.min(1,dt*10);const r=v.engineOn?.75+(v.rpm||0)*6.6:0;u.uRpm.value+=(r-u.uRpm.value)*Math.min(1,dt*12);u.uDash.value=v.engineOn?.25+night*.75:0;u.uSkyF.value.copy(view.U.uSkyHor.value);shellU.value.copy(view.U.uSkyHor.value);
-        g.uRainG.value=Math.min(1,rain*1.3);g.uTint.value=Math.min(1,+v.mods?.tint||0);g.uDirt.value=v.dirt||0;g.uWork.value+=((v.wipeOn?1:0)-g.uWork.value)*Math.min(1,dt*1.5)}},
+        {const o=v.w.row*W*4+48;const f=D[o+3];g.uDoor.value.set(D[o+1],D[o+2],f&1,f>>1)}g.uRainG.value=Math.min(1,rain*1.3);g.uTint.value=Math.min(1,+v.mods?.tint||0);g.uDirt.value=v.dirt||0;g.uWork.value+=((v.wipeOn?1:0)-g.uWork.value)*Math.min(1,dt*1.5)}},
     detach(v){if(v.cab)drop(v.cab)}}}

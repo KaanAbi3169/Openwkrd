@@ -56,3 +56,10 @@
 - Fixed weaknesses that fit it: every PC without an Intel chip started at the highest level; frames above 0.25 s were ignored by the automatic mode, so a swamped chip was never relieved; after a crash the same level started again; graphics programs were built in one burst while playing.
 - Now: PCs start at level 1 (named graphics cards 2) and climb by measured time; pixel limit per level; at most one frame in flight (`fenceSync`); three very long frames drop two levels; programs are built behind the loading screen; a level that lost the graphics is avoided for two weeks (`bordstein.gpucrash`), a visit that died in its first minute starts one level lower. Clear message if the browser blocks 3D graphics.
 - Test: `qa/test-gpu-guard.mjs`; memory: `node qa/gpu-mem.mjs <tier>` (levels 0-3 at 1920 x 1080: about 220, 330, 510, 570 MB).
+
+## Phone feedback: doors, sneaking, buildings
+- Getting out: the door opens first (0.24 s seated), then the person slides out, then it shuts. Getting in: step behind the door edge, hand to the handle, door opens, slide in, door shuts. The body of the car has a real opening while a door is open.
+- Sneaking uses its own authored walk instead of a lowered normal walk.
+- Buildings: side walls were left out whenever a neighbour stood closer than 1.2 m, so 939 walls were open and 208 slots between houses could be seen through. Walls are always built now and slots are closed and solid.
+- Removed: dark stains on the road that looked like shadows without an object, palms leaning six metres into the street. Speech bubbles stay inside the screen.
+- NEXUS, the studio platform, lives in `nexus/` and is separate from the game.

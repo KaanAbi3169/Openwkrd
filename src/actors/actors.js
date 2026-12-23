@@ -90,7 +90,7 @@ export default function create(G){
       v.occupants[seat]=this;if(seat===0)v.driver=this;this.vehicle=v;this.seat=seat;this.motion=null;this.isDown=false;this.getUpUntil=0;this.vel.set(0,0,0);this.wx=this.wz=0;this.swimming=false;this.grounded=true;this.stepOff=0;this.aiming=false;this.anim='sit';this.crouch=false;say(()=>this.model.hold?.(null));this.resetPose();this.object.rotation.set(0,v.yaw,0);return true}
     /** step out next to the car. opts.side forces a door */
     leaveVehicle(opts={}){const v=this.vehicle;if(!v)return;const seat=this.seat;if(v.occupants)v.occupants[seat]=undefined;if(v.driver===this){v.driver=null;const c=v.controls;if(c){c.steer=c.throttle=c.brake=0;c.horn=false;c.handbrake=false}}
-      this.vehicle=null;this.seat=-1;this.anim=null;exitPoint(v,opts.side??seat,V);this.pos.copy(V);this.vel.set(0,0,0);this.wx=this.wz=0;this.grounded=true;this.airT=0;this.fallV=0;this.yaw=v.yaw+(((opts.side??seat)%2)?-Math.PI/2:Math.PI/2);this.object.rotation.set(0,this.yaw,0);hashDirty=true;
+      this.vehicle=null;this.seat=-1;this.anim=null;this.hitCd=G.time+.9; /* stepping out: not run over by the car just left */exitPoint(v,opts.side??seat,V);this.pos.copy(V);this.vel.set(0,0,0);this.wx=this.wz=0;this.grounded=true;this.airT=0;this.fallV=0;this.yaw=v.yaw+(((opts.side??seat)%2)?-Math.PI/2:Math.PI/2);this.object.rotation.set(0,this.yaw,0);hashDirty=true;
       if(this.pos.y>G.collision.floorAt(this.pos.x,this.pos.z,this.pos.y+.6)+.6)this.grounded=false;
       if(this.dead){this.fallAnim(null);this.anim='dead'}else if(this.weapon!=='fists')this.showWeapon()}
   }
@@ -227,7 +227,8 @@ export default function create(G){
     let b=pool.find(x=>x.a===a)||pool.find(x=>!x.a);if(!b){if(pool.length>=4){b=pool.reduce((m,x)=>x.t<m.t?x:m)}else{const el=document.createElement('div');el.style.cssText='position:absolute;left:0;top:0;max-width:190px;padding:5px 9px;border-radius:9px;background:rgba(12,13,16,.8);color:#f3efe6;font:600 12px/1.25 var(--body,system-ui);text-align:center;pointer-events:none;will-change:transform;display:none';G.uiRoot.append(el);b={el,a:null,t:0};pool.push(b)}}
     b.a=a;b.t=t+secs;b.el.textContent=text}
   function bubbles(){for(const b of pool){if(!b.a)continue;if(t>b.t||b.a.dead||b.a.removed||b.a.dist>30){b.a=null;b.el.style.display='none';continue}pr.set(b.a.pos.x,b.a.pos.y+2.1,b.a.pos.z).project(G.camera3);if(pr.z>1){b.el.style.display='none';continue}
-    const z=G.ui?.scale||1;b.el.style.display='';b.el.style.transform=`translate(${((pr.x+1)*innerWidth/2/z)|0}px,${((1-pr.y)*innerHeight/2/z)|0}px) translate(-50%,-100%)`}}
+    const z=G.ui?.scale||1;b.el.style.display='';const W=innerWidth/z,h=(b.el.offsetWidth||120)/2+8,bx=(pr.x+1)*W/2;if(bx<-20||bx>W+20){b.el.style.display='none';continue}   // kept whole inside the screen
+    b.el.style.transform=`translate(${clamp(bx,h,W-h)|0}px,${((1-pr.y)*innerHeight/2/z)|0}px) translate(-50%,-100%)`}}
 
   /* ---------------- corpses ---------------- */
   function corpses(){let n=0,old=null;for(const a of list){if(!a.dead||a.kind==='player'||a.keepCorpse)continue;const age=t-a.diedAt;n++;if(!old||a.diedAt<old.diedAt)old=a;

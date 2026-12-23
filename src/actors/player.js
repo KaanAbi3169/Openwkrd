@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import {clamp,damp,angDamp,wrap,lerp} from '../core/util.js';
 
-const WALK=1.75,JOG=4.3,SPRINT=7,CROUCH=2,AIM=2.5,SWIM=1.9,SWIM_FAST=3.2,REACH=6.5;
+const WALK=1.75,JOG=4.3,SPRINT=7,CROUCH=1.45,AIM=2.5,SWIM=1.9,SWIM_FAST=3.2,REACH=6.5;
 const DRIVER=['Was zum…! Mein Auto!','Hilfe! Mein Wagen!','Nimm ihn, tu mir nichts!','Das zahlt keine Versicherung!','Du Mistkerl!'];
 const MELEE=new Set(['fists','knife','bat']);
 
@@ -85,7 +85,7 @@ export default function create(G){
     if(enter)return false;let side=seat%2;if(seat===0){door(v,0,V);door(v,1,V2);const l=Math.hypot(V.x-a.pos.x,V.z-a.pos.z),r=Math.hypot(V2.x-a.pos.x,V2.z-a.pos.z);if(r<l-1.2&&!isBike(v))side=1}
     if(a.crouch)a.crouch=false;enter={v,seat,side,phase:'walk',t:0,best:1e9,still:0,run:a.speed>3||I.is('sprint')};a.entering=v;a.ignoreVehicle=null;return true}
   const isBike=v=>v.bike||v.isBike||/^bike/.test(v.model||'');
-  function cancelEnter(){if(enter?.open)call(()=>enter.v.setDoor?.(enter.side,0));enter=null;a.entering=null;a.ignoreVehicle=null;a.noVehicleHit=false;if(a.motion&&a.motion.dur>1e8)a.motion=null}
+  function cancelEnter(){endLeave();if(enter?.open)call(()=>enter.v.setDoor?.(enter.side,0));enter=null;a.entering=null;a.ignoreVehicle=null;a.noVehicleHit=false;if(a.motion&&a.motion.dur>1e8)a.motion=null}
   function mine(v){return v.owner==='player'||v.owner===a||v.owned}
   function board(v,seat,crime){const hot=crime&&!mine(v)&&!v.stolenBy&&!v.missionCar;if(!a.sitIn(v,seat)){cancelEnter();return false}
     enter=null;a.entering=null;a.ignoreVehicle=null;a.noVehicleHit=false;a.autoAim=a.lock=null;a.lastVehicle=v;if(seat===0){v.engineOn=true;v.locked=false}
@@ -106,34 +106,48 @@ export default function create(G){
       const hop=/^(boat|heli)/.test(v.model||'')&&E.still>.5&&d<REACH+4||E.flip&&E.still>1.1&&d<5; // moored boats sit behind a railing: climb over it
       if(reach||hop||E.still>2.2){if(d>2.6&&!reach&&!hop){cancelEnter();return}
         a.stop();E.phase='open';E.t=0;const occ=E.seat===0?v.driver||v.occupants?.[0]:v.occupants?.[E.seat];E.jack=occ&&occ!==a?occ:null;E.pick=E.smash=!E.jack&&v.locked&&!mine(v);if(E.pick&&(E.pick=!!call(()=>G.shops?.hasTool?.('lockpick'))))E.smash=false; // lockpick: quiet and quicker, spent only when the lock opens
-        E.dur=E.jack?.78:E.smash?.95:E.pick?.6:.06;E.open=true;
-        if(v.controls&&E.seat===0&&E.jack){v.controls.throttle=0;v.controls.brake=1}if(E.jack)a.play('carjack',{loop:false,fade:.1,speed:1.25});else if(E.smash)a.play('Punch_Right',{loop:false,fade:.1,speed:1.1,upper:false});else if(E.pick){a.play('Interact',{loop:false,fade:.1,speed:1.6,upper:true});G.audio?.play?.('lockpick',{pos:v.pos,vol:.5})}if(!E.smash&&!E.pick){call(()=>v.setDoor?.(E.side,1));G.audio?.play?.('door_car',{pos:v.pos})}}
+        E.dur=E.jack?.78:E.smash?.95:E.pick?.6:isBike(v)?.06:.34;E.open=true;
+        if(v.controls&&E.seat===0&&E.jack){v.controls.throttle=0;v.controls.brake=1}if(E.jack)a.play('carjack',{loop:false,fade:.1,speed:1.25});else if(E.smash)a.play('Punch_Right',{loop:false,fade:.1,speed:1.1,upper:false});else if(E.pick){a.play('Interact',{loop:false,fade:.1,speed:1.6,upper:true});G.audio?.play?.('lockpick',{pos:v.pos,vol:.5})}else if(E.dur>.3)a.play('door_handle',{loop:false,fade:.08,speed:1.5,upper:true});if(!E.smash&&!E.pick){call(()=>v.setDoor?.(E.side,1));G.audio?.play?.('door_car',{pos:v.pos})}}
       return}
-    if(E.phase==='open'){a.stop();a.ignoreVehicle=v;a.pos.x=damp(a.pos.x,V.x,9,dt);a.pos.z=damp(a.pos.z,V.z,9,dt);a.face(Math.atan2(v.pos.x-V.x,v.pos.z-V.z));
+    if(E.phase==='open'){a.stop();a.ignoreVehicle=v;a.pos.x=damp(a.pos.x,V.x,9,dt);a.pos.z=damp(a.pos.z,V.z,9,dt);a.face(isBike(v)?Math.atan2(v.pos.x-V.x,v.pos.z-V.z):v.yaw+(E.side?1:-1)*.75);
       if(v.controls&&E.jack)v.controls.brake=1;
       if(E.smash&&!E.did&&E.t>.45){E.did=true;G.audio?.play?.('glass',{pos:v.pos});call(()=>{V2.copy(v.pos);V2.y+=1;G.fx?.glass?.(V2,dirF.set(0,1,0))});call(()=>v.setDoor?.(E.side,1));if(!v.noAlarm){v.alarmUntil=now()+9;const h=call(()=>G.audio?.loop?.('alarm',{pos:v.pos,vol:.7}));if(h){alarm=h;alarmT=now()+7}}report(v,null)}
       if(E.jack&&!E.did&&E.t>.32){E.did=true;const o=E.jack;if(E.seat===0&&!sameSide(o)){/* friendly driver stays */}
         else{call(()=>o.leaveVehicle({side:E.side}));if(v.occupants)v.occupants[E.seat]=undefined;v.driver=null;const nx=Math.sin(Math.atan2(V.x-v.pos.x,V.z-v.pos.z)),nz=Math.cos(Math.atan2(V.x-v.pos.x,V.z-v.pos.z));o.pos.x=V.x+nx*.9+Math.sin(v.yaw)*-.5;o.pos.z=V.z+nz*.9+Math.cos(v.yaw)*-.5;G.collision.resolveCircle(o.pos,.32);if(!o.dead)o.ragdoll({x:nx*3,y:1.6,z:nz*3},2.2);o.jackedBy=a;if(!o.dead)o.say?.(DRIVER[Math.random()*DRIVER.length|0]);G.audio?.play?.('punch',{pos:o.pos});G.bus.emit('stolen',{vehicle:v,jacked:true,driver:o});report(v,o);G.camera?.shake?.(.12)}}
-      if(E.t>=E.dur){E.phase='sit';E.t=0;if(E.pick){call(()=>G.shops.useTool('lockpick'));v.alarm=false;call(()=>v.setDoor?.(E.side,1));G.audio?.play?.('door_car',{pos:v.pos,vol:.4})}if(E.smash||E.pick)v.locked=false;const bk=isBike(v);E.len=bk?.62:.86;a.play(bk?'enter_bike':'enter_car',{loop:false,fade:.12,speed:(bk?.8:1.15)/E.len*.96});E.fx=a.pos.x;E.fz=a.pos.z}
+      if(E.t>=E.dur){E.phase='sit';E.t=0;if(E.pick){call(()=>G.shops.useTool('lockpick'));v.alarm=false;call(()=>v.setDoor?.(E.side,1));G.audio?.play?.('door_car',{pos:v.pos,vol:.4})}if(E.smash||E.pick)v.locked=false;const bk=isBike(v);E.len=bk?.62:1.02;a.play(bk?'enter_bike':'enter_car',{loop:false,hold:true,fade:.14,speed:(bk?.8:1.15)/E.len});E.fx=a.pos.x;E.fz=a.pos.z}
       return}
-    if(E.phase==='sit'){a.stop();a.ignoreVehicle=v;a.face(v.yaw);const k=clamp((E.t/E.len-.3)/.6),e=k*k*(3-2*k),sp=v.seatPos?(v.seatPos(E.seat,V2)||V2):V2.copy(v.pos);
-      door(v,E.side,V);const lift=isBike(v)?0:Math.max(0,sp.y-v.pos.y-.3);a.vel.set(0,0,0);a.motion={p:[new THREE.Vector3(lerp(V.x,sp.x,e),v.pos.y+lift*e,lerp(V.z,sp.z,e))],t:.999,dur:1e9,from:a.pos.clone(),onEnd:null,linear:true};a.motion.from.copy(a.motion.p[0]);
+    if(E.phase==='sit'){a.stop();a.ignoreVehicle=v;a.face(v.yaw);const sp=v.seatPos?(v.seatPos(E.seat,V2)||V2):V2.copy(v.pos);
+      door(v,E.side,V);slide(v,V,sp,E.t/E.len);
       if(E.t>=E.len){a.motion=null;call(()=>v.setDoor?.(E.side,0));const s=E.seat;enter=null;board(v,s,s===0&&!E.did)}}}
+  /** body on its way between the kerb (u=0) and the seat (u=1): forward past the door edge first, then sideways into the car */
+  function slide(v,K,sp,u){const bk=isBike(v),k=clamp((u-.24)/.6),f=clamp((u-.2)/.55),e=k*k*(3-2*k),g=f*f*(3-2*f),lift=bk?0:Math.max(0,sp.y-v.pos.y-.3),s=Math.sin(v.yaw),c=Math.cos(v.yaw),dx=sp.x-K.x,dz=sp.z-K.z,al=(dx*s+dz*c)*(bk?e:g),ac=(dx*c-dz*s)*e;
+    a.vel.set(0,0,0);const p=new THREE.Vector3(K.x+s*al+c*ac,lerp(K.y,v.pos.y+lift,e),K.z+c*al-s*ac);a.motion={p:[p],t:.999,dur:1e9,from:p.clone(),onEnd:null,linear:true};a.pos.copy(p)}
+  /* stepping out: the door opens while the body still sits, then it swings out and the door falls shut behind it */
+  let leave=null;
+  function endLeave(){const L=leave;if(!L)return;leave=null;a.leaving=null;a.noVehicleHit=false;if(a.motion&&a.motion.dur>1e8)a.motion=null;a.ignoreVehicle=L.v;ignT=now()+.35;if(!L.shut)call(()=>L.v.setDoor?.(L.side,0))}
+  function stepLeave(dt){const L=leave,v=L.v;L.t+=dt;if(v.removed||a.isDown||a.dead||a.vehicle){endLeave();return}
+    door(v,L.side,V);V.y=L.to.y;const sp=v.seatPos(L.seat,V2)||V2,u=clamp((L.t-L.wait)/L.len);if(v.controls){v.controls.brake=1;v.controls.throttle=0}
+    if(!L.on&&L.t>=L.wait){L.on=true;a.play('exit_car',{loop:false,fade:0,speed:.9/L.len})}
+    a.ignoreVehicle=v;a.yaw=v.yaw;a.targetYaw=null;slide(v,V,sp,1-u);
+    if(u>.86&&!L.shut){L.shut=true;call(()=>v.setDoor?.(L.side,0))}
+    if(u>=1){a.pos.set(V.x,G.collision.floorAt(V.x,V.z,V.y+.6),V.z);endLeave();a.vel.set(0,0,0);a.grounded=true}}
   const sameSide=o=>o.faction!=='player'&&!o.ally;
   let alarm=null,alarmT=0;
   function report(v,o){if(mine(v)||v.missionCar)return;const was=v.stolenBy;v.stolenBy='player';if(!was)G.state.d.stats.stolen++;if(v.role==='police'&&!o)return;call(()=>G.police?.crime?.('steal_car',{pos:a.pos.clone(),witness:o||null,vehicle:v,amount:o?1:.6}))}
 
   function exitVehicle({instant=false,force=false}={}){if(force)instant=true;const v=a.vehicle;if(!v)return false;const sp=Math.abs(v.speed||0),bail=sp>6.5&&!instant,vx=v.vel?.x||0,vz=v.vel?.z||0,side=a.seat%2;
     if(!instant&&!bail&&sp>2.2){exitT=1.1;return true}       // brake first, then step out
-    exitT=0;v.engineOn=a.seat===0&&!mine(v)?v.engineOn:false;a.leaveVehicle();a.speed=0;call(()=>{v.setDoor?.(side,1);doorV=v;doorS=side;doorT=now()+.7});G.audio?.play?.('door_car',{pos:v.pos});call(()=>G.audio?.radio?.onCar?.(false));
+    exitT=0;v.engineOn=a.seat===0&&!mine(v)?v.engineOn:false;const seat=a.seat;a.leaveVehicle();a.speed=0;call(()=>{v.setDoor?.(side,1);doorV=v;doorS=side;doorT=now()+.7});G.audio?.play?.('door_car',{pos:v.pos});call(()=>G.audio?.radio?.onCar?.(false));
     if(bail){const nx=Math.sin(Math.atan2(a.pos.x-v.pos.x,a.pos.z-v.pos.z)),nz=Math.cos(Math.atan2(a.pos.x-v.pos.x,a.pos.z-v.pos.z));a.ignoreVehicle=v;ignT=now()+1;a.ragdoll({x:vx*.85+nx*2.4,y:2.2,z:vz*.85+nz*2.4});G.actors.hurt(a,clamp((sp-7)*1.7,0,55),{type:'fall',silent:true});G.camera?.shake?.(.35)}
-    else if(!instant&&!isBike(v)){a.yaw=v.yaw;a.object.rotation.set(0,a.yaw,0);a.play('exit_car',{loop:false,fade:0,at:.35,speed:1.5});a.stunUntil=now()+.32}
+    else if(!instant&&!isBike(v)&&v.seatPos&&v.m?.doors?.[side]&&!v.wrecked&&!v.sunk&&door(v,side,V).distanceTo(a.pos)<.5){doorV=null;   // the usual way out is free
+      leave={v,seat,side,to:a.pos.clone(),t:0,wait:.24,len:.86,on:false,shut:false};a.leaving=v;a.noVehicleHit=true;a.yaw=v.yaw;a.object.rotation.set(0,a.yaw,0);a.play('exit_car',{loop:false,hold:true,fade:0,speed:.0001});slide(v,V,v.seatPos(seat,V2)||V2,1)}
     G.bus.emit('exitVehicle',{vehicle:v,bail});return true}
   let doorV=null,doorS=0,doorT=0,ignT=0;
 
   /* ---------------- control loop (runs inside actors.update, so input has no extra frame of lag) ---------------- */
   function brain(_,dt){
     if(a.dead||a.dying)return;const t=now(),d=G.state.d;
+    if(leave){a.aiming=false;stepLeave(dt);return}
     if(!ctl||I.locked){if(!enter)a.stop();else stepEnter(dt);if(!a.vehicle){a.aiming=false}else if(a.seat===0&&!G.vehicles.playerInput&&I.locked&&a.vehicle.controls){a.vehicle.controls.throttle=0;a.vehicle.controls.brake=.6}a.autoAim=null;return}
     if(a.vehicle){inVehicle(dt);return}
     if(enter){if(I.pressed('enter')&&enter.phase==='walk'&&enter.t>.2){cancelEnter();return}stepEnter(dt);a.aiming=false;return}

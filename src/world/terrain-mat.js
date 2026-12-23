@@ -119,10 +119,10 @@ const FRAG=`
   if(kind<1.5||kind>7.5){float hw2=(vP.z-floor(vP.z/64.+.001)*64.)*.5;float LN2=vP.w-floor(vP.w/1024.)*1024.;vec2 mf=kind<1.5?vP.xy-vec2(1.3,-.9):vec2(vP.x-(hw2>7.?-1.1:1.2),vP.y-LN2*.42);float r=length(mf);if(r<.6){float m=cov(r-.38);float g=max(ln(r-.38,.025),ln(fract(mf.x*7.)-.5,.12)*step(r,.32));c=mix(c,vec3(.11,.105,.1)*(1.-.55*g),m);c*=1.-.4*ln(r-.46,.08);paint*=1.-m;}}
 #ifdef DET
   {vec4 q=texture2D(uNoi,w*.0173+.11),r=texture2D(uNoi,w*.19);float a=(q.r-.5)+(r.r-.5)*.035,z=smoothstep(.12,.03,lf0);        // sealed cracks: glossy tar bands wandering over the lane
-   float tar=(1.-smoothstep(.006,.011,abs(a)))*smoothstep(.5-wear*.12,.62-wear*.12,n1.g);
+   float tar=(1.-smoothstep(.0035,.007,abs(a)))*smoothstep(.5-wear*.12,.62-wear*.12,n1.g);
    float hair=(1.-smoothstep(.0012,.004,abs(q.g-.47+(r.g-.5)*.09)))*smoothstep(.42,.6,n1.r+wear*.2);                       // open hairline cracks
    if(kind>7.5){float L=19.+6.*h21(vec2(floor(vP.z),3.)),y=vP.y+(r.r-.5)*.22,k=floor(y/L);float d=abs(y-(k+.5)*L);tar=max(tar,(1.-smoothstep(.025,.04+lf0*.5,d))*step(.35,h21(vec2(k,vP.z))));}
-   tar*=mix(.45,1.,z);c=mix(c,vec3(.022,.022,.024),tar*.82);gDet.g=mix(gDet.g,.42,tar);gDet.ba=mix(gDet.ba,vec2(.5),tar*.8);c*=1.-.6*hair*z;paint*=1.-.7*max(tar,hair*z);}
+   tar*=mix(.45,1.,z);c=mix(c,vec3(.03,.03,.032),tar*.5);gDet.g=mix(gDet.g,.42,tar);gDet.ba=mix(gDet.ba,vec2(.5),tar*.8);c*=1.-.6*hair*z;paint*=1.-.7*max(tar,hair*z);}
 #endif
   float wp=smoothstep(.28,.5,n2.g*.6+n1.r*.4+(.36-wear*.42));wp*=.62+.38*n2.r;paint*=wp;c=mix(c,mix(pc,vec3(.72,.42,.05),clamp(ygr*1.5,0.,1.)),paint*.88);
  }

@@ -12,3 +12,6 @@
 - Boat: passengers on the rear bench touch the bulkhead behind them. Wheel arches of bus and fire engine have visible corners from very close up.
 - `test-police` failed once in a full parallel run (no road block within 60 s at four stars while driving) and passed three times alone; cause unknown.
 - Workshop at the lowest quality tier: no brick relief and no mirror floor.
+- Edges at the lower quality tiers: thin window frames, railings and leaves shimmer while the camera moves (0.19 to 1.87 % of all pixels per frame at tier 1, measured with `qa/flicker.mjs`). FXAA alone does not hide them; not fixed.
+- Balconies in the Neonmeile look like pale boxes; shop pictures are blurry from close up.
+- The map is small compared with large open-world games. Enlarging it is the next big stage and not started.

@@ -73,16 +73,16 @@ export class Anim{
     if(mv<1){sample(B,rig.clip(idle),this.time,true);if(this.ib<1){sample(F2,rig.clip(this.io),this.time,true);mix(B,F2,B,ease(this.ib))}if(this.cw>.01){sample(F2,rig.clip('crouch'),this.time,true);mix(B,B,F2,this.cw)}if(this.aw>.01){ // aiming stance: feet apart, right foot back
         const w=this.aw*(1-this.cw);B[PL]+=.03*w;B[PL+2]+=.12*w;B[PR]-=.04*w;B[PR+2]-=.1*w;B[PB+1]-=.03*w}
       if(v<.35&&L.crouch===false&&turn===0)this.ph+=0}
-    if(mv>0){const W=cyc(rig,'Walk'),R=cyc(rig,'Run'),rw=ease((v-1.9)/1.5)*(1-this.cw);const lw=W.v*W.dur,lr=R.v*R.dur;
-      let sw=Math.sqrt(clamp(v/W.v,.25,2.2)),sr=Math.pow(clamp(v/R.v,.4,3),.62);const len=lw*sw*(1-rw)+lr*sr*rw,s=(sw*(1-rw)+sr*rw)*(1-.3*this.cw);let hz=v/Math.max(.2,len*(1-.3*this.cw));if(turn>0)hz=Math.max(hz,1.1*turn);
+    if(mv>0){const W=cyc(rig,'Walk'),R=cyc(rig,'Run'),rw=ease((v-1.9)/1.5)*(1-this.cw);const C=this.cw>.01?cyc(rig,'crouch_walk'):null,cw=C?this.cw:0,lc=C?C.v*C.dur:0,lw=W.v*W.dur*(1-cw)+lc*cw,lr=R.v*R.dur;
+      let sw=Math.sqrt(clamp(v/(C?W.v*(1-cw)+C.v*cw:W.v),.25,2.2)),sr=Math.pow(clamp(v/R.v,.4,3),.62);const len=lw*sw*(1-rw)+lr*sr*rw,s=sw*(1-rw)+sr*rw;let hz=v/Math.max(.2,len);if(turn>0)hz=Math.max(hz,1.1*turn);
       const p0=this.ph;this.ph+=dt*hz*this.rev;if(this.onStep&&v>.4){if(Math.floor(p0-.06)!==Math.floor(this.ph-.06))this.onStep(0,v);else if(Math.floor(p0+.44)!==Math.floor(this.ph+.44))this.onStep(1,v)}this.ph-=Math.floor(this.ph)>=1000?1000:0;
       const M=mv<1?F3:B,ph=this.ph-Math.floor(this.ph);if(rw<1)sample(M,rig.clip('Walk'),ph*W.dur+W.o,true);if(rw>0){sample(rw<1?F2:M,rig.clip('Run'),ph*R.dur+R.o,true);if(rw<1)mix(M,M,F2,rw)}
+      if(C){sample(F2,rig.clip('crouch_walk'),ph*C.dur+C.o,true);mix(M,M,F2,ease(cw))}
       // stride and direction warp
-      const c=(W.c*(1-rw)+R.c*rw)*.6,th=this.th,py=th*(L.aiming?.45:.62),ca=Math.cos(py),sa=Math.sin(py),ct=Math.cos(th),st=Math.sin(th),k=turn>0&&v<.3?.12:s;
+      const c=(W.c*(1-rw)+R.c*rw)*.6*(1-cw)+(C?C.c*.6*cw:0),th=this.th,py=th*(L.aiming?.45:.62),ca=Math.cos(py),sa=Math.sin(py),ct=Math.cos(th),st=Math.sin(th),k=turn>0&&v<.3?.12:s;
       for(const o of [PL,PR]){const x=M[o]*(1+.25*Math.abs(Math.sin(th-py))),z=(M[o+2]-c/.6)*k;const cc=c*.5;M[o]=x*ca+cc*sa+z*st;M[o+2]=-x*sa+cc*ca+z*ct;M[o+1]=.02+(M[o+1]-.02)*(k<1?.35+.65*k:Math.min(1.12,k))}
       if(py){Q[0]=0;Q[1]=Math.sin(py/2);Q[2]=0;Q[3]=Math.cos(py/2);qmul(M,0,Q,0,M,0);qmul(M,68,Q,0,M,68);qmul(M,80,Q,0,M,80);Q[1]*=-1;const h=Math.sin(-py/6),hc=Math.cos(py/6);Q[4]=0;Q[5]=h;Q[6]=0;Q[7]=hc;for(const j of [2,3,4])qmul(M,j*4,Q,4,M,j*4)}
       if(s>1)M[PB+1]-=(s-1)*.07;
-      if(this.cw>.01){const w=this.cw;M[PB+1]-=.25*w;M[PB+2]-=.03*w;qeuler(Q,0,.3*w,0,0);qmul(M,0,Q,0,M,0);qeuler(Q,0,.12*w,0,0);for(const j of [2,3,4])qmul(M,j*4,M,j*4,Q,0);qeuler(Q,0,-.32*w,0,0);qmul(M,20,M,20,Q,0);qmul(M,24,M,24,Q,0);sample(F2,rig.clip('crouch'),this.time,true);mix(M,M,F2,.6*w,M_ARMS)}
       const inj=L.injured||0;if(inj>0){const d=Math.max(0,Math.sin(ph*TAU+PI*.6));M[PB+1]-=.07*inj*d;qeuler(Q,0,.05*inj,0,-.12*inj*d);qmul(M,0,M,0,Q,0)}
       if(mv<1)mix(B,B,M,mv)}
     }

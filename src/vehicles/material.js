@@ -1,5 +1,5 @@
 // One Phong-based material for every vehicle part. Per-vehicle data lives in a float texture (W texels per row):
-// 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, nDents, decal cell | 5 hx, y0, y1, hz | 6..9 dents xyz+depth | 10 blink left, blink right, plate cell, scratches | 11 windscreen normal y, plane distance, wiper phase, cabin attached (glass dropped)
+// 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, nDents, decal cell | 5 hx, y0, y1, hz | 6..9 dents xyz+depth | 10 blink left, blink right, plate cell, scratches | 11 windscreen normal y, plane distance, wiper phase, cabin attached (glass dropped) | 12 tyre type, door opening z0, z1, open doors (1 left, 2 right)
 // slot 13 = wiper: uv = pivot x, sweep angle; colour rg = pivot y (packed by tools/build-cars.mjs)
 import * as THREE from 'three';import {PROBE_GLSL} from '../render/probe.js';
 export const W=13,ROWS=128,PREVIEW0=112;
@@ -61,6 +61,7 @@ void livery(inout vec3 c,vec3 p,vec3 n,float L){vec3 s2=vd(1).rgb;float hx=vT5.x
 const FM=/*glsl*/`
 {float s=vSlot;vec3 p=vLP.xyz;bdRefl=0.;bdF0=.04;bdSpec=.12;bdShin=18.;bdMetal=0.;vec3 alb=vCol;bdPaint=vT0.rgb;float isP=0.;
  vec3 ln=cross(dFdx(p),dFdy(p));ln/=max(length(ln),1e-12);if(dot(ln,p-vec3(0.,.8,p.z*.8))<0.)ln=-ln;
+ if(vRK.y<.5&&abs(ln.x)>.29&&s!=2.&&s!=6.){vec4 dr=vd(12);if(dr.w>.5&&mod(p.x>0.?dr.w:floor(dr.w*.5),2.)>.5&&p.z>dr.y&&p.z<dr.z&&abs(p.x)>vT5.x*.5&&p.y>vT5.y+.1&&p.y<vT5.z-.07)discard;}   // open door
  bdAO=1.;float ao=vCol.r;
  if(s<.5){vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);bdAO=ao;isP=1.;alb=pc*ao;bdPaint=pc;}
  else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=.22;bdShin=1400.;if(vd(11).w>.5)discard;}

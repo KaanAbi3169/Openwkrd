@@ -79,14 +79,17 @@ const fronts=(L,s,wl)=>{const e=L/2,dx=DOORS[s.door].w/2;return[[-e,-dx],[dx,e]]
 export function frontWall(b){const s=makeSpec(b),v=s.vols[0],n=b._nb[0],out=[];for(const [a,z,m,w] of fronts(v.w,s,n.g>6?s.g:0))bare(out,w,a,z,m);return out}
 /** a place for a painting of about w metres on side k, or null; keeps clear of the downpipe at the left edge */
 function wallSpot(b,k,L,w,R){const c=(b._bare?.[k]||[]).filter(q=>k||q[0]!==b._paint).map(([a,z])=>[max(a,-L/2+.5),min(z,L/2-.15)]).filter(([a,z])=>z-a>1.15);if(!c.length)return null;const [a,z]=R.pick(c),W=min(w,z-a-.1);return[R.range(a+W/2,z-W/2),W]}
+const SLOT=1.8;   // metres
 export const base=(g,sg,b,s,ground)=>{b._bare=[[],[],[],[]];const nb=b._nb;g.seed=b.seed%251;g.room=ROOM[b.kind]||0;g.front=s.fasc?rgb(s.fasc):null;
   const D=DOORS[s.door],main=s.vols[0];
+  s.fill=[];for(const k of [1,3]){const n=nb[k];if(!(n.g>.04&&n.g<SLOT)||main.gar)continue;   // a slot no one could walk through is walled up, set back from both fronts
+    const sg=k===1?1:-1,e=main.x+sg*main.w/2,o=e+sg*n.g/2,y1=min(main.y1,n.h)-.35,z0=main.z-main.d/2+.12,z1=main.z+main.d/2-.12,x0=min(e,o),x1=max(e,o);s.fill.push([x0,x1,z0,z1,y1]);
+    centre(g,b);g.ao(.5,.8).col(s.col).mat(0,W.old,0,0);for(const [za,zb,f] of [[z0,z1,1],[z0,z1,2],[z0,z1,16]])g.box(x0,x1,ground-.4,y1,za,zb,f)}
   for(let vi=0;vi<s.vols.length;vi++){const v=s.vols[vi];
     for(let k=0;k<4;k++){const L=side(g,b,v,k),n=nb[k],blocked=vi===0&&n.g<1.2,tight=vi===0&&n.g<2.4;
       let y=v.y0,vf=round(v.y0/s.fh);
       if(vi===0){ // street level
         const gh=min(s.gh,v.y1),street=n.g>6;let wl=street?s.g:k===2&&n.g>3?s.home?s.g:0:0;const al=street?s.gAlt:0;
-        if(blocked&&n.h>=v.y1-.2)continue;
         g.ao(.62,1).col(s.gcol||s.col).mat(wl,s.wal,0,al);
         if(k===0){const dx=D.w/2;for(const [x0,x1,m,wk] of fronts(L,s,wl)){bare(b._bare[0],wk,x0,x1,m);g.mat(wk,s.wal,0,al);g.face(x0,x1,0,gh,0,x0<0?0:20,0,(x0<0?0:20)+m,1)}
           g.mat(0,s.wal).ao(.95,1).face(-dx,dx,D.h,gh)}

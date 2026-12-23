@@ -1,5 +1,5 @@
 # QA report
-48 scripts in `qa/test-*.mjs`, software rendering, Chromium.
+54 scripts in `qa/test-*.mjs`, software rendering, Chromium.
 - Latest full run (garage, tuning, coupe glass): 47 of 48 clean; `test-police` missed one road block, passed in three repeats (see KNOWN-ISSUES). Afterwards the floor glare of the workshop was reduced (`studio.js`); only garage, tuning, shops-play and economy were repeated after that. Build 46.50 MB, bundle check without findings.
 - Full run (cabins, forks, bus passengers): 47 of 47 clean, with FAIL lines now counted by the exit code. Build 44.57 MB, bundle check without findings.
 - Before that (shoulder camera, night light, foot IK): 45 of 46 clean. `test-heists2` failed once: the game had already sent its own money truck, so the test got no second one; test fixed and repeated. Until now 31 scripts ended with exit 0 even after a FAIL line; `qa/lib.mjs` now turns every FAIL line into a failing exit code. Earlier results were read from the log lines too, not from the exit code alone in every case.
@@ -16,3 +16,6 @@
 - Not tested: real phones, Safari, frame rate, long sessions on a device.
 - Run for PC play and shop fronts: 50 of 51 passed; `test-desktop` timed out on a screenshot while other renders ran, passed alone afterwards. Tab and colour wrapping for the mouse was added during the run; `test-shops-ui`, `test-ui` (menu, hud) and `test-desktop` repeated and passed. Build 46.64 MB, dist check without findings.
 - Run after the laptop crash fixes: 52 of 52 passed (with `test-gpu-guard`). The built game ran a new save in real time without a graphics card and lowered itself to level 0. Build 46.64 MB, dist check without findings.
+- Run for the phone feedback (doors, sneaking, buildings): 52 of 54 passed. `test-police` passed alone. `test-bus` failed in about one of six runs: a person forced out of a bus died at the moment of stepping out and never fled. Whoever leaves a vehicle now cannot be hit by one for 0.9 s; eight of eight repeats passed afterwards, and combat, swim, police and car-door passed again. The direct hit was not caught in a log, so the cause is the most likely one, not a proven one. The full suite was not repeated after this last change.
+- New: `test-car-door` (26 checks on getting in and out of three cars and on sneaking), `test-facades` (9768 rays against all side walls, no open wall, no see-through slot). Before the fix: 939 open walls and 208 slots.
+- `qa/nexus.mjs [phone]` checks the NEXUS studio page with a stand-in for the Claude runtime.

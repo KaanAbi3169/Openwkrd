@@ -33,7 +33,7 @@ export default function create(G){
   const cleanMods=m=>{const o={...(m||{})};if(o.neon===true)o.neon='#22d3ff';return o};
   const proto={
     seatPos(i,out=new THREE.Vector3()){const M=this.M,m=this.m,s=M.seat||(m.seatAt=m.seatAt||driverSeat(M,m));if(M.kind==='bike'&&i>0)return local(this,...(M.pillion||s),out);const r=i>>1;return local(this,i%2?-s[0]:s[0],s[1],s[2]-r*(M.id==='bus'?1.7:.92),out)},
-    doorPos(i,out=new THREE.Vector3()){const s=i%2?-1:1,z=this.m.doorZ-(i>>1)*(this.model==='bus'?1.7:.95),x=(this.hx+(this.M.kind==='bike'?.35:.5))*s,a=Math.sin(this.yaw),c=Math.cos(this.yaw);out.set(this.pos.x+a*z+c*x,this.pos.y,this.pos.z+c*z-a*x);if(this.M.kind!=='boat')out.y=phys.floor(out.x,out.z,this.pos.y+.7);return out},
+    doorPos(i,out=new THREE.Vector3()){const s=i%2?-1:1,z=(this.m.doors?this.m.door[0]-.12:this.m.doorZ)-(i>>1)*(this.model==='bus'?1.7:.95),x=(this.hx+(this.M.kind==='bike'?.35:.5))*s,a=Math.sin(this.yaw),c=Math.cos(this.yaw);out.set(this.pos.x+a*z+c*x,this.pos.y,this.pos.z+c*z-a*x);if(this.M.kind!=='boat')out.y=phys.floor(out.x,out.z,this.pos.y+.7);return out},
     setDoor(i,on){const s=i&1;const w=this.doorT[s];this.doorT[s]=on?1:0;this.doorHold[s]=on?G.time+3.5:0;this.sleep=0;if(w!==this.doorT[s]&&this.camD<40)snd('door_car',this.pos,.55,on?1:.92)},
     openDoor(i=0){this.setDoor(i,1)},closeDoor(i=0){this.setDoor(i,0)},
     honk(t=.5){this.hornT=Math.max(this.hornT,t)},

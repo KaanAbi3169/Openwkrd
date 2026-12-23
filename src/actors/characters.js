@@ -139,7 +139,7 @@ export default function create(G){
   const api={update(){if(!queue||queue.length)warm()},create:l=>new Model(l),randomLook,ITEMS,LOOKS,apply,remove,previewLook,ROOT,rigs,list,material:mat,people,
     /** all playable names */
     clips:()=>[...Object.keys(Rig.defs),...G.assets.rigs.m.animations.map(a=>a.name)],LOOPS,UPPER,
-    init(){for(const s of ['m','f'])for(const c of ['idle','Walk','Run','jump','fall','crouch','drive','fall_back','fall_front','getup_back','getup_front','HitRecieve','Punch_Right','Punch_Left','cower','panic_arms','guard'])rigs[s].clip(c);
+    init(){for(const s of ['m','f'])for(const c of ['idle','Walk','Run','jump','fall','crouch','crouch_walk','drive','fall_back','fall_front','getup_back','getup_front','HitRecieve','Punch_Right','Punch_Left','cower','panic_arms','guard'])rigs[s].clip(c);
       if(G.interiors)G.bus.on('interiorEnter',()=>{for(const m of list)m.outdoor=0});G.bus.on('interiorExit',()=>{for(const m of list)m.outdoor=1})}};
   return api;
 }

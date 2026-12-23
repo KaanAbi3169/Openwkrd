@@ -50,7 +50,7 @@ export default function create(G){
     sun.target.position.copy(f);sun.position.copy(f).addScaledVector(L.dir,380);sun.target.updateMatrixWorld();return true}
 
   /* ---- grade, flash, hurt ---- */
-  const g={sat:1,con:1,vig:.26,tint:[1,1,1]},flashC=new THREE.Color(),fl={a:0,k:3};let gName='normal',gTo=GRADES.normal,gK=4,hurt=0,cssOn=false,overlay=null;
+  const g={sat:.96,con:1.05,vig:.28,tint:[1,1,1]},flashC=new THREE.Color(),fl={a:0,k:3};let gName='normal',gTo=GRADES.normal,gK=4,hurt=0,cssOn=false,overlay=null;
   function css(){const on=!T.post&&gName!=='normal';if(on!==cssOn||on){cssOn=on;G.canvas.style.filter=on?`saturate(${gTo.sat}) contrast(${gTo.con}) brightness(${(gTo.tint[0]+gTo.tint[1]+gTo.tint[2])/3})`:''}}
   function soft(){ // tier 0 has no post pass: one DOM layer replaces flash and hurt vignette
     const a=T.post?0:Math.max(fl.a,0),h=T.post?0:post.U.hurt.value;if(!overlay){if(a<.01&&h<.01)return;overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0';G.canvas.after(overlay)}
@@ -100,6 +100,6 @@ export default function create(G){
     flash(color='#fff',strength=.8,secs=.45){flashC.set(color);fl.a=clamp(strength);fl.k=1/Math.max(.05,secs)},
     hurt(v=.5){hurt=Math.max(hurt,clamp(v))},
     grade(name=null,secs=.7){gName=GRADES[name]?name:'normal';gTo=GRADES[gName];gK=secs>0?3/secs:1e4;css()},
-    get lost(){return lost}};
+    get hdr(){return T.post&&post.hdr},get lost(){return lost}};
   setQuality(forced!=null?forced:G.state.d.settings.quality,false);if(forced!=null){quality.auto=aq.auto=false}
   return api}

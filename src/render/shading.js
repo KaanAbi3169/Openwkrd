@@ -13,7 +13,7 @@ uniform vec4 bdFogSun;uniform vec3 bdFogCol;
 vec3 bdFogColor(vec3 base,vec3 dir){float s=max(dot(dir,bdFogSun.xyz),0.);float s2=s*s;float s8=s2*s2;s8*=s8;return base+bdFogCol*(s2*.22+s8*.78);}`;
 export const TONE_GLSL=/*glsl*/`
 vec3 bdTone(vec3 c){c=max(c,vec3(0.));c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
- float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.1);c*=mix(vec3(.975,1.,1.035),vec3(1.035,1.,.95),smoothstep(0.,.75,l));return clamp(c,0.,1.);}`;
+ float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.97);c*=mix(vec3(.975,1.,1.035),vec3(1.035,1.,.95),smoothstep(0.,.75,l));return clamp(c,0.,1.);}`;
 let done=false;
 export function patchShading(){
   if(done)return;done=true;const C=THREE.ShaderChunk;

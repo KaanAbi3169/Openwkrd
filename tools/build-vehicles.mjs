@@ -1,5 +1,5 @@
-// Extra vehicles (vans, bus, trucks, bikes, boat, helicopter …) -> assets/vehicles.{glb,json,webp}
-// usage: node tools/build-vehicles.mjs     Sources (CC-BY, see docs/CREDITS.md): raw/sfdl/{vehpack,moto,moto2,md500,boat3}.glb
+// Bikes, boat, helicopter (cars: tools/build-cars.mjs) -> assets/vehicles.{glb,json,webp}
+// usage: node tools/build-vehicles.mjs     Sources (CC-BY, see docs/CREDITS.md): raw/sfdl/{moto,moto2,md500,boat3}.glb
 // _slot: 0 body (cars atlas) 1 glass 5 emergency light 8 vertex-colour lamp 10 textured (vehicles.webp: blue hues = paint, warm hues = paint2) 11 paint2
 // UV of slots 0/11 point at the pure-paint / pure-white texel of cars.webp. Forward +Z, origin on the ground (boat: water line) between the axles.
 import {NodeIO,Document} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';
@@ -24,22 +24,6 @@ function weld(S){const m=new Map(),R=new Soup(),r=[];for(let i=0;i<S.count;i++){
 function tris(node,cb){const M=node.getWorldMatrix(),mm=(v,w)=>[0,1,2].map(k=>M[k]*v[0]+M[4+k]*v[1]+M[8+k]*v[2]+M[12+k]*w);for(const pr of node.getMesh().listPrimitives()){const A=pr.getAttribute('POSITION'),N=pr.getAttribute('NORMAL'),U=pr.getAttribute('TEXCOORD_0'),I=pr.getIndices(),n=I?I.getCount():A.getCount();for(let i=0;i<n;i+=3)cb([0,1,2].map(k=>{const j=I?I.getScalar(i+k):i+k;return{p:mm(A.getElement(j,[]),1),n:nrm(mm(N.getElement(j,[]),0)),uv:U?U.getElement(j,[]):[0,0]}}),pr.getMaterial())}}
 const push=(S,T,uvf,c,s)=>S.i.push(...T.map(v=>S.v(v.p,v.n,uvf(v.uv),c,s)));
 function finish(id,S,{wheels,wheelR,ratio=.35,err=.03,extra={}}){S=weld(S);const [a,b]=S.bb();emit('car_'+id,S);const L=weld(lo(S,ratio,err));emit('car_'+id+'_lo',L);meta[id]={min:a.map(f3),max:b.map(f3),wheelR:f3(wheelR||0),wheels:(wheels||[]).map(w=>w.map(f3)),tris:S.i.length/3,lo:L.i.length/3,...extra}}
-
-/* ---- rgsdev pack: flat coloured ---- */
-{const d=await io.read('raw/sfdl/vehpack.glb');const all=d.getRoot().listNodes();
- const V={van:['Van',.92,/dark_blue/],ambulance:['Ambulance',.92,/white/],truck:['Truck',.92,/dark_green/],bus:['Bus',.86,/light_blue/],limo:['Limousine',.82,/black/],monster:['Monster Truck',.95,/light_blue/],firetruck:['Firetruck',.92,/red/],muscle:['Muscle',.82,/./],roadster:['Roadster',.8,/body_blue/]};
- for(const [id,[nm,sc,paintRe]] of Object.entries(V)){const root=all.find(n=>n.getName()===nm);const S=new Soup();const W=all.filter(n=>n.getName().startsWith(nm+' wheel')&&!n.getName().endsWith('_0'));
-  const wl=W.map(w=>{const a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];w.traverse(n=>{if(n.getMesh())tris(n,T=>T.forEach(v=>v.p.forEach((x,k)=>{a[k]=Math.min(a[k],x);b[k]=Math.max(b[k],x)})))});return{c:a.map((x,k)=>(x+b[k])/2),r:(b[1]-a[1])/2,w:b[0]-a[0]}});
-  const cx=wl.reduce((s,w)=>s+w.c[0],0)/wl.length,zs=wl.map(w=>w.c[2]),cz=(Math.min(...zs)+Math.max(...zs))/2;
-  const big={n:0};if(id==='muscle'){const cnt={};root.listChildren().forEach(n=>{const m=n.getMesh()?.listPrimitives()[0];if(m)cnt[m.getMaterial().getName()]=m.getIndices().getCount()});big.n=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0]}
-  root.listChildren().forEach(n=>{if(!n.getMesh())return;tris(n,(T,m)=>{const k=m.getName(),c=m.getBaseColorFactor();let s=0,uv=WHITE,cc=c;
-    if(/window/.test(k)){s=1;cc=[.03,.035,.045]}else if(/headlight/.test(k)){s=8;cc=[.95,.93,.85]}else if(/rear_light/.test(k)){s=8;cc=[.6,.02,.02]}else if(/siren/.test(k)){s=5;cc=[.05,.1,.8]}
-    else if(id==='muscle'?k===big.n:paintRe.test(k)){uv=PAINT;cc=[1,1,1]}else if(/black/.test(k))cc=[.018,.018,.02];else if(id==='muscle'&&!/white/.test(k)){s=11;uv=PAINT;cc=[1,1,1]}
-    if(id==='firetruck'&&/body_grey/.test(k))cc=[.5,.53,.58];push(S,T,()=>uv,col(cc),s)})});
-  S.map(p=>[(p[0]-cx)*sc,p[1]*sc,(p[2]-cz)*sc]);let wheels=wl.map(w=>[(w.c[0]-cx)*sc,w.r*sc,(w.c[2]-cz)*sc]);
-  if(id==='truck'){const cut=.45,sh=2.3;const sft=p=>p[2]<cut?[p[0],p[1],p[2]-sh]:p;S.map(sft);wheels=wheels.map(sft);S.box([-1.16,1.02,-4.55],[1.16,3.3,.42],PAINT,[255,255,255,255],11);S.box([-1.18,.9,-4.57],[1.18,1.02,.42],WHITE,[14,14,15,255],0);for(const sg of [-1,1])S.box([sg>0?.72:-1,.62,-4.62],[sg>0?1:-.72,.74,-4.56],WHITE,[153,5,5,255],8);
-    const zz=wheels.map(w=>w[2]),c2=(Math.min(...zz)+Math.max(...zz))/2;S.map(p=>[p[0],p[1],p[2]-c2]);wheels.forEach(w=>w[2]-=c2)}
-  wheels.sort((a,b)=>b[2]-a[2]||b[0]-a[0]);finish(id,S,{wheels,wheelR:wl[0].r*sc,extra:{wheelW:f3(wl[0].w*sc)}})}}
 
 /* ---- textured: bikes, heli, boat -> own 1024 atlas ---- */
 const tiles=[];const tile=(x,y)=>([u,v])=>{u-=Math.floor(u);v-=Math.floor(v);return[(x+1.5+u*509)/1024,(y+1.5+v*509)/1024]};

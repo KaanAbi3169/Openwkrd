@@ -25,9 +25,9 @@ vec3 transformed=vec3(position);vLP=vec4(position,0.);
 if(vT4.z>.5&&(rk.y<.5||rk.y>2.5)){float dn=0.;for(int i=0;i<4;i++){if(float(i)>=vT4.z)break;vec4 d=vd(vr,6+i);vec3 q=position-d.xyz;float w=d.w*(1.-smoothstep(0.,1.15,length(q*vec3(1.,1.25,1.))));if(w>0.){vec3 dir=normalize(vec3(-d.x*vT5.w/vT5.x*.6,-.12,-d.z*.6)+vec3(0.,0.,1e-4));float n=sin(position.x*13.+position.y*9.)*sin(position.z*11.+position.y*15.);transformed+=dir*w*(1.+n*.45);dn+=w;}}vLP.w=min(dn*3.,1.);}
 `;
 const FP=/*glsl*/`
-uniform highp sampler2D uVeh;uniform sampler2D uAtlas;uniform sampler2D uAtlas2;uniform sampler2D uDecal;uniform samplerCube uEnv;uniform float uEnvOn;uniform float uT;uniform float uNight;uniform float uWet;uniform vec3 uSkyTop;uniform vec3 uSkyHor;uniform vec3 uGnd;
+uniform highp sampler2D uVeh;uniform sampler2D uAtlas;uniform sampler2D uAtlasM;uniform sampler2D uAtlas2;uniform sampler2D uDecal;uniform samplerCube uEnv;uniform float uEnvOn;uniform float uT;uniform float uNight;uniform float uWet;uniform vec3 uSkyTop;uniform vec3 uSkyHor;uniform vec3 uGnd;
 flat varying vec4 vT0;flat varying vec4 vT4;flat varying vec4 vT5;flat varying vec2 vRK;varying vec4 vLP;varying vec3 vCol;flat varying float vSlot;varying vec2 vTx;
-float bdRefl,bdF0,bdSpec,bdShin,bdMetal;vec3 bdPaint;
+float bdAO,bdRefl,bdF0,bdSpec,bdShin,bdMetal;vec3 bdPaint;
 vec4 vd(int i){return texelFetch(uVeh,ivec2(i,int(vRK.x+.5)),0);}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -37,7 +37,7 @@ float inR(vec2 u){vec2 a=step(vec2(0.),u)*step(u,vec2(1.));return a.x*a.y;}
 vec3 envC(vec3 d,vec3 w){vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(d.y,0.,1.),.55));
  if(uEnvOn>.5)sky=mix(sky,texture(uEnv,d).rgb,.75);
  float a=atan(d.x,d.z)*3.4+(w.x*d.z-w.z*d.x)*.035;float c=floor(a),f=fract(a);float h=mix(.06,.34,h21(vec2(c,7.)));h=mix(h,mix(.06,.34,h21(vec2(c+1.,7.))),smoothstep(.93,1.,f));
- float b=smoothstep(h+.02,h-.02,d.y)*step(-.02,d.y);vec3 bl=uSkyHor*.32+vec3(.012);float wn=step(.55,h21(vec2(floor(a*7.),floor(d.y*42.))))*uNight;bl+=wn*vec3(.9,.62,.3)*.7;
+ float b=smoothstep(h+.02,h-.02,d.y)*step(-.02,d.y);vec3 bl=uSkyHor*.32+vec3(.012);vec2 wu=vec2(a*7.,d.y*42.),wf=abs(fract(wu)-.5);float wa=max(fwidth(d.x)+fwidth(d.z),fwidth(d.y)*2.)*20.;float wn=step(.6,h21(floor(wu)))*smoothstep(.42,.28,wf.x)*smoothstep(.42,.28,wf.y);bl+=mix(wn,.16,smoothstep(.25,.9,wa))*uNight*vec3(.85,.62,.36)*.42;
  vec3 g=uGnd*(.75+.25*vn(w.xz*.7+d.xz*3.));vec3 r=mix(sky,bl,b);return mix(g,r,smoothstep(-.05,.02,d.y));}
 void livery(inout vec3 c,vec3 p,vec3 n,float L){vec3 s2=vd(1).rgb;float hx=vT5.x,y0=vT5.y,y1=vT5.z,hz=vT5.w,H=y1-y0;float side=step(.45,abs(n.x)),sx=p.x>0.?1.:-1.,top=step(.6,n.y);float v=(p.y-y0)/H,u=p.z/hz;
  if(L<1.5){float b=step(.36,v)*step(v,.62)*side;vec3 blue=vec3(.01,.09,.42);c=mix(c,blue,b);float g=step(.3,v)*step(v,.36)*side;c=mix(c,vec3(.55,.85,.02),g);
@@ -57,18 +57,23 @@ void livery(inout vec3 c,vec3 p,vec3 n,float L){vec3 s2=vd(1).rgb;float hx=vT5.x
 const FM=/*glsl*/`
 {float s=vSlot;vec3 p=vLP.xyz;bdRefl=0.;bdF0=.04;bdSpec=.12;bdShin=18.;bdMetal=0.;vec3 alb=vCol;bdPaint=vT0.rgb;float isP=0.;
  vec3 ln=cross(dFdx(p),dFdy(p));ln/=max(length(ln),1e-12);if(dot(ln,p-vec3(0.,.8,p.z*.8))<0.)ln=-ln;
- if(s<.5){vec3 t=texture2D(uAtlas,vTx).rgb;vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);isP=t.g;alb=mix(t.r*vCol,t.r*pc*vCol,t.g);bdPaint=pc;bdMetal=(1.-t.g)*t.b;}
- else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdRefl=.95;bdF0=.13;bdSpec=1.;bdShin=220.;}
- else if(s<2.5||s>7.5&&s<8.5){vec3 t=s<2.5?texture2D(uAtlas,vTx).rgb:vCol;alb=t*(s<2.5?.8:.4);bdRefl=.5;bdF0=.08;bdSpec=.8;bdShin=120.;vec4 l=vd(3),b=vd(10);float warm=step(t.b*2.2,t.r)*step(.12,t.r),red=step(t.g*2.6,t.r)*step(.12,t.r)*step(p.z,0.),org=(1.-red)*warm,wh=(1.-red)*(1.-org);float lum=dot(t,vec3(.34));vec3 e=vec3(0.);
-  if(p.z>0.)e+=wh*l.x*vec3(1.,.93,.78)*(1.2+lum*5.);else e+=wh*l.z*(1.+lum*2.);
-  e+=red*vec3(1.,.035,.02)*(l.x*.5+l.y*2.6)*(.6+lum*3.);e+=org*vec3(1.,.36,.02)*(p.x>0.?b.x:b.y)*3.;totalEmissiveRadiance+=e*(1.-vT4.y);}
- else if(s<3.5){vec3 t=texture2D(uAtlas,vTx).rgb;vec4 r=vd(2);float m=smoothstep(.035,.09,t.r);alb=mix(vec3(.018)+t.r*.5,t.r*r.rgb*1.9,m);bdRefl=m*.55;bdF0=.25;bdMetal=m*.7;bdPaint=r.rgb;bdSpec=m*.8+.03;bdShin=mix(8.,70.,m);}
- else if(s<5.5){float a=vd(3).a;alb=vCol*.5;bdRefl=.6;bdF0=.06;bdSpec=1.;bdShin=120.;float ph=fract(uT*1.55+(p.x>0.?.5:0.));float f=step(ph,.42)*step(.35,fract(ph*7.15));totalEmissiveRadiance+=vec3(.05,.22,1.)*a*(f*9.+.4);}
+ bdAO=1.;float ao=vCol.r;
+ if(s<.5){vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);bdAO=ao;isP=1.;alb=pc*ao;bdPaint=pc;}
+ else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=1.;bdShin=220.;}
+ else if(s>7.5&&s<8.5||s>19.5&&s<23.5){bool tx=s>19.;vec3 t=tx?texture2D(uAtlas,vTx).rgb:vCol;alb=t*(tx?1.1:.4);bdAO=tx?.35+.65*ao:1.;bdRefl=.55;bdF0=.07;bdSpec=.9;bdShin=140.;vec4 l=vd(3),b=vd(10);float lum=dot(t,vec3(.34));float bl=p.x>0.?b.x:b.y;vec3 e=vec3(0.);
+  float warm=step(t.b*2.2,t.r)*step(.12,t.r),red=step(t.g*2.6,t.r)*step(.06,t.r)*step(p.z,0.),org=(1.-red)*warm,wh=(1.-red)*(1.-org);
+  if(s>22.5)e=vec3(1.,.36,.02)*bl*(1.+lum*4.);else if(s>21.5)e=vec3(l.z*(.8+lum*3.));else if(s>19.5&&s<20.5)e=l.x*vec3(1.,.95,.85)*(.55+lum*5.);
+  else{if(p.z>0.)e+=wh*l.x*vec3(1.,.95,.85)*(1.+lum*5.);else e+=wh*l.z*(.4+lum*2.);
+  e+=red*vec3(1.,.035,.02)*(l.x*.45+l.y*2.6)*(.35+lum*4.);e+=org*vec3(1.,.36,.02)*bl*3.;}totalEmissiveRadiance+=e*(1.-vT4.y);}
+ else if(s<3.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;vec4 r=vd(2);float m=smoothstep(.35,.75,k.b)*smoothstep(.04,.2,t.r),disc=step(length((vTx-vec2(.3672,.1592))*vec2(1.,1.)),.046);bdAO=ao;alb=mix(t*1.15+.004,mix(t.r*r.rgb*1.7,t,disc),m)*ao;bdRefl=mix(.12*(1.-k.g),.95,m);bdF0=mix(.04,.45,m);bdMetal=m*.85;bdPaint=mix(r.rgb,vec3(.6),disc);bdSpec=m*.9+.05;bdShin=mix(10.,60.,m);}
+ else if(s<5.5){float a=vd(3).a;alb=(vCol.b-vCol.r<.1?vCol*vec3(.03,.1,.75):vCol)*.5;bdRefl=.6;bdF0=.06;bdSpec=1.;bdShin=120.;float ph=fract(uT*1.55+(p.x>0.?.5:0.));float f=step(ph,.42)*step(.35,fract(ph*7.15));totalEmissiveRadiance+=vec3(.05,.22,1.)*a*(f*9.+.4);}
  else if(s<6.5){float c=vd(10).z;vec2 o=vec2(mod(c,8.),floor(c*.125));alb=texture2D(uDecal,(o*vec2(128.,32.)+vec2(1.)+vTx*vec2(126.,30.))/1024.+vec2(0.,.5)).rgb;bdRefl=.1;}
  else if(s<7.5){alb=vCol*.6;totalEmissiveRadiance+=vCol*(.12+uNight*1.3)*(1.-vT4.y);bdRefl=.2;}
  else if(s<9.5){if(decal(1.,vTx).a<.5)discard;alb=vec3(.01);}
  else if(s<10.5){vec3 t=texture2D(uAtlas2,vTx).rgb;float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b));float sat=(mx-mn)/max(mx,.02);float k=smoothstep(.35,.6,sat)*smoothstep(.02,.06,mx);vec3 pc=t.r>t.b?vd(1).rgb:vT0.rgb;alb=mix(t,pc*min(mx*1.7,1.1),k);isP=k;bdPaint=pc;bdRefl=.25*(1.-k);bdMetal=(1.-k)*smoothstep(.12,.4,mx)*.4;if(vRK.y>.5&&vRK.y<1.5)alb=mix(t*.6,vec3(mx)*vd(2).rgb*2.,smoothstep(.08,.2,mx));}
  else if(s<11.5){vec3 pc=vd(1).rgb;float L=vd(1).a;if(L>3.5&&L<4.5)livery(pc,p,ln,L);alb=pc*vCol;isP=1.;bdPaint=pc;}
+ else if(s>13.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;bdAO=ao;float mt=k.b;if(s>23.5){float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b)),q=smoothstep(.45,.75,(mx-mn)/max(mx,.02))*smoothstep(.02,.07,mx);vec3 pc=t.b>t.r?vd(1).rgb:vT0.rgb;t=mix(t,pc*min(mx*(vTx.y<.5?1.65:1.1),1.05),q);isP=q;bdPaint=mix(t,pc,q);mt*=1.-q;}else bdPaint=t;
+  alb=t*ao;float gl=1.-k.g;bdMetal=mt*.85;bdRefl=gl*gl*.9+mt*.3;bdF0=mix(.04,.5,mt);bdSpec=gl*.7+.04;bdShin=mix(8.,140.,gl*gl);}
  float fin=vT0.a;
  if(isP>.01){float R=fin<.5?.9:fin<1.5?.07:fin<2.5?.85:1.;bdRefl=mix(bdRefl,R,isP);bdF0=mix(bdF0,fin<.5?.055:fin<1.5?.03:fin<2.5?.2:.12,isP);bdMetal=mix(bdMetal,fin<1.5?0.:fin<2.5?.6:.35,isP);bdSpec=mix(bdSpec,fin>.5&&fin<1.5?.1:1.1,isP);bdShin=mix(bdShin,fin>.5&&fin<1.5?9.:150.,isP);
   if(fin>1.5&&fin<2.5)alb*=.86+.28*vn(p.zy*90.+p.x*70.);}
@@ -84,14 +89,14 @@ if(vLP.w>.01){vec3 q=vLP.xyz*9.;normal=normalize(normal+(vec3(vn(q.zy+3.),vn(q.x
 const FE=/*glsl*/`
 {vec3 V=normalize(vViewPosition);vec3 Rw=inverseTransformDirection(reflect(-V,normal),viewMatrix);float nv=clamp(dot(normal,V),0.,1.);float fr=bdF0+(1.-bdF0)*pow(1.-nv,5.);vec3 wp=(-vViewPosition)*mat3(viewMatrix)+cameraPosition;vec3 e=envC(Rw,wp);
  vec3 tint=mix(vec3(1.),bdPaint*1.6,bdMetal);if(vT0.a>2.5&&vSlot<.5)tint=mix(tint,bdPaint.gbr*1.8+.1,(1.-nv)*.8);
- outgoingLight+=e*tint*bdRefl*(fr+bdMetal*.28);}
+ outgoingLight+=e*tint*bdRefl*(fr+bdMetal*.28)*bdAO*bdAO;}
 `;
 export function makeMaterial(G,U){
   const m=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:80});m.name='vehicle';
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,m.userData.u||{});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 vcol;\n').replace('#include <batching_pars_vertex>','#include <batching_pars_vertex>\n'+VP).replace('#include <color_vertex>',VC).replace('#include <begin_vertex>',VB);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vViewPosition;\n'+FP).replace('#include <map_fragment>',FM).replace('#include <color_fragment>','').replace('#include <normal_fragment_maps>',FN).replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularColor=vec3(.05+bdF0)*bdSpec;material.specularShininess=bdShin;').replace('#include <envmap_fragment>',FE).replace('#include <specularmap_fragment>','float specularStrength=1.;').replace('#include <lights_phong_pars_fragment>',THREE.ShaderChunk.lights_phong_pars_fragment.replace('varying vec3 vViewPosition;',''))};
-  m.customProgramCacheKey=()=>'vehicle1';return m}
+  m.customProgramCacheKey=()=>'vehicle2';return m}
 
 /* ---- decals: 16 text cells 512x64 (top half) and 128 plate cells 128x32 (bottom half) ---- */
 const LET='ABCDEFGHKLMNPRSTUVWXYZ';

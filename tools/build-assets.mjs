@@ -1,5 +1,5 @@
 // Turns raw CC0 / CC-BY packs (raw/packs, raw/sfdl) into compact, draw-call-friendly game assets.
-// usage: node tools/build-assets.mjs [chars|cars|packs|<pack name>]   (no args = everything)
+// usage: node tools/build-assets.mjs [chars|packs|<pack name>]   (no args = everything)
 import {NodeIO,Document} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {weld,simplifyPrimitive,prune,dedup} from '@gltf-transform/functions';
@@ -97,60 +97,6 @@ async function chars(){
   await save(doc,'chars.glb');fs.writeFileSync(OUT+'chars.json',JSON.stringify(meta));
 }
 
-/* ---------- cars (Generic passenger car pack, CC-BY comrade1280) ---------- */
-const CARS=['Compact Body','Coupe Body','Hatchback Body','minivan body','Offroad Body','Pickup Body','Sedan Body','Sport body','SUV Body','Wagon Body'];
-async function cars(){
-  const d=await io.read('raw/sfdl/carpack.glb'),r=d.getRoot();const doc=new Document(),scene=doc.createScene(),meta={};
-  const AT=2048,tiles=[];let bi=0,wi=0;const wheelTile=new Map(),bodyTile=new Map();
-  const place=(x,y,s,buf)=>tiles.push({left:x,top:y,input:buf});
-  const raw=async(t,s)=>{const {data,info}=await sharp(t.getImage()).resize(s,s).removeAlpha().raw().toBuffer({resolveWithObject:true});return data};
-  const maskTile=async(m,s)=>{ // R=shade G=paint mask B=metal
-    const a=await raw(m.getBaseColorTexture(),s),b=await raw(m.getMetallicRoughnessTexture(),s);const hist=new Map();
-    for(let i=0;i<b.length;i+=3){const L=Math.max(a[i],a[i+1],a[i+2]);if(L<14)continue;const k=(b[i]>>4)+','+(b[i+1]>>4)+','+(b[i+2]>>4);hist.set(k,(hist.get(k)||0)+1)}
-    const dom=[...hist].sort((x,y)=>y[1]-x[1])[0][0].split(',').map(x=>x*16+8);const lum=[];
-    const isP=i=>Math.abs(b[i]-dom[0])+Math.abs(b[i+1]-dom[1])+Math.abs(b[i+2]-dom[2])<60;
-    for(let i=0;i<a.length;i+=3)if(isP(i))lum.push(Math.max(a[i],a[i+1],a[i+2]));lum.sort((x,y)=>x-y);const top=lum[Math.floor(lum.length*.9)]||255;
-    const o=Buffer.alloc(a.length);for(let i=0;i<a.length;i+=3){const L=Math.max(a[i],a[i+1],a[i+2]);const p=isP(i);o[i]=p?Math.min(255,L/top*235):Math.min(255,(a[i]*.3+a[i+1]*.59+a[i+2]*.11));o[i+1]=p?255:0;o[i+2]=b[i+2]}
-    return sharp(o,{raw:{width:s,height:s,channels:3}}).png().toBuffer()};
-  const nodes=r.listNodes();const wheels=nodes.filter(n=>/^Wheel_/.test(n.getName())&&n.listChildren().length);
-  // atlas: 3x4 grid of 512 (body tiles 0..9), tile 10 split into 256 wheels, tile 11 -> more wheels, optics at row 3
-  const pos=i=>[(i%4)*512,Math.floor(i/4)*512];let wc=0;const wpos=i=>[(i%8)*256,1536+Math.floor(i/8)*256];
-  const optT=nodes.find(n=>/Optics/.test(n.getName())).getMesh().listPrimitives()[0].getMaterial().getBaseColorTexture();
-  place(1024,1024,512,await sharp(optT.getImage()).resize(512,512).removeAlpha().png().toBuffer());
-  const uvT=(x,y,s)=>([u,v])=>{u=u-Math.floor(u);v=v-Math.floor(v);const pad=1.5;return[(x+pad+u*(s-2*pad))/AT,(y+pad+v*(s-2*pad))/AT]};
-  // white texel tile for vertex coloured vehicles at (1536..,1024)
-  place(1536,1024,64,await sharp({create:{width:64,height:64,channels:3,background:'#ff0000'}}).png().toBuffer());
-  place(1600,1024,64,await sharp({create:{width:64,height:64,channels:3,background:'#ffff00'}}).png().toBuffer());
-  for(let ci=0;ci<CARS.length;ci++){
-    const id=CARS[ci].split(' ')[0].toLowerCase(),node=nodes.find(n=>n.getName()===CARS[ci]);const [tx,ty]=pos(ci);
-    const c=node.getWorldTranslation();const near=wheels.map(w=>({w,t:w.getWorldTranslation()})).sort((a,b)=>Math.hypot(a.t[0]-c[0],a.t[2]-c[2])-Math.hypot(b.t[0]-c[0],b.t[2]-c[2])).slice(0,4);
-    // derive forward axis from wheel rectangle (long side)
-    const w0=near[0].t,ds=near.slice(1).map(x=>({x,d:Math.hypot(x.t[0]-w0[0],x.t[2]-w0[2])})).sort((a,b)=>a.d-b.d);
-    let fw=nrm([ds[1].x.t[0]-w0[0],0,ds[1].x.t[2]-w0[2]]);
-    // pick sign with optics: headlights are the bright texels -> use average of optics verts whose texture is bright & grey
-    const op=nodes.find(n=>n.getName()===CARS[ci]+'_Optics_0'),opr=op.getMesh().listPrimitives()[0],om=op.getWorldMatrix();const od=await sharp(optT.getImage()).resize(256,256).removeAlpha().raw().toBuffer();
-    const front=[0,0,0],back=[0,0,0];let nf=0,nb=0;{const P=opr.getAttribute('POSITION'),U=opr.getAttribute('TEXCOORD_0');for(let i=0;i<P.getCount();i++){const u=U.getElement(i,[]),p=mul(om,P.getElement(i,[]));let x=((u[0]%1)+1)%1*255|0,y=((u[1]%1)+1)%1*255|0;const q=(y*256+x)*3;const red=od[q]>od[q+2]+60;if(red){back[0]+=p[0];back[2]+=p[2];nb++}else{front[0]+=p[0];front[2]+=p[2];nf++}}}
-    const fdir=[front[0]/nf-back[0]/nb,0,front[2]/nf-back[2]/nb];if(fdir[0]*fw[0]+fdir[2]*fw[2]<0)fw=fw.map(x=>-x);
-    const cx=near.reduce((a,n)=>a+n.t[0],0)/4,cz=near.reduce((a,n)=>a+n.t[2],0)/4;
-    // world -> car local (+Z forward, +X left (=right-handed y-up), origin at wheel centre on ground)
-    const toL=m=>{const rx=fw[2],rz=-fw[0];const A=[rx,0,fw[0],0, 0,1,0,0, rz,0,fw[2],0, 0,0,0,1];const T=[1,0,0,0,0,1,0,0,0,0,1,0,-cx,0,-cz,1];return mm(A,mm(T,m))};
-    const S=new Soup();const add=(suffix,slot,uvFn,color)=>{const n=nodes.find(n=>n.getName()===CARS[ci]+suffix);for(const pr of n.getMesh().listPrimitives())readPrim(S,pr,toL(n.getWorldMatrix()),{slot,uvFn,color})};
-    const bm=nodes.find(n=>n.getName()===CARS[ci]+'_Body_0').getMesh().listPrimitives()[0].getMaterial();place(tx,ty,512,await maskTile(bm,512));
-    add('_Body_0',0,uvT(tx,ty,512));add('_Glass_0',1,()=>[1568/AT,1056/AT],[.03,.035,.045,1]);add('_Optics_0',2,uvT(1024,1024,512));
-    toMesh(doc,'car_'+id,S,scene,{uv:true,color:true,slot:true});const L=lo(S,.3,.03,{keepUV:true});toMesh(doc,'car_'+id+'_lo',L,scene,{uv:true,color:true,slot:true});
-    // wheel (recentred, axle along X, outer face +X)
-    const wn=near[0].w,wmesh=wn.listChildren()[0],wmat=wmesh.getMesh().listPrimitives()[0].getMaterial(),wt=wmat.getBaseColorTexture();
-    if(!wheelTile.has(wt)){const [x,y]=wpos(wc);wheelTile.set(wt,[x,y,wc++]);place(x,y,256,await sharp(wt.getImage()).resize(256,256).removeAlpha().greyscale().toColourspace('srgb').png().toBuffer())}
-    const [wx,wy,wIdx]=wheelTile.get(wt);const W=new Soup();const L0=near.map(n=>{const m=toL(n.w.getWorldMatrix());return{p:[m[12],m[13],m[14]]}});
-    {const m=toL(wmesh.getWorldMatrix()),t=L0[0].p.slice();const M=m.slice();M[12]-=t[0];M[13]-=t[1];M[14]-=t[2];readPrim(W,wmesh.getMesh().listPrimitives()[0],M,{slot:3,uvFn:uvT(wx,wy,256)});if(t[0]<0){for(let i=0;i<W.count;i++){W.p[i*3]*=-1;W.p[i*3+2]*=-1;W.n[i*3]*=-1;W.n[i*3+2]*=-1}}}
-    toMesh(doc,'wheel_'+id,W,scene,{uv:true,color:true,slot:true});const WL=lo(W,.25,.1,{keepUV:true});toMesh(doc,'wheel_'+id+'_lo',WL,scene,{uv:true,color:true,slot:true});
-    let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(let i=0;i<S.count;i++)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],S.p[i*3+k]);mx[k]=Math.max(mx[k],S.p[i*3+k])}let wr=0;for(let i=0;i<W.count;i++)wr=Math.max(wr,W.p[i*3+1]);
-    const f=x=>+x.toFixed(3);meta[id]={min:mn.map(f),max:mx.map(f),wheelR:f(wr),wheels:L0.map(w=>w.p.map(f)).sort((a,b)=>b[2]-a[2]||b[0]-a[0]),tris:S.i.length/3,lo:L.i.length/3};
-    console.log(id,JSON.stringify(meta[id]));
-  }
-  await sharp({create:{width:AT,height:AT,channels:3,background:'#000'}}).composite(tiles).webp({quality:88}).toFile(OUT+'cars.webp');
-  await save(doc,'cars.glb');fs.writeFileSync(OUT+'cars.json',JSON.stringify(meta));
-}
 function mm(a,b){const o=new Array(16).fill(0);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o}
 
 // optional per-entry colour overrides: e.color '#hex' (whole model) / e.colors {materialName:'#hex'} (sRGB hex -> linear)
@@ -185,5 +131,4 @@ async function pack(name,list){
   await save(doc,name+'.glb');fs.writeFileSync(OUT+name+'.json',JSON.stringify(meta));
 }
 if(!only||only==='chars')await chars();
-if(!only||only==='cars')await cars();
 for(const [n,l] of Object.entries(PACKS))if(!only||only==='packs'||only===n)await pack(n,l);

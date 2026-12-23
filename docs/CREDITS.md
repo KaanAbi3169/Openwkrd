@@ -1,12 +1,30 @@
 # Credits
 - Characters, guns, furniture, street props: **Quaternius** (quaternius.com), CC0 1.0
-- "Generic passenger car pack" by **comrade1280** (sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5), CC BY 4.0, modified
+- Cars, by **Daniel Zhabotinsky** (sketchfab.com/DanielZhabotinsky), CC BY 4.0, modified (own atlas, simplified, repainted, ambient occlusion baked):
+  - "Compact '07 - Low poly model" (sketchfab.com/3d-models/25c6874d173a4f6ca63e150bbd505686)
+  - "Ace '11 - Low poly model" (sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd)
+  - "Thunderbolt '96 - Low poly model" (sketchfab.com/3d-models/25a4ff2002834ec1b4441c57ecd7ca9f)
+  - "Negotiator '80 Taxi - Low poly model" (sketchfab.com/3d-models/436ee962d7ff4397ba1c2d0c7ce998d5)
+  - "Fairheaven SW '84 - Low poly model" (sketchfab.com/3d-models/aa0becb6e854422596cac6b21bf79787)
+  - "Shvan 92 Traveller - Low poly model" (sketchfab.com/3d-models/c5134fcf8d2944b4b8800ec46fa02e17)
+  - "Lightbody '90 MD Pickup - Low poly model" (sketchfab.com/3d-models/3b3ac59245c44872b06ad85673be9643)
+  - "Bokaroo '67 - Low poly model" (sketchfab.com/3d-models/22015d1863d6455aa31cfd738b972c50)
+  - "Urban '10 Cop Enforcer - Low poly model" (sketchfab.com/3d-models/745830362bb342128ef6509345606ffe)
+  - "JDM Sport '99 - Low poly model" (sketchfab.com/3d-models/6dd4ae19c454414d9eed2bc524515d78)
+  - "Cheetah '84 - Low poly model" (sketchfab.com/3d-models/c967ab4abbc54ae4b7933fd81a86c99c)
+  - "Phoenix 455 '71 - Low poly model" (sketchfab.com/3d-models/955edc733c6d44fabc0ad7c246a15896)
+  - "Roadster '00 - Low poly model" (sketchfab.com/3d-models/82fd2008ce304df688ec4dfcd42d41ce)
+  - "Shvan '92 - Low poly model" (sketchfab.com/3d-models/09d718c9cf72401b8534d265a06a803f)
+  - "Shvan '92 Ambulance - Low poly model" (sketchfab.com/3d-models/2856dd3c61f940909dced9a5c0379484)
+  - "LCT 3000 '95 - Low poly model" (sketchfab.com/3d-models/663a0953c038434a918cb85725c88ffa)
+  - "Murphy '97 Cruiser - Low poly model" (sketchfab.com/3d-models/31f0ac0f03ad42e3bbf236b3ecb2049e)
+  - "Lightbody Lifted '85 - Low poly model" (sketchfab.com/3d-models/67beae18c3d24be68f9c8f0ec382d8e3)
+- "Generic civil service vehicles pack" (bus, fire engine) by **comrade1280** (sketchfab.com/3d-models/8ff2a13f30914932a70c7950cfa58465), CC BY 4.0, modified
 - three.js, MIT
 - "LowPoly Gym Assets" by **matrixxy** (sketchfab.com/3d-models/3d5fe540cccc4610bce1d0b696a88bab), CC BY 4.0, modified
 - "Health Clinic (Low Poly Style)" by **tikoavp** (sketchfab.com/3d-models/76bd0a2a4e324a2e91a71b4e5d721c15), CC BY 4.0, hospital bed only, modified
 - Food and interior dressing (decor pack): **Quaternius**, CC0 1.0
 - Ground textures (assets/ground.webp): **Poly Haven** (polyhaven.com), CC0 1.0: asphalt_04, asphalt_02, concrete_pavement, dirty_concrete, cobblestone_05, herringbone_pavement, granite_tile, grass_ground, sand_01, park_dirt, weathered_planks, rock_face_03
-- "Free Low Poly Vehicles Pack" by **rgsdev** (sketchfab.com/3d-models/cb7640039e7a40679a53be705ebff50e), CC BY 4.0, modified
 - "Low Poly Motorcycle 001" by **roh3d** (sketchfab.com/3d-models/38a3b1f8cdb24a049d2430520eb9882a), CC BY 4.0, modified
 - "Moto Sport Low-poly" by **Matheus.Filipe** (sketchfab.com/3d-models/a213e1978deb440a98bd4d3207c6e299), CC BY 4.0, modified
 - "MD-500 Defender Helicopter" by **duanesmind** (sketchfab.com/3d-models/da5daae0fe354269895b58c2ed72e2b8), CC BY 4.0, modified (civil repaint)

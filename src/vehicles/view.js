@@ -4,29 +4,39 @@ import {clamp} from '../core/util.js';
 import {convert,plates,cutDoor,addons,probe} from './parts.js';
 import {makeMaterial,makeDecals,makeData,W,PREVIEW0,FINISH,LIV} from './material.js';
 import {MODELS} from './models.js';
-const NEAR=42,MAXI=620,MAXL=420,HIDE=new THREE.Matrix4().makeScale(0,0,0);
-const FXV=/*glsl*/`attribute vec4 aP;attribute vec4 aU;attribute vec4 aV;attribute vec4 aC;varying vec2 vQ;varying vec4 vC;varying float vK;varying float vD;
-void main(){vQ=position.xy;vC=aC;vK=aP.w;vec3 c=aP.xyz,w;vec3 tc=cameraPosition-c;float d=length(tc);tc/=max(d,.01);
+const MAXI=620,MAXL=420,HIDE=new THREE.Matrix4().makeScale(0,0,0);
+const FXV=/*glsl*/`attribute vec4 aP;attribute vec4 aU;attribute vec4 aV;attribute vec4 aC;varying vec2 vQ;varying vec4 vC;varying float vK;varying float vD;uniform float uMul;
+void main(){vQ=position.xy;bool road=aP.w>.5&&aP.w<1.5||aP.w>2.5&&aP.w<3.5;
+#ifdef ROAD
+ if(!road){gl_Position=vec4(2.,2.,2.,1.);return;}
+#else
+ if(road&&uMul>.5){gl_Position=vec4(2.,2.,2.,1.);return;}
+#endif
+ vC=aC;vK=aP.w;vec3 c=aP.xyz,w;vec3 tc=cameraPosition-c;float d=length(tc);tc/=max(d,.01);
  if(aP.w<1.5||aP.w>2.5&&aP.w<3.5)w=c+aU.xyz*vQ.x+aV.xyz*vQ.y;
  else if(aP.w<2.5){vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);float s=aU.x*(1.+d*.012);w=c+(r*vQ.x+u*vQ.y)*s+tc*.35;vC.rgb*=clamp(dot(aV.xyz,tc)*1.3+aV.w,0.,1.);}
  else{float t=vQ.y*.5+.5;vec3 sd=normalize(cross(aV.xyz,tc)+1e-5);w=c+aV.xyz*t+sd*vQ.x*mix(.09,aU.x,t);vC.rgb*=1.-.75*abs(dot(normalize(aV.xyz),tc));}
  vD=d;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);if(aP.w<1.5||aP.w>2.5&&aP.w<3.5)gl_Position.z-=.0006*gl_Position.w;}`;
 const FXF=/*glsl*/`varying vec2 vQ;varying vec4 vC;varying float vK;varying float vD;uniform float uHaze;
-void main(){vec3 c=vec3(0.);float a=0.;vec2 q=vQ;float r=length(q);
- if(vK<.5){vec2 e=1.-smoothstep(vec2(.45),vec2(1.),abs(q));a=e.x*e.y*vC.a;}
+/* MSAA extrapolates varyings past the quad edge; pow() of a negative base is NaN on phones */
+void main(){vec3 c=vec3(0.);float a=0.;vec2 q=clamp(vQ,-1.,1.);float r=length(q);
+ if(vK<.5){vec2 e=1.-smoothstep(vec2(.5),vec2(1.),abs(q)),k=1.-smoothstep(vec2(.55),vec2(.92),abs(q));a=(e.x*e.y*.6+k.x*k.y*.4)*vC.a;}
  else if(vK<1.5){float t=q.y*.5+.5;float w=mix(.16,.92,t);float x1=(q.x-.2*(1.-t))/w,x2=(q.x+.2*(1.-t))/w;float b=exp(-x1*x1*4.5)+exp(-x2*x2*4.5);c=vC.rgb*b*smoothstep(0.,.1,t)*pow(1.-t,1.25)*smoothstep(1.,.75,abs(q.x));}
  else if(vK<2.5){float g=max(0.,1.-r);c=vC.rgb*(g*g*g*.7+exp(-r*r*42.)*1.6);c+=vC.rgb*.16*max(0.,1.-abs(q.y)*18.)*pow(max(0.,1.-abs(q.x)),2.);}
  else if(vK<3.5){float g=max(0.,1.-r);c=vC.rgb*g*g;}
  else{float t=q.y*.5+.5;float x=1.-abs(q.x);c=vC.rgb*x*x*pow(1.-t,1.6)*uHaze;}
+#ifdef ROAD
+ c*=13.;
+#endif
  float f=1.-smoothstep(110.,240.,vD);gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*f,a*(1.-smoothstep(60.,95.,vD)));}`;
 export function createView(G){
   const A=G.assets,mc=A.meta.cars,mv=A.meta.vehicles||{},geos=new Map(),V={geos,meta:{},cell:null};
-  const atlas=A.tex('cars'),atlas2=A.tex('vehicles'),dec=makeDecals(),data=makeData(),D=data.image.data;V.names=dec.names;
+  V.near=42;const atlas=A.tex('cars'),atlasM=A.tex('cars_mr',{srgb:false}),atlas2=A.tex('vehicles'),dec=makeDecals(),data=makeData(),D=data.image.data;V.names=dec.names;
   const c3=x=>({value:new THREE.Color(x)});
-  const U={uVeh:{value:data},uAtlas:{value:atlas},uAtlas2:{value:atlas2},uDecal:{value:dec.tex},uEnv:{value:null},uEnvOn:{value:0},uT:{value:0},uNight:{value:0},uWet:{value:0},uSkyTop:c3(0x4f8fd0),uSkyHor:c3(0xbfd3dd),uGnd:c3(0x4a4a48)};
+  const U={uVeh:{value:data},uAtlas:{value:atlas},uAtlasM:{value:atlasM},uAtlas2:{value:atlas2},uDecal:{value:dec.tex},uEnv:{value:null},uEnvOn:{value:0},uT:{value:0},uNight:{value:0},uWet:{value:0},uSkyTop:c3(0x4f8fd0),uSkyHor:c3(0xbfd3dd),uGnd:c3(0x4a4a48)};
   /* ---- geometry library ---- */
   const add=addons();for(const k in add)geos.set(k,add[k]);
   const src=(n)=>A.packs.cars[n]||A.packs.vehicles?.[n];
@@ -52,8 +62,10 @@ export function createView(G){
   const sm=new ShadowBatch(72,sv,si,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));sm.name='vehicle-shadows';sm.castShadow=true;sm.frustumCulled=false;sm.sortObjects=false;sm.raycast=()=>{};const sid=new Map();for(const [k,g] of geos)if(k.startsWith('far_'))sid.set(k,sm.addGeometry(g));
   // quads
   const q=new THREE.InstancedBufferGeometry();q.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));q.setIndex([0,1,2,0,2,3]);const fa=new Float32Array(MAXL*16),ib=new THREE.InstancedInterleavedBuffer(fa,16);ib.setUsage(THREE.DynamicDrawUsage);['aP','aU','aV','aC'].forEach((n,i)=>q.setAttribute(n,new THREE.InterleavedBufferAttribute(ib,4,i*4)));q.instanceCount=0;
-  const fm=new THREE.Mesh(q,new THREE.ShaderMaterial({name:'vehicle-fx',vertexShader:FXV,fragmentShader:FXF,uniforms:{uHaze:{value:.25}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}));fm.name='vehicle-fx';fm.frustumCulled=false;fm.renderOrder=3;
-  const all=[bm,sm,fm];if(G.Q.get('noveh')!=='1')G.scene.add(...all);
+  const fm=new THREE.Mesh(q,new THREE.ShaderMaterial({name:'vehicle-fx',vertexShader:FXV,fragmentShader:FXF,uniforms:{uHaze:{value:.25},uMul:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}));fm.name='vehicle-fx';fm.frustumCulled=false;fm.renderOrder=3;
+  // light on the road multiplies what is already there (texture and markings stay readable). Needs the HDR target, tier 0 keeps the additive version
+  const rm=new THREE.Mesh(q,fm.material.clone());rm.material.name='vehicle-road-light';rm.material.defines={ROAD:1};rm.material.blendSrc=THREE.DstColorFactor;rm.material.blendDst=THREE.OneFactor;rm.name='vehicle-road';rm.frustumCulled=false;rm.renderOrder=2;rm.raycast=()=>{};
+  const all=[bm,sm,rm,fm];if(G.Q.get('noveh')!=='1')G.scene.add(...all);
   let nq=0;const quad=(k,x,y,z,ux,uy,uz,vx,vy,vz,vw,r,g,b,a)=>{if(nq>=MAXL)return;const o=nq++*16;fa[o]=x;fa[o+1]=y;fa[o+2]=z;fa[o+3]=k;fa[o+4]=ux;fa[o+5]=uy;fa[o+6]=uz;fa[o+7]=0;fa[o+8]=vx;fa[o+9]=vy;fa[o+10]=vz;fa[o+11]=vw;fa[o+12]=r;fa[o+13]=g;fa[o+14]=b;fa[o+15]=a};
   /* ---- per vehicle ---- */
   const rows=[];for(let i=PREVIEW0-1;i>=0;i--)rows.push(i);const prow=[];for(let i=PREVIEW0;i<PREVIEW0+16;i++)prow.push(i);
@@ -83,7 +95,7 @@ export function createView(G){
   const vis=(i,b)=>{if(bm.getVisibleAt(i)!==b)bm.setVisibleAt(i,b)};
   /** v.object.matrix = body transform, v.base = chassis plane transform */
   V.update=(v,d,max)=>{const w=v.w;if(!w)return;const hide=d>max||v.hidden;if(hide){if(w.vis){w.vis=false;vis(w.body,false);for(const i of w.wheels)vis(i,false);for(const a of w.att)vis(a.i,false);sm.setVisibleAt(w.sh,false)}return}
-    const far=d>(w.far?NEAR-3:NEAR+3),sw=far!==w.far||!w.vis;if(sw){w.far=far;w.vis=true;vis(w.body,true);bm.setGeometryIdAt(w.body,gid.get((far?'far_':'hi_')+v.M.geo));for(const i of w.wheels)vis(i,!far);for(const a of w.att)vis(a.i,true)}
+    const NEAR=V.near,far=d>(w.far?NEAR-3:NEAR+3),sw=far!==w.far||!w.vis;if(sw){w.far=far;w.vis=true;vis(w.body,true);bm.setGeometryIdAt(w.body,gid.get((far?'far_':'hi_')+v.M.geo));for(const i of w.wheels)vis(i,!far);for(const a of w.att)vis(a.i,true)}
     const sh=d<62;if(sm.getVisibleAt(w.sh)!==sh)sm.setVisibleAt(w.sh,sh);if(!v.dirty&&!sw)return;
     bm.setMatrixAt(w.body,v.object.matrix);sm.setMatrixAt(w.sh,v.object.matrix);
     if(!far){const P=v.m.wheels,k=w.ws,bike=v.M.kind==='bike';for(let i=0;i<w.wheels.length;i++){const p=P[i],fr=p[2]>v.m.wz1-.3,rt=p[0]<-.01,off=v.wo[(fr?0:2)+(rt?1:0)],fl=v.tyres[(fr?0:2)+(rt?1:0)]?0:-.07*(v.m.wheelR/.3);rot(M1,(fr?v.steerA:0)+(rt?Math.PI:0),rt?-v.spin:v.spin);scl(M1,w.wx,k,k);M1.setPosition(p[0],p[1]+off+fl+(v.wreckT&&!bike?-.1:0),p[2]);M2.multiplyMatrices(v.base,M1);bm.setMatrixAt(w.wheels[i],M2)}}
@@ -94,18 +106,18 @@ export function createView(G){
   const P=new THREE.Vector3();const F=new THREE.Vector3(),L=new THREE.Vector3(),N=new THREE.Vector3();
   const pt=(v,x,y,z)=>P.set(x,y,z).applyMatrix4(v.object.matrix);
   V.fx=(list,cam,night,t,real)=>{nq=0;const cx=cam.x,cz=cam.z;for(let i=0;i<list.length;i++){const v=list[i],w=v.w;if(!w||!w.vis)continue;const d=v.camD;const e=v.base.elements,m=v.m,X=v.pos.x,Y=v.pos.y,Z=v.pos.z;L.set(e[0],e[1],e[2]);N.set(e[4],e[5],e[6]);F.set(e[8],e[9],e[10]);const air=clamp(1-(Y-v.gy)*.35);
-      const kind=v.M.kind;if(d<92&&kind!=='boat'&&!v.sunk&&air>.02){const bx=kind==='bike'?.42:m.max[0]*1.12,bz=(m.max[2]-m.min[2])/2*1.1,oz=(m.max[2]+m.min[2])/2,gy=v.gy+.035;const a=(real?.62:.8)*air*(kind==='bike'?.7:1);quad(0,X+F.x*oz,gy+F.y*oz,Z+F.z*oz,L.x*bx,L.y*bx,L.z*bx,F.x*bz,F.y*bz,F.z*bz,0,0,0,0,a)}
+      const kind=v.M.kind;if(d<92&&kind!=='boat'&&!v.sunk&&air>.02){const bx=kind==='bike'?.42:m.max[0]*1.12,bz=(m.max[2]-m.min[2])/2*1.1,oz=(m.max[2]+m.min[2])/2,gy=v.gy+.035;const a=(real?.88:.92)*air*(kind==='bike'?.7:1);quad(0,X+F.x*oz,gy+F.y*oz,Z+F.z*oz,L.x*bx,L.y*bx,L.z*bx,F.x*bz,F.y*bz,F.z*bz,0,0,0,0,a)}
       const l=v.lamp;if(d>210||v.wrecked)continue;const nz=.25+night*.75;
-      if(l.head>.05&&kind!=='heli'){const fz=m.max[2],hx=kind==='bike'?0:m.max[0]*.68,hy=kind==='bike'?1:m.min[1]+(m.max[1]-m.min[1])*.36,k=l.head*nz;
-        if(d<110&&night>.12&&air>.5&&kind!=='boat'){const len=9.5,g=Math.min(1,night*1.4)*.25*l.head;quad(1,X+F.x*(fz+len),v.gy+.05+F.y*(fz+len),Z+F.z*(fz+len),L.x*3.6,L.y*3.6,L.z*3.6,F.x*len,F.y*len,F.z*len,0,g,g*.9,g*.7,0)}
-        for(let s=-1;s<2;s+=2){if(!hx&&s>0)break;pt(v,hx*s,hy,fz-.12);const c=k*.9;quad(2,P.x,P.y,P.z,.5,0,0,F.x,F.y,F.z,0,c,c*.93,c*.78,0);if(d<48&&night>.3){const b=night*.4*l.head;quad(4,P.x,P.y,P.z,1.15,0,0,F.x*8,F.y*8-.55,F.z*8,0,b,b*.93,b*.8,0)}}}
-      if(l.head>.05||l.brake>.05){const rz=m.min[2],hx=kind==='bike'?0:m.max[0]*.7,hy=kind==='bike'?.85:m.min[1]+(m.max[1]-m.min[1])*.42,k=(l.head*.3*nz+l.brake*.9);for(let s=-1;s<2;s+=2){if(!hx&&s>0)break;pt(v,hx*s,hy,rz+.1);quad(2,P.x,P.y,P.z,.34,0,0,-F.x,-F.y,-F.z,0,k,k*.05,k*.03,0)}
-        if(night>.2&&d<70){const g=(l.head*.05+l.brake*.2)*night;quad(3,X+F.x*(rz-.9),v.gy+.05+F.y*(rz-.9),Z+F.z*(rz-.9),L.x*1.9,L.y*1.9,L.z*1.9,F.x*1.7,F.y*1.7,F.z*1.7,0,g,g*.06,g*.04,0)}}
+      if(l.head>.05&&kind!=='heli'){const hl=m.head,fz=hl?hl[2]:m.max[2]-.12,hx=kind==='bike'?0:hl?hl[0]:m.max[0]*.68,hy=kind==='bike'?1:hl?hl[1]:m.min[1]+(m.max[1]-m.min[1])*.36,k=l.head*nz;
+        if(d<110&&night>.12&&air>.5&&kind!=='boat'){const len=9.5,g=Math.min(1,night*1.4)*(G.render?.hdr?.25:.07)*l.head;quad(1,X+F.x*(fz+len),v.gy+.05+F.y*(fz+len),Z+F.z*(fz+len),L.x*3.6,L.y*3.6,L.z*3.6,F.x*len,F.y*len,F.z*len,0,g,g*.95,g*.86,0)}
+        for(let s=-1;s<2;s+=2){if(!hx&&s>0)break;pt(v,hx*s,hy,fz+.02);const c=k*.8;quad(2,P.x,P.y,P.z,.42,0,0,F.x,F.y,F.z,0,c,c*.93,c*.78,0);if(d<48&&night>.3){const b=night*.4*l.head;quad(4,P.x,P.y,P.z,1.15,0,0,F.x*8,F.y*8-.55,F.z*8,0,b,b*.93,b*.8,0)}}}
+      if(l.head>.05||l.brake>.05){const tl=m.tail,rz=tl?tl[2]:m.min[2]+.1,hx=kind==='bike'?0:tl?tl[0]:m.max[0]*.7,hy=kind==='bike'?.85:tl?tl[1]:m.min[1]+(m.max[1]-m.min[1])*.42,k=(l.head*.3*nz+l.brake*.9);for(let s=-1;s<2;s+=2){if(!hx&&s>0)break;pt(v,hx*s,hy,rz-.02);quad(2,P.x,P.y,P.z,.34,0,0,-F.x,-F.y,-F.z,0,k,k*.05,k*.03,0)}
+        if(night>.2&&d<70){const g=(l.head*.05+l.brake*.2)*night*(G.render?.hdr?1:.4);quad(3,X+F.x*(rz-.9),v.gy+.05+F.y*(rz-.9),Z+F.z*(rz-.9),L.x*1.9,L.y*1.9,L.z*1.9,F.x*1.7,F.y*1.7,F.z*1.7,0,g,g*.06,g*.04,0)}}
       if(l.siren>0){const ph=(t*1.55)%1;for(let s=-1;s<2;s+=2){const p=(ph+(s>0?.5:0))%1,on=p<.42&&(p*7.15)%1>.35?1:0;if(!on)continue;pt(v,s*.36,(m.roof||m.max[1])+.12,(v.M.livery==='police'?m.doorZ-.3:m.max[2]*.55));quad(2,P.x,P.y,P.z,1.3,0,0,0,1,0,1,.15,.45,2.2,0);if(night>.1&&d<120)quad(3,X+L.x*s*2,v.gy+.06,Z+L.z*s*2,7,0,0,0,0,7,0,.02*night,.07*night,.42*night,0)}}
       if(v.neon&&d<110&&air>.4){const k=.35+night*.75,sx=m.max[0]*1.75,sz=m.max[2]*1.3;quad(3,X,v.gy+.055,Z,L.x*sx,L.y*sx,L.z*sx,F.x*sz,F.y*sz,F.z*sz,0,v.neon.r*k,v.neon.g*k,v.neon.b*k,0)}
       if(v.nitroActive){for(let s=-1;s<2;s+=2){pt(v,s*.12,m.min[1]+.12,m.min[2]-.15);quad(2,P.x,P.y,P.z,.55+Math.random()*.25,0,0,0,1,0,1,.3,.65,2.4,0)}}}
-    q.instanceCount=nq;fm.visible=nq>0;if(nq){ib.clearUpdateRanges();ib.addUpdateRange(0,nq*16);ib.needsUpdate=true}};
-  V.sky=()=>{const s=G.sky,u=s&&s.uniforms;U.uT.value=G.time%1000;U.uNight.value=s?.night||0;U.uWet.value=s?.wet||0;fm.material.uniforms.uHaze.value=.22+.3*(s?.wet||0);if(u&&u.uSkyTop){U.uSkyTop.value.copy(u.uSkyTop.value);U.uSkyHor.value.copy(u.uFogColor.value);const e=s.envMap;U.uEnv.value=e&&e.isCubeTexture?e:null;U.uEnvOn.value=U.uEnv.value?1:0}else{const n=1-(s?.night||0)*.95;U.uSkyTop.value.setRGB(.09*n,.26*n,.62*n);U.uSkyHor.value.setRGB(.55*n+.01,.68*n+.012,.78*n+.025)}U.uGnd.value.copy(U.uSkyHor.value).multiplyScalar(.28)};
+    q.instanceCount=nq;fm.visible=nq>0;rm.visible=nq>0&&night>.12&&!!G.render?.hdr;fm.material.uniforms.uMul.value=rm.visible?1:0;if(nq){ib.clearUpdateRanges();ib.addUpdateRange(0,nq*16);ib.needsUpdate=true}};
+  V.sky=()=>{V.near=(G.render?.quality?.tier??2)<2?30:42;const s=G.sky,u=s&&s.uniforms;U.uT.value=G.time%1000;U.uNight.value=s?.night||0;U.uWet.value=s?.wet||0;fm.material.uniforms.uHaze.value=.22+.3*(s?.wet||0);if(u&&u.uSkyTop){U.uSkyTop.value.copy(u.uSkyTop.value);U.uSkyHor.value.copy(u.uFogColor.value);const e=s.envMap;U.uEnv.value=e&&e.isCubeTexture?e:null;U.uEnvOn.value=U.uEnv.value?1:0}else{const n=1-(s?.night||0)*.95;U.uSkyTop.value.setRGB(.09*n,.26*n,.62*n);U.uSkyHor.value.setRGB(.55*n+.01,.68*n+.012,.78*n+.025)}U.uGnd.value.copy(U.uSkyHor.value).multiplyScalar(.28)};
   /* ---- stand-alone object for shops / thumbnails ---- */
   V.preview=(id,mods={})=>{const M=MODELS[id];if(!M)return null;const m=V.meta[M.geo],row=prow.shift();prow.push(row);const g=new THREE.Group();g.name='preview_'+id;const mats=[0,1,2].map(k=>{const a=makeMaterial(G,U);a.userData.u={uRow:{value:new THREE.Vector2(row,k)}};return a});V.sky();
     const mesh=(k,kind)=>{const o=new THREE.Mesh(geos.get(k),mats[kind]);o.castShadow=true;o.raycast=()=>{};return o};let neon=null;

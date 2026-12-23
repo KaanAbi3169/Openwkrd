@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {TONE_GLSL} from './shading.js';
 const VS=`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 export const GRADES={ // sat, contrast, vignette, tint rgb, gain
-  normal:{sat:1,con:1,vig:.26,tint:[1,1,1]},
+  normal:{sat:.96,con:1.05,vig:.28,tint:[1,1,1]},
   wasted:{sat:.06,con:1.07,vig:.5,tint:[1.02,.93,.9]},
   busted:{sat:.25,con:1.05,vig:.45,tint:[.86,.95,1.14]},
   title:{sat:1.12,con:1.06,vig:.55,tint:[1.05,.97,.95]},
@@ -17,7 +17,7 @@ export function createPost(r){
   const mat=(fs,u,o={})=>new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,...o});
   const px=()=>({value:new THREE.Vector2()});
   const bright=mat(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float th;
-vec4 s(vec2 o){vec3 c=min(texture2D(t,vUv+o*px).rgb,vec3(14.));float m=max(c.r,max(c.g,c.b));float k=clamp(m-th+.35,0.,.7);k=max(k*k*.72,m-th)/max(m,1e-3);c*=k;return vec4(c,1.)/(1.+max(c.r,max(c.g,c.b))*.35);}
+vec4 s(vec2 o){vec3 c=texture2D(t,vUv+o*px).rgb;float su=c.r+c.g+c.b;if(!(su>=0.&&su<1e5))c=vec3(0.);c=min(c,vec3(14.));float m=max(c.r,max(c.g,c.b));float k=clamp(m-th+.35,0.,.7);k=max(k*k*.72,m-th)/max(m,1e-3);c*=k;return vec4(c,1.)/(1.+max(c.r,max(c.g,c.b))*.35);}
 void main(){vec4 a=s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.));gl_FragColor=vec4(a.rgb/a.a,1.);}`,{t:{value:null},px:px(),th:{value:1}});
   const down=mat(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;void main(){vec3 c=texture2D(t,vUv).rgb*4.;c+=texture2D(t,vUv+px*vec2(-1.,-1.)).rgb+texture2D(t,vUv+px*vec2(1.,-1.)).rgb+texture2D(t,vUv+px*vec2(-1.,1.)).rgb+texture2D(t,vUv+px).rgb;gl_FragColor=vec4(c*.125,1.);}`,{t:{value:null},px:px()});
   const up=mat(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float k;void main(){vec3 c=texture2D(t,vUv+px*vec2(-1.,0.)).rgb+texture2D(t,vUv+px*vec2(1.,0.)).rgb+texture2D(t,vUv+px*vec2(0.,1.)).rgb+texture2D(t,vUv+px*vec2(0.,-1.)).rgb;c=c*.5+texture2D(t,vUv+px*vec2(-.7,-.7)).rgb+texture2D(t,vUv+px*vec2(.7,-.7)).rgb+texture2D(t,vUv+px*vec2(-.7,.7)).rgb+texture2D(t,vUv+px*vec2(.7,.7)).rgb;gl_FragColor=vec4(c/6.*k,1.);}`,{t:{value:null},px:px(),k:{value:.85}},{blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,transparent:true});
@@ -38,6 +38,7 @@ void main(){
  vec3 c=texture2D(t,vUv).rgb;
 #endif
  c+=texture2D(b,vUv).rgb*bloom;vec2 q=(vUv-.5)*vec2(mix(1.,asp,.35),1.);float r2=dot(q,q);
+ float su=c.r+c.g+c.b;if(!(su>=0.&&su<1e5))c=vec3(.02); /* one invalid pixel must never reach the screen */
  c*=exposure*(1.-vig*smoothstep(.12,.75,r2)*1.25);c=bdTone(c);
  float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat)*tint;c=mix(vec3(.18),c,con);
  float e=smoothstep(.1,.6,r2)*hurt;c=mix(c,vec3(.42,.012,.006),e);c=mix(c,flash.rgb,flash.a);

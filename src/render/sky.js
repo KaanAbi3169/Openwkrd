@@ -9,18 +9,18 @@ import {FOG,FOG_GLSL} from './shading.js';import {createSkyline} from './skyline
 const lin=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b]};
 // hour, zenith, horizon, horizon glow towards sun, glow strength, key light, intensity, hemi sky, hemi ground, hemi intensity, exposure, cloud lit, cloud shade
 const K=[
- [0,   '#070d24','#2a2a4c','#4a3a6a',.10,'#9db4ff',1.05,'#98a4cc','#584a62',1.5,1.30,'#3a3f66','#171b33'],
- [4.6, '#0a1230','#33304f','#5a4068',.15,'#9db4ff',.9,  '#98a4cc','#584a62',1.45, 1.28,'#40436a','#191d36'],
+ [0,   '#060a16','#2b2a30','#4a4040',.10,'#aebbe0',.75,'#8d97ae','#5e5348',1.38,1.34,'#3a3a44','#14161f'],
+ [4.6, '#0a1122','#34313a','#5a4650',.15,'#aebbe0',.68,'#8f99b0','#5e5349',1.38, 1.32,'#404150','#171a26'],
  [5.6, '#27386f','#9a6f7e','#ff8a4a',.55,'#ff9a66',.25, '#98a0c8','#6a5560',1.35,1.2, '#c98a86','#4a4a70'],
  [6.4, '#416db0','#dba489','#ff9a48',1.0,'#ffa868',2.5, '#c0c2d2','#84705f',1.8, 1.08,'#ffc79a','#7f7a98'],
- [8,   '#4c88c2','#a9c3d2','#ffd9a0',.55,'#ffd9ab',3.7, '#cbd5e6','#92806a',2.15,1.0, '#fff0dc','#93a5c0'],
- [12,  '#4783bf','#94bfdc','#fff0d0',.30,'#fff0da',4.3, '#ced9ea','#9c8a72',2.35, .96,'#ffffff','#a3b5cc'],
- [16,  '#4882be','#a8c4d4','#ffe0a8',.45,'#ffe2b8',4.1, '#ccd6e6','#9c8870',2.2, .98,'#fff6e6','#9dabc2'],
+ [8,   '#5b88b2','#b3c4cc','#ffd9a0',.55,'#ffd9ab',3.7, '#cbd5e6','#92806a',2.15,1.0, '#fff0dc','#93a5c0'],
+ [12,  '#5684b0','#a6c2d2','#fff0d0',.30,'#fff0da',4.3, '#ced9ea','#9c8a72',2.35, .96,'#ffffff','#a3b5cc'],
+ [16,  '#5885b0','#b2c4cc','#ffe0a8',.45,'#ffe2b8',4.1, '#ccd6e6','#9c8870',2.2, .98,'#fff6e6','#9dabc2'],
  [18.2,'#4579b8','#dcbf9d','#ffb25c',.95,'#ffbd78',3.7, '#c6c8d8','#977a62',1.95,1.02,'#ffdcae','#8d8aa6'],
  [19.5,'#40549c','#d98a72','#ff7a30',1.35,'#ff9e60',2.7,'#b7a9c6','#85605c',1.7,1.1, '#ff9f78','#6a5a88'],
  [20.2,'#2c3a72','#7d5a78','#ff7048',.75, '#ff7a58',.35, '#a097c4','#6a4d60',1.45,1.2, '#b0707c','#40405f'],
- [21.2,'#111a47','#41345f','#7a4470',.25,'#9db4ff',.55, '#9a9fc8','#5a4862',1.5, 1.28,'#4a4270','#1d2042'],
- [22.5,'#080f29','#2c2b50','#4a3a6a',.10,'#9db4ff',1.05,'#98a4cc','#584a62',1.5,1.30,'#3a3f66','#171b33']
+ [21.2,'#0f1730','#3d3440','#744a50',.25,'#aebbe0',.45, '#929ab2','#604f4a',1.2, 1.30,'#48404e','#1b1d2c'],
+ [22.5,'#070b18','#2d2b32','#4a4040',.10,'#aebbe0',.75,'#8d97ae','#5e5348',1.38,1.34,'#3b3b46','#141620']
 ].map(k=>[k[0],...lin(k[1]),...lin(k[2]),...lin(k[3]),k[4],...lin(k[5]),k[6],...lin(k[7]),...lin(k[8]),k[9],k[10],...lin(k[11]),...lin(k[12])]);
 K.push([24,...K[0].slice(1)]);const NK=K[0].length;
 //            cover  dark  sunMul fogEnd(m) haze(1/m) rain wet wind storm  (world is ~1900 m corner to corner: clear air shows all of it)

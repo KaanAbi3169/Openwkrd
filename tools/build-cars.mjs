@@ -1,0 +1,100 @@
+// Realistic cars -> assets/cars.{glb,json,webp} + cars_mr.webp      usage: node tools/build-cars.mjs [id …]   (ids: rebuild only these, rest is taken from the cache)
+// Sources: raw/sfdl/dz_*.glb by Daniel Zhabotinsky, civpack.glb by comrade1280, both CC-BY 4.0 (docs/CREDITS.md). Forward +Z, +x = left, origin on the ground between the axles.
+// _SLOT: 0 paint 1 glass 3 wheel 5 emergency light 11 paint2 14 textured 20 head lamp 21 tail/brake lamp 22 reverse lamp 23 blinker 24 textured, coloured areas take the paint.  COLOR_0 = baked ambient occlusion
+import {NodeIO,Document} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';
+import * as THREE from 'three';import {MeshBVH} from 'three-mesh-bvh';
+await MeshoptSimplifier.ready;const io=new NodeIO().registerExtensions(ALL_EXTENSIONS),CACHE='raw/carcache/';fs.mkdirSync(CACHE,{recursive:true});
+// tile origin, size inside the 2048 atlas
+const TILES={lights:[0,0,512],rb:[512,0,512],bottom:[0,512,512],optics:[512,512,512],lt:[1024,0,512],gt:[1536,0,512],ro:[1024,512,512],trim:[1536,512,512],fire:[0,1024,1024],bus:[1024,1024,1024]};
+const NOBAR=/Interior|Steering|Numberplate|Badge|NP_|Bullbar|beacon|Lightbar/i;
+/** file, drop: extra parts to leave out, tris: near LOD budget, scale, edit(tri,ctx) -> slot override */
+export const CARS={
+ compact:{file:'dz_compact07'},hatchback:{file:'dz_ace'},sedan:{file:'dz_thunder',drop:/Spoiler/},cruiser:{file:'dz_taxi'},wagon:{file:'dz_wagon'},minivan:{file:'dz_traveller',drop:/Runningboard/},
+ pickup:{file:'dz_mdpickup'},offroad:{file:'dz_bokaroo'},suv:{file:'dz_urbancop'},coupe:{file:'dz_jdm',edit:(z,s)=>s===1&&z>1.5?-1:s},sport:{file:'dz_cheetah'},muscle:{file:'dz_phoenix'},roadster:{file:'dz_roadster'},
+ van:{file:'dz_shvan'},ambulance:{file:'dz_ambulance',keep:/Lightbar/},truck:{file:'dz_lct',edit:(z,s)=>(s===0||s===24)&&z<1.12?11:s,scale:1.12},limo:{file:'dz_murphy',stretch:[.02,1.55]},
+ bus:{file:'civpack',civ:'citybus',tile:'bus',tris:9000,scale:1.12},firetruck:{file:'civpack',civ:'fire_truck',tile:'fire',tris:9500,scale:1.05},
+ monster:{file:'dz_lifted',drop:/Suspension/,big:1.95}};
+const nrm=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)},f3=x=>+x.toFixed(3);
+const tileOf=m=>/Lights_and_Glass/.test(m)?'lights':/BOTTOM_LT/.test(m)?'lt':/BOTTOM_GT|Interior_Trim/.test(m)?'gt':/^UCB_BOTTOM/.test(m)?'bottom':/RB1c/.test(m)?'rb':/RO1a/.test(m)?'ro':/Interiors/.test(m)?'int':/Numberplates|badges/i.test(m)?'skip':'body';
+const uvTile=(t,T)=>{const [x,y,s]=TILES[t],cu=(T[0].uv[0]+T[1].uv[0]+T[2].uv[0])/3,cv=(T[0].uv[1]+T[1].uv[1]+T[2].uv[1])/3,fu=Math.floor(cu),fv=Math.floor(cv),c=q=>Math.min(1,Math.max(0,q));return T.map(v=>[(x+2+c(v.uv[0]-fu)*(s-4))/2048,(y+2+c(v.uv[1]-fv)*(s-4))/2048])};
+class Soup{constructor(){this.v=[];this.i=[];this.m=new Map()}
+  add(p,n,uv,ao,s){const k=p.map(x=>x.toFixed(4)).join()+'|'+n.map(x=>x.toFixed(2)).join()+'|'+uv.map(x=>x.toFixed(4)).join()+'|'+s;let q=this.m.get(k);if(q===undefined){q=this.v.length;this.v.push({p,n,uv,ao,s});this.m.set(k,q)}return q}
+  tri(T,s){this.i.push(...T.map(v=>this.add(v.p,v.n,v.uv,v.ao??1,s)))}
+  bb(){const a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const {p} of this.v)for(let k=0;k<3;k++){a[k]=Math.min(a[k],p[k]);b[k]=Math.max(b[k],p[k])}return[a,b]}}
+/** attribute-aware simplification: normals + uv steer the error, slots never mix because vertices are split per slot */
+function simplify(S,tris,err){if(S.i.length/3<=tris)return S;const n=S.v.length,P=new Float32Array(n*3),A=new Float32Array(n*5);S.v.forEach((v,i)=>{P.set(v.p,i*3);A.set(v.n,i*5);A[i*5+3]=v.uv[0];A[i*5+4]=v.uv[1]});
+  const [o]=MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(S.i),P,3,A,5,[.35,.35,.35,.6,.6],null,tris*3,err,[]);const R=new Soup();for(let t=0;t<o.length;t+=3)R.tri([0,1,2].map(k=>S.v[o[t+k]]),S.v[o[t]].s);return R}
+/** far LOD: positions welded over uv/normal seams first, otherwise the seams block every collapse */
+function far(S,tris,err){const map=new Map(),src=[],rem=S.v.map((v,i)=>{const k=v.p.map(x=>Math.round(x*400)).join()+'|'+v.s;let q=map.get(k);if(q===undefined){q=src.length;map.set(k,q);src.push(i)}return q});const P=new Float32Array(src.length*3);src.forEach((i,k)=>P.set(S.v[i].p,k*3));const ix=new Uint32Array(S.i.map(i=>rem[i]));let [o]=MeshoptSimplifier.simplify(ix,P,3,tris*3,err,[]);if(o.length>tris*3*1.35)[o]=MeshoptSimplifier.simplifySloppy(ix,P,3,null,tris*3,.05);
+  const R=new Soup();for(let t=0;t<o.length;t+=3)R.tri([0,1,2].map(k=>S.v[src[o[t+k]]]),S.v[src[o[t]]].s);return R}
+const RAYS=(n=>{const o=[];for(let i=0;i<n;i++){const y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),a=i*2.399963;o.push(new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r))}return o})(96);
+const bvhOf=T=>{const g=new THREE.BufferGeometry(),p=new Float32Array(T.length*9);T.forEach((t,i)=>t.T.forEach((v,k)=>p.set(v.p,i*9+k*3)));g.setAttribute('position',new THREE.BufferAttribute(p,3));return new MeshBVH(g)};
+const ray=new THREE.Ray();const hit=(B,o,d,max)=>{ray.origin.copy(o);ray.direction.copy(d);const h=B.raycastFirst(ray,THREE.DoubleSide,0,max);return h?h.distance:Infinity};
+function bake(list){const B=bvhOf(list),BO=bvhOf(list.filter(t=>t.s!==1)),o=new THREE.Vector3(),n=new THREE.Vector3(),memo=new Map(),out=[];
+  for(const t of list){ // invisible from everywhere above the ground? drop it
+    const c=[0,1,2].map(k=>(t.T[0].p[k]+t.T[1].p[k]+t.T[2].p[k])/3),fn=t.T.reduce((a,v)=>a.map((x,k)=>x+v.n[k]),[0,0,0]);n.set(...nrm(fn));let vis=false;
+    for(const w of [[.34,.33,.33],[.8,.1,.1],[.1,.8,.1],[.1,.1,.8]]){o.set(0,0,0);t.T.forEach((v,k)=>o.addScaledVector(new THREE.Vector3(...v.p),w[k]));o.addScaledVector(n,.004);for(const d of RAYS){if(d.dot(n)<.05||d.y<-.12)continue;if(hit(t.s>19&&t.s<24?BO:B,o,d,9)===Infinity){vis=true;break}}if(vis)break}
+    if(vis)out.push(t)}
+  // a corner is sampled slightly inside each of its faces and keeps the brightest value: no dark smears across big flat panels
+  const key=v=>v.p.map(x=>x.toFixed(3)).join()+v.n.map(x=>x.toFixed(1)).join();
+  for(const t of out){const c=[0,1,2].map(k=>(t.T[0].p[k]+t.T[1].p[k]+t.T[2].p[k])/3);for(const v of t.T){const k=key(v);if((memo.get(k)?.n||0)>=5)continue;const l=Math.hypot(...c.map((x,q)=>x-v.p[q]))||1,m=Math.min(.45,.11/l);n.set(...v.n);let s=0,w=0;o.set(...v.p.map((x,q)=>x+(c[q]-x)*m)).addScaledVector(n,.015);for(const d of RAYS){const cs=d.dot(n);if(cs<=.05)continue;w+=cs;let open=1;const h=hit(B,o,d,.7);if(h<.7)open=h/.7*.6;if(d.y<0){const g=o.y/-d.y;open*=.45+.55*Math.min(1,g/1.6)}s+=cs*open}const e=memo.get(k)||{a:0,n:0};e.a=Math.max(e.a,Math.pow(s/w,.9));e.n++;memo.set(k,e)}}
+  for(const t of out)for(const v of t.T)v.ao=memo.get(key(v)).a;
+  return out}
+async function lum(img){const {data,info}=await sharp(img).removeAlpha().raw().toBuffer({resolveWithObject:true});return(u,v)=>{const x=Math.min(info.width-1,Math.floor((u-Math.floor(u))*info.width)),y=Math.min(info.height-1,Math.floor((v-Math.floor(v))*info.height)),i=(y*info.width+x)*3;return[data[i],data[i+1],data[i+2]]}}
+/** comrade1280 pack: one mesh per vehicle incl. wheels, rotated in the display scene */
+function civ(nodes,C,tris,k){const mine=nodes.filter(n=>n.getName().startsWith(C.civ+'_')&&!/decal/i.test(n.getName()));const all=mine.map(n=>({nm:n.getName(),t:tris(n)}));
+  const P=all.flatMap(a=>a.t.flatMap(t=>t.T.map(v=>v.p)));let best=[1e9,0];const wid=a=>{const c=Math.cos(a),s=Math.sin(a);let m=1e9,M=-1e9;for(let i=0;i<P.length;i+=7){const x=P[i][0]*c-P[i][2]*s;m=Math.min(m,x);M=Math.max(M,x)}return M-m};for(let a=0;a<Math.PI;a+=.02){const w=wid(a);if(w<best[0])best=[w,a]}for(let a=best[1]-.02;a<best[1]+.02;a+=.001){const w=wid(a);if(w<best[0])best=[w,a]}
+  let a=best[1];const rot=(a,p)=>[p[0]*Math.cos(a)-p[2]*Math.sin(a),p[1],p[0]*Math.sin(a)+p[2]*Math.cos(a)];
+  const cls=(u,v)=>{u-=Math.floor(u);v-=Math.floor(v);if(v<.18)return 5;if(u<.39)return 20;if(v>.85)return u<.59?22:u<.79?23:21;if(u<.6)return v<.4?21:20;if(v<.4)return u<.79?23:22;return v<.54?22:v<.7?23:21};
+  const opt=all.find(x=>/optics/i.test(x.nm)).t,head=opt.filter(t=>cls((t.T[0].uv[0]+t.T[1].uv[0]+t.T[2].uv[0])/3,(t.T[0].uv[1]+t.T[1].uv[1]+t.T[2].uv[1])/3)===20);const mz=L=>L.reduce((s,t)=>s+rot(a,t.T[0].p)[2],0)/L.length;if(mz(head)<mz(all[0].t))a+=Math.PI;
+  for(const x of all)for(const t of x.t)for(const v of t.T){v.p=rot(a,v.p);v.n=rot(a,v.n)}
+  // wheels = connected, disc shaped parts that touch the ground
+  const body=all.find(x=>x.t.length>4000).t,id=new Map(),par=[];const g=p=>{const q=p.map(x=>x.toFixed(3)).join();let i=id.get(q);if(i===undefined){i=par.length;id.set(q,i);par.push(i)}return i},find=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x};const R=body.map(t=>{const q=t.T.map(v=>g(v.p));par[find(q[1])]=find(q[0]);par[find(q[2])]=find(q[0]);return q[0]});const comp=new Map();body.forEach((t,i)=>{const c=find(R[i]);let o=comp.get(c);if(!o)comp.set(c,o={t:[],a:[1e9,1e9,1e9],b:[-1e9,-1e9,-1e9]});o.t.push(t);for(const v of t.T)for(let q=0;q<3;q++){o.a[q]=Math.min(o.a[q],v.p[q]);o.b[q]=Math.max(o.b[q],v.p[q])}});
+  const y0=Math.min(...P.map(p=>p[1]));const L=[...comp.values()],W=[];for(const c of L){const h=c.b[1]-c.a[1],d=c.b[2]-c.a[2];if(c.a[1]-y0<.03&&h>.5&&h<1.3&&Math.abs(h-d)<.08)W.push({nm:'w',a:c.a,b:c.b,t:[]})}
+  const own=new Set();for(const c of L)for(const w of W)if([0,1,2].every(q=>c.a[q]>w.a[q]-(q?.02:.12)&&c.b[q]<w.b[q]+(q?.02:.12))){if(!own.has(c)){own.add(c);w.t.push(...c.t)}}
+  // merge twin tyres
+  const M=[];for(const w of W){const m=M.find(o=>Math.abs((o.a[2]+o.b[2])/2-(w.a[2]+w.b[2])/2)<.15&&Math.abs((o.a[0]+o.b[0])/2-(w.a[0]+w.b[0])/2)<.7);if(m){m.t.push(...w.t);for(let q=0;q<3;q++){m.a[q]=Math.min(m.a[q],w.a[q]);m.b[q]=Math.max(m.b[q],w.b[q])}}else M.push(w)}
+  const list=[];for(const c of L)if(!own.has(c))for(const t of c.t)list.push({T:t.T,s:24,tl:C.tile});for(const x of all)if(x.t!==body)for(const t of x.t){if(/glass/i.test(x.nm)){t.T.forEach(v=>v.uv=[0,0]);list.push({T:t.T,s:1})}else list.push({T:t.T,s:cls((t.T[0].uv[0]+t.T[1].uv[0]+t.T[2].uv[0])/3,(t.T[0].uv[1]+t.T[1].uv[1]+t.T[2].uv[1])/3),tl:'optics'})}
+  for(const t of list)if(t.tl){const q=uvTile(t.tl,t.T);t.T.forEach((v,i)=>v.uv=q[i])}
+  console.log('civ',C.civ,'yaw',a.toFixed(2),'wheels',M.map(w=>w.t.length).join());return{list,wheels:M.map(w=>({nm:'w',t:w.t.map(t=>({mat:C.tile,T:t.T}))}))}}
+const texSrc={},texMR={};
+async function car(id,C){const d=await io.read('raw/sfdl/'+C.file+'.glb');for(const m of d.getRoot().listMaterials()){const t=tileOf(m.getName());const b=m.getBaseColorTexture(),r=m.getMetallicRoughnessTexture();if(t!=='body'&&t!=='skip'){if(b&&!texSrc[t])texSrc[t]=b.getImage();if(r&&!texMR[t])texMR[t]=r.getImage()}else if(t==='body'&&id==='cruiser'){texSrc.trim=b.getImage()}else if(t==='body'&&r&&!texMR.trim)texMR.trim=r.getImage()}
+  const k=C.scale||1,X=(p,w)=>[-p[2]*(w?k:1),p[1]*(w?k:1),p[0]*(w?k:1)];const nodes=d.getRoot().listNodes().filter(n=>n.getMesh());const part=n=>n.getName().replace(/_(UCB|RB1c|RO1a|Numberplates|Carbadges)_.*$/i,'').replace(/\d{3}$/,'');const has=re=>nodes.some(n=>re.test(part(n)));
+  const tris=n=>{const M=n.getWorldMatrix(),mm=(v,w)=>[0,1,2].map(q=>M[q]*v[0]+M[4+q]*v[1]+M[8+q]*v[2]+M[12+q]*w),o=[];for(const pr of n.getMesh().listPrimitives()){const A=pr.getAttribute('POSITION'),N=pr.getAttribute('NORMAL'),U=pr.getAttribute('TEXCOORD_0'),I=pr.getIndices(),c=I?I.getCount():A.getCount();for(let i=0;i<c;i+=3)o.push({mat:pr.getMaterial().getName(),T:[0,1,2].map(q=>{const j=I?I.getScalar(i+q):i+q;return{p:X(mm(A.getElement(j,[]),1),1),n:nrm(X(mm(N.getElement(j,[]),0),0)),uv:U?U.getElement(j,[]):[0,0]}})})}return o};
+  // is the tail lens coloured (then it is the lamp) or clear glass over the bulbs?
+  const lensN=nodes.find(n=>/Tail.*Glass/i.test(part(n)));let redLens=false;if(lensN&&texSrc.lights){const L=await lum(texSrc.lights);let r=0,g=0;for(const t of tris(lensN)){const c=L(t.T.reduce((a,v)=>a+v.uv[0]/3,0),t.T.reduce((a,v)=>a+v.uv[1]/3,0));r+=c[0];g+=c[1]}redLens=r>g*1.6}
+  const list=[],wheels=[];if(C.civ){const o=civ(nodes,C,tris,k);list.push(...o.list);wheels.push(...o.wheels)}else for(const n of nodes){const nm=part(n);if(/Wheel[A-Za-z]*_[FR][LR]/.test(nm)){wheels.push({nm,t:tris(n)});continue}if(NOBAR.test(nm)&&!(C.keep&&C.keep.test(nm))||C.drop&&C.drop.test(nm))continue;
+    for(const t of tris(n)){const tl=tileOf(t.mat);if(tl==='int'||tl==='skip')continue;let s;
+      if(tl==='body'&&/light/i.test(nm))s=0;else if(/Lightbar/i.test(nm))s=5;else if(/Head.*Glass/i.test(nm)){if(has(/Headlights?$/i))continue;s=20}else if(/Tail.*Glass/i.test(nm)){if(!redLens)continue;s=21}
+      else if(/Windshield|glass/i.test(nm)&&/Transperent/.test(t.mat))s=1;else if(/Headlight/i.test(nm))s=20;else if(/Brakelight|Backlight/i.test(nm)){if(redLens)continue;s=21}else if(/Reverse/i.test(nm)){if(redLens)continue;s=22}else if(/Blinker/i.test(nm)){if(redLens&&t.T[0].p[2]<0)continue;s=23}
+      else if(tl==='body'){const u=t.T.reduce((a,v)=>a+v.uv[0]/3,0),w=t.T.reduce((a,v)=>a+v.uv[1]/3,0),uu=u-Math.floor(u),ww=w-Math.floor(w);if(uu>.55&&ww<.3){s=C.edit?C.edit(t.T.reduce((a,v)=>a+v.p[2]/3,0),24):24;const o=TILES.trim;t.T.forEach(v=>{v.uv=[(o[0]+2+Math.min(1,Math.max(0,(v.uv[0]-Math.floor(u)-.5)*2))*508)/2048,(o[1]+2+Math.min(1,Math.max(0,(v.uv[1]-Math.floor(w))*2))*508)/2048]});if(s===11)t.T.forEach(v=>v.uv=[0,0]);list.push({T:t.T,s});continue}s=0}
+      else s=14;
+      if(C.edit)s=C.edit(t.T.reduce((a,v)=>a+v.p[2]/3,0),s);if(s<0)continue;
+      if(s===0||s===11||s===1||s===5)t.T.forEach(v=>v.uv=[0,0]);else{const q=uvTile(tl,t.T);t.T.forEach((v,i)=>v.uv=q[i])}
+      list.push({T:t.T,s})}}
+  // wheels
+  const W=wheels.map(w=>{const a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const t of w.t)for(const v of t.T)for(let q=0;q<3;q++){a[q]=Math.min(a[q],v.p[q]);b[q]=Math.max(b[q],v.p[q])}return{...w,c:a.map((x,q)=>(x+b[q])/2),r:(b[1]-a[1])/2,w:b[0]-a[0]}}).sort((a,b)=>b.c[2]-a.c[2]||b.c[0]-a.c[0]);
+  if(!W.length)throw Error(id+': no wheels '+nodes.map(n=>n.getName()).join(' '));
+  if(C.civ){const f=W[0].c[0]-W[1].c[0];const mid=(W[0].c[0]+W[1].c[0])/2;W.forEach(w=>w.c[0]=mid+Math.sign(w.c[0]-mid)*f/2)}
+  const ys=Math.min(...W.map(w=>w.c[1]-w.r));let cz=(W[0].c[2]+W[W.length-1].c[2])/2;const cx=W.reduce((s,w)=>s+w.c[0],0)/W.length;const mv=p=>[p[0]-cx,p[1]-ys,p[2]-cz];list.forEach(t=>t.T.forEach(v=>v.p=mv(v.p)));W.forEach(w=>w.c=mv(w.c));
+  if(C.stretch){const [z0,L]=C.stretch;const g=z=>z>z0?z+L/2:z-L/2;list.forEach(t=>t.T.forEach(v=>v.p[2]=g(v.p[2])));W.forEach(w=>w.c[2]=g(w.c[2]))}
+  let WR=W[0].r;const src=W.find(w=>w.c[0]>0&&w.c[2]>0)||W[0];
+  if(C.big){const up=WR*(C.big-1)+.28;list.forEach(t=>t.T.forEach(v=>v.p[1]+=up));W.forEach(w=>{w.c[1]=WR*C.big;w.c[0]*=1.22});}
+  const baked=bake(list);let S=new Soup();for(const t of baked)S.tri(t.T,t.s);const n0=S.i.length/3;S=simplify(S,C.tris||8200,.012);const L=far(S,1500,.05);
+  const oc=[(()=>{const a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(const t of src.t)for(const v of t.T)for(let q=0;q<3;q++){a[q]=Math.min(a[q],v.p[q]);b[q]=Math.max(b[q],v.p[q])}return a.map((x,q)=>(x+b[q])/2)})()][0];
+  let wl=src.t.map(t=>{const q=uvTile(TILES[t.mat]?t.mat:tileOf(t.mat),t.T);return{T:t.T.map((v,i)=>({p:v.p.map((x,j)=>(x-oc[j])*(C.big||1)),n:v.n,uv:q[i]})),s:3}});
+  {const B=bvhOf(wl),o=new THREE.Vector3(),n=new THREE.Vector3();const vis=wl.filter(t=>{n.set(...nrm(t.T.reduce((a,v)=>a.map((x,q)=>x+v.n[q]),[0,0,0])));o.set(0,0,0);t.T.forEach(v=>o.addScaledVector(new THREE.Vector3(...v.p),1/3));o.addScaledVector(n,.003);return RAYS.some(d=>d.dot(n)>.05&&hit(B,o,d,3)===Infinity)});for(const t of vis)for(const v of t.T){n.set(...v.n);o.set(...v.p).addScaledVector(n,.006);let s=0,w=0;for(const d of RAYS){const c=d.dot(n);if(c<=.05)continue;w+=c;const h=hit(B,o,d,.25);s+=c*(h<.25?h/.25*.5:1)}v.ao=s/w}wl=vis}
+  let WS=new Soup();for(const t of wl)WS.tri(t.T,3);WS=simplify(WS,760,.02);const WL=far(WS,110,.12);
+  const [a,b]=S.bb();const lamp=s=>{const q=S.v.filter(v=>v.s===s&&(s!==21||v.p[2]<0)&&v.p[0]>0);if(!q.length)return null;const m=[1e9,1e9,1e9],M=[-1e9,-1e9,-1e9];q.forEach(v=>v.p.forEach((x,j)=>{m[j]=Math.min(m[j],x);M[j]=Math.max(M[j],x)}));return[f3((m[0]+M[0])/2),f3((m[1]+M[1])/2),f3(s===20?M[2]:m[2])]};
+  const meta={min:a.map(f3),max:b.map(f3),wheelR:f3(WR*(C.big||1)),wheels:W.map(w=>w.c.map(f3)),wheelW:f3(src.w*(C.big||1)),head:lamp(20),tail:lamp(21),tris:S.i.length/3,lo:L.i.length/3};console.log(id,C.file,'raw',list.length,'visible',n0,'hi',meta.tris,'lo',meta.lo,'wheel',WS.i.length/3,WL.i.length/3,'red',redLens,'size',(b[0]-a[0]).toFixed(2),(b[1]-a[1]).toFixed(2),(b[2]-a[2]).toFixed(2),'R',meta.wheelR,'lamps',meta.head,meta.tail);
+  const pack=S=>({v:S.v.map(v=>[...v.p,...v.n,...v.uv,v.ao,v.s]),i:S.i});fs.writeFileSync(CACHE+id+'.json',JSON.stringify({meta,parts:{['car_'+id]:pack(S),['car_'+id+'_lo']:pack(L),['wheel_'+id]:pack(WS),['wheel_'+id+'_lo']:pack(WL)}}))}
+const want=process.argv.slice(2),atlasOnly=want[0]==='pack';
+if(!atlasOnly){for(const id of (want.length?want:Object.keys(CARS))){if(!fs.existsSync('raw/sfdl/'+CARS[id].file+'.glb')){console.log(id,'source missing');continue}if(!texSrc.lights){const d=await io.read('raw/sfdl/dz_wagon.glb');for(const m of d.getRoot().listMaterials())if(tileOf(m.getName())==='lights')texSrc.lights=m.getBaseColorTexture().getImage()}await car(id,CARS[id])}}
+else{ // glb + atlases
+  const doc=new Document(),scene=doc.createScene(),buf=doc.createBuffer(),meta={};const acc=(a,t,n)=>doc.createAccessor().setArray(a).setType(t).setNormalized(!!n).setBuffer(buf);const c8=x=>Math.max(0,Math.min(255,Math.round(x*255)));
+  for(const id of Object.keys(CARS)){if(!fs.existsSync(CACHE+id+'.json'))continue;const J=JSON.parse(fs.readFileSync(CACHE+id+'.json'));meta[id]=J.meta;for(const [nm,S] of Object.entries(J.parts)){const v=S.v;scene.addChild(doc.createNode(nm).setMesh(doc.createMesh(nm).addPrimitive(doc.createPrimitive().setAttribute('POSITION',acc(new Float32Array(v.flatMap(x=>x.slice(0,3))),'VEC3')).setAttribute('NORMAL',acc(new Int8Array(v.flatMap(x=>x.slice(3,6).map(y=>Math.round(y*127)))),'VEC3',true)).setAttribute('TEXCOORD_0',acc(new Uint16Array(v.flatMap(x=>x.slice(6,8).map(y=>Math.round(y*65535)))),'VEC2',true)).setAttribute('COLOR_0',acc(new Uint8Array(v.flatMap(x=>{const a=c8(x[8]);return[a,a,a,255]})),'VEC4',true)).setAttribute('_SLOT',acc(new Uint8Array(v.map(x=>x[9])),'SCALAR')).setIndices(acc(new Uint16Array(S.i),'SCALAR')))))}}
+  for(const f of ['dz_wagon','dz_urbancop','dz_taxi','dz_compact07']){const d=await io.read('raw/sfdl/'+f+'.glb');for(const m of d.getRoot().listMaterials()){const t=tileOf(m.getName()),b=m.getBaseColorTexture(),r=m.getMetallicRoughnessTexture();if(t==='body'){if(f==='dz_taxi')texSrc.trim=b.getImage();if(f==='dz_wagon')texMR.trim=r.getImage()}else{if(b)texSrc[t]??=b.getImage();if(r)texMR[t]??=r.getImage()}}}
+  {const d=await io.read('raw/sfdl/civpack.glb');for(const m of d.getRoot().listMaterials()){const t={citybus:'bus',CityBus_optics:'optics',firetruck:'fire'}[m.getName()];if(t){texSrc[t]=m.getBaseColorTexture().getImage();const r=m.getMetallicRoughnessTexture();if(r)texMR[t]=r.getImage()}}}
+  const sheet=async(S,scale,bg,out,q)=>{const L=[];for(const [t,[x,y,s]] of Object.entries(TILES)){if(!S[t]){continue}let i=sharp(S[t]).removeAlpha();if(t==='trim')i=sharp(await i.extract({left:512,top:0,width:512,height:512}).png().toBuffer());L.push({input:await i.resize(s*scale,s*scale).png().toBuffer(),left:x*scale,top:y*scale})}await sharp({create:{width:2048*scale,height:2048*scale,channels:3,background:bg}}).composite(L).webp({quality:q,smartSubsample:true}).toFile(out);console.log(out,fs.statSync(out).size)};
+  await sheet(texSrc,1,'#222','assets/cars.webp',84);await sheet(texMR,.5,'#00c000','assets/cars_mr.webp',86);
+  fs.writeFileSync('assets/cars.glb',await io.writeBinary(doc));fs.writeFileSync('assets/cars.json',JSON.stringify(meta));console.log('cars.glb',fs.statSync('assets/cars.glb').size,Object.keys(meta).join())}

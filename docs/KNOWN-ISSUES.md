@@ -5,6 +5,7 @@
 - Far model of the leather jacket shows a little skin inside the collar.
 - Collar of the hoodie: a chain can be cut by the neck.
 - Hair does not move. Stand-in head for a moment when a story person appears for the first time.
+- Laptop crash in the first minute: countermeasures are in (see AAA-PROGRESS), not yet confirmed on the affected laptop.
 - Lost graphics context: three.js reports INVALID_OPERATION while deleting old handles; harmless, the picture returns.
 - Bus and fire engine have no brake details. Their cabins reuse dashboard and seats of the lorry; the fire engine has a mirror on one side only.
 - Motorbikes: from far away the front end does not turn and the side stand is not drawn.

@@ -15,3 +15,4 @@
 - After the light changes these were repeated and passed: stripes, missions (all 25), mission-flow, characters, char-game, clouds, buildings, windows, ui, terrain, heads, interiors. The other scripts were not repeated after the light changes.
 - Not tested: real phones, Safari, frame rate, long sessions on a device.
 - Run for PC play and shop fronts: 50 of 51 passed; `test-desktop` timed out on a screenshot while other renders ran, passed alone afterwards. Tab and colour wrapping for the mouse was added during the run; `test-shops-ui`, `test-ui` (menu, hud) and `test-desktop` repeated and passed. Build 46.64 MB, dist check without findings.
+- Run after the laptop crash fixes: 52 of 52 passed (with `test-gpu-guard`). The built game ran a new save in real time without a graphics card and lowered itself to level 0. Build 46.64 MB, dist check without findings.

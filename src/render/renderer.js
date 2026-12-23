@@ -3,7 +3,7 @@
 //             thumbnail(object3D,{w,h,yaw,pitch,dist,bg,key,fill})->dataURL, stats, shadowFocus (Vector3|null override)}
 // r.info describes the main scene pass only (no shadow, env or post calls); stats.shadowCalls has the shadow pass.
 import * as THREE from 'three';
-import {patchShading} from './shading.js';import {TIERS,PROFILES,guessTier,AutoQuality,isDesktop} from './quality.js';import {createPost,GRADES} from './post.js';import {createProbe} from './probe.js';
+import {patchShading} from './shading.js';import {TIERS,PROFILES,guessTier,topTier,AutoQuality,isDesktop} from './quality.js';import {createPost,GRADES} from './post.js';import {createProbe} from './probe.js';
 import {clamp} from '../core/util.js';
 patchShading();
 export default function create(G){
@@ -21,7 +21,7 @@ export default function create(G){
   /* ---- size & tiers ---- */
   const env={cam,dir:null,sun:0,rays:0,col:null,wet:0},fxOk=G.Q.get('fx')!=='0';let dirty=true,W=0,H=0,lost=false,T=TIERS[1],prof=null;   // prof: a desktop profile replaces the values of level 3
   const mark=()=>{dirty=true};addEventListener('resize',mark);addEventListener('orientationchange',()=>{mark();setTimeout(mark,250);setTimeout(mark,700)});window.visualViewport&&visualViewport.addEventListener('resize',mark);
-  function resize(){dirty=false;W=Math.max(2,innerWidth);H=Math.max(2,innerHeight);const pr=Math.min((devicePixelRatio||1)*(T.over||1),T.pixelRatio)*(T.post?1:quality.scale);
+  function resize(){dirty=false;W=Math.max(2,innerWidth);H=Math.max(2,innerHeight);const pr=Math.min((devicePixelRatio||1)*(T.over||1),T.pixelRatio,prof?9:Math.sqrt(T.maxPx/(W*H)))*(T.post?1:quality.scale);
     r.setPixelRatio(pr);r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();quality.pixelRatio=pr;
     if(T.post)post.size(W*pr*quality.scale,H*pr*quality.scale,Math.min(T.msaa,r.capabilities.maxSamples||0),T.bloom,fxOk?T.fx||0:0);else post.free()}
   function apply(tier,scale){const N=prof||TIERS[tier],ch=N!==T||!apply.once;apply.once=true;T=N;quality.profile=prof?prof.id:PROFILES[tier].id;quality.tier=tier;quality.scale=scale;quality.shadow=T.shadow;quality.drawDist=T.drawDist;quality.rain=T.rain;dirty=true;
@@ -30,12 +30,20 @@ export default function create(G){
       s.radius=T.pcf;s.normalBias=T.shadow?T.shadowRadius*2/T.shadowSize*.9:0;const R=T.shadowRadius||10;Object.assign(s.camera,{left:-R,right:R,top:R,bottom:-R,near:1,far:620});s.camera.updateProjectionMatrix();shadowAge=99;
       cam.updateProjectionMatrix();css();G.bus.emit('quality',quality)}}
   let shadowAge=99;
-  const forced=G.Q.get('tier'),KEY='bordstein.tier',aq=new AutoQuality(1,(t,s)=>{apply(t,s);if(aq.auto)try{localStorage.setItem(KEY,t)}catch{}});   // the level this device settled on is where the next visit starts
+  const forced=G.Q.get('tier'),KEY='bordstein.level',BAD='bordstein.gpucrash',RUN='bordstein.running',aq=new AutoQuality(1,(t,s)=>{apply(t,s);if(aq.auto)try{localStorage.setItem(KEY,t)}catch{}});   // the level this device settled on is where the next visit starts
+  /* ---- crash memory: a level that lost the graphics stays out of reach of the automatic mode for two weeks ---- */
+  const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}},read=k=>{try{return localStorage.getItem(k)}catch{return null}};
+  const limit=()=>{const [n,t]=(read(BAD)||'').split(',').map(Number);return t&&Date.now()-t<12096e5?clamp(n||0,0,3):3};
+  const crashed=()=>{const m=Math.min(limit(),Math.max(0,quality.tier-1));store(BAD,m+','+Date.now());store(KEY,Math.max(0,m-1));aq.max=Math.min(aq.max,m)};
+  aq.max=forced!=null?3:Math.min(topTier(r.getContext()),limit());
+  if(forced==null){const old=read(RUN);if(old!=null){store(KEY,Math.max(0,(+old||0)-1));store(RUN,null)}   // the last visit died within its first minute: start one level lower
+    let done=false;const mark=()=>{if(!done)store(RUN,document.hidden||!G.started||lost?null:quality.tier)};addEventListener('pagehide',()=>store(RUN,null));document.addEventListener('visibilitychange',mark);G.bus.on('quality',mark);
+    G.bus.on('gameStart',()=>{mark();setTimeout(()=>{store(RUN,null);done=true},60000)})}
   const seen=()=>{try{const n=localStorage.getItem(KEY);return n===null?null:clamp(+n|0,0,3)}catch{return null}};
-  function setQuality(q,save=true){if(q==null)q='auto';const auto=q==='auto',n=auto?seen()??guessTier(r.getContext()):clamp(Math.round(+q)||0,0,PROFILES.length-1);prof=n>3&&(isDesktop()||forced!=null)?PROFILES[n]:null;const t=Math.min(3,n);   // a save made on a desktop falls back to Ultra on a phone
+  function setQuality(q,save=true){if(q==null)q='auto';const auto=q==='auto',n=auto?Math.min(aq.max,seen()??guessTier(r.getContext())):clamp(Math.round(+q)||0,0,PROFILES.length-1);prof=n>3&&(isDesktop()||forced!=null)?PROFILES[n]:null;const t=Math.min(3,n);   // a save made on a desktop falls back to Ultra on a phone
     quality.auto=auto;quality.level=n;aq.reset(t,auto,prof);apply(t,1);if(save&&G.state.d.settings)G.state.d.settings.quality=auto?'auto':n;return t}
   function setFps(){const f=G.state.d.settings.fps===30?30:60;if(f!==(aq.fps||60))aq.cap(f);G.minFrame=f===30?1000/30-4:0}
-  G.bus.on('loaded',d=>{setFps();if(forced==null&&d.settings&&String(d.settings.quality)!==(quality.auto?'auto':String(quality.level)))setQuality(d.settings.quality,false)});
+  G.bus.on('loaded',d=>{setFps();if(forced==null&&d.settings&&String(d.settings.quality)!==(quality.auto?'auto':String(quality.level)))setQuality(d.settings.quality>limit()?'auto':d.settings.quality,false)});
 
   /* ---- sun shadow: square frustum ahead of the camera, snapped to shadow texels ---- */
   const L0={dir:new THREE.Vector3(.4,.8,.45).normalize(),color:new THREE.Color(1,.93,.82),intensity:3.6,shadow:1,hemiSky:new THREE.Color(.75,.85,1),hemiGnd:new THREE.Color(.5,.44,.38),hemiI:2,exposure:1,bloom:.4,threshold:1.1};
@@ -65,13 +73,21 @@ export default function create(G){
 
   /* ---- context loss ---- */
   let note=null,lostT=0;
-  G.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;try{if(G.started)G.state.save()}catch{}
-    clearTimeout(lostT);lostT=setTimeout(()=>{if(!lost||note)return;note=document.createElement('button');note.textContent='Grafik wurde vom Handy unterbrochen. Tippen zum Neuladen.';note.style.cssText='position:fixed;inset:0;margin:auto;width:min(320px,80vw);height:96px;z-index:99;border:0;border-radius:10px;background:#ffb21a;color:#0c0d10;font:600 17px/1.3 system-ui';note.onclick=()=>location.reload();document.body.append(note)},2500)});
-  G.canvas.addEventListener('webglcontextrestored',()=>{lost=false;clearTimeout(lostT);note&&note.remove();note=null;post.free();probe.reset();dirty=true;shadowAge=99;if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}G.sky&&G.sky.refreshEnv&&G.sky.refreshEnv()});
+  G.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;fence=null;try{if(G.started)G.state.save()}catch{}if(forced==null){if(!document.hidden)crashed();store(RUN,null)}
+    clearTimeout(lostT);lostT=setTimeout(()=>{if(!lost||note)return;note=document.createElement('button');note.textContent='Die Grafik war überlastet. Hier drücken: Das Spiel startet mit weniger Details neu.';note.style.cssText='position:fixed;inset:0;margin:auto;width:min(340px,80vw);height:110px;padding:10px;cursor:pointer;z-index:99;border:0;border-radius:10px;background:#ffb21a;color:#0c0d10;font:600 17px/1.3 system-ui';note.onclick=()=>location.reload();document.exitPointerLock?.();document.body.append(note)},2500)});
+  G.canvas.addEventListener('webglcontextrestored',()=>{lost=false;clearTimeout(lostT);note&&note.remove();note=null;if(forced==null){setQuality('auto');G.ui?.toast?.('Grafik war überlastet. Details wurden verringert.',{icon:'gear'})}G.bus.emit('gpuRestored');post.free();probe.reset();dirty=true;shadowAge=99;if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}G.sky&&G.sky.refreshEnv&&G.sky.refreshEnv()});
 
   /* ---- frame ---- */
+  // never queue a second frame while the chip still works on the last one: a growing queue is what makes the system reset the graphics
+  const gl=r.getContext();let fence=null,wait=0;
+  const free=()=>{if(!fence)return true;const s=gl.clientWaitSync(fence,0,0);if(s===gl.TIMEOUT_EXPIRED&&wait<3)return false;gl.deleteSync(fence);fence=null;return true};
   function draw(raw=1/60){
-    if(lost)return;if(!G.manual&&!document.hidden){aq.sample(raw);stats.ms=aq.ms}
+    if(lost)return;if(!G.manual){wait+=raw;if(!free())return;raw=wait;wait=0;if(!document.hidden){aq.sample(raw);stats.ms=aq.ms}}
+    paint(raw);if(!G.manual&&!lost){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}}
+  /** build the graphics programs while the loading screen is up, without blocking the browser */
+  async function prepare(){if(!r.extensions.has('KHR_parallel_shader_compile'))return;if(dirty)resize();G.buildings?.windows?.update?.();r.setRenderTarget(T.post?post.target:null);
+    const p=r.compileAsync(scene,cam).catch(e=>console.warn('[prepare]',e));r.setRenderTarget(null);await Promise.race([p,new Promise(f=>setTimeout(f,25000))])}
+  function paint(raw){
     if(dirty)resize();const L=(G.sky&&G.sky.light)||L0;grading(Math.min(raw,.1));
     if(G.sky&&G.sky.beforeRender)G.sky.beforeRender(r,quality);
     r.toneMappingExposure=post.U.exposure.value=L.exposure;post.U.bloom.value=L.bloom;stats.shadowCalls=stats.shadowTris=0;
@@ -101,7 +117,7 @@ export default function create(G){
     }catch(e){console.error('[thumbnail]',e)}finally{for(const m of cul)m.frustumCulled=true;o.position.copy(pos);o.quaternion.copy(qu);o.visible=vis;if(par)par.add(o);else ts.s.remove(o);r.setRenderTarget(tg);r.setClearColor(cc,ca);rt.dispose()}
     if(k&&url){if(cache.size>240)cache.delete(cache.keys().next().value);cache.set(k,url)}return url}
 
-  const api={profiles:PROFILES,r,post,probe,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,setFps,draw,thumbnail,
+  const api={prepare,get maxTier(){return aq.max},profiles:PROFILES,r,post,probe,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,setFps,draw,thumbnail,
     flash(color='#fff',strength=.8,secs=.45){flashC.set(color);fl.a=clamp(strength);fl.k=1/Math.max(.05,secs)},
     hurt(v=.5){hurt=Math.max(hurt,clamp(v))},
     grade(name=null,secs=.7){gName=GRADES[name]?name:'normal';gTo=GRADES[gName];gK=secs>0?3/secs:1e4;css()},

@@ -1,0 +1,13 @@
+// Weak computers: low start level, pixel limit, reaction to very long frames, recovery and memory after the graphics were lost, blocked graphics.
+import {launch} from './lib.mjs';import {AutoQuality,TIERS} from '../src/render/quality.js';const ok=(n,c,x='')=>console.log((c?'ok   ':'FAIL ')+n,x);
+{const a=new AutoQuality(3,()=>{});for(let i=0;i<12;i++)a.sample(.6);ok('frames of 0.6 s bring the level down at once',a.tier===0,'level '+a.tier);const b=new AutoQuality(2,()=>{});b.sample(.9);for(let i=0;i<60;i++)b.sample(.0166);b.sample(5);ok('a single hitch changes nothing',b.tier===2);
+ const c=new AutoQuality(1,()=>{});c.max=2;for(let i=0;i<9000;i++)c.sample(.0166);ok('automatic mode respects its limit',c.tier===2)}
+const g=await launch({q:'off=traffic,peds,police',auto:false,w:1920,h:1200,dpr:1.25}),{ev,page:p}=g;const q=()=>ev(()=>{const R=__G.render,q=R.quality,c=__G.canvas;return{tier:q.tier,max:R.maxTier,px:c.width*c.height,auto:q.auto,bad:localStorage.getItem('bordstein.gpucrash'),run:localStorage.getItem('bordstein.running'),level:localStorage.getItem('bordstein.level')}});
+try{let s=await q();ok('laptop starts at level 1 with limited pixels',s.tier===1&&s.max===2&&s.px<=TIERS[1].maxPx*1.01,JSON.stringify(s));
+ await ev(()=>{const n=__G.render.r.info.programs.length;window.__n=n;__G.render.draw(1/60)});console.log('programs prepared / after the first picture',await ev(()=>[__n,__G.render.r.info.programs.length]));
+ await ev(()=>{__G.render.setQuality(2);__G.start('new',0)});await g.sim(.3);ok('running mark is set',(await q()).run==='2');
+ await ev(async()=>{const x=__G.render.r.getContext().getExtension('WEBGL_lose_context');window.__x=x;x.loseContext();await new Promise(r=>setTimeout(r,2900))});ok('message appears',await p.getByText('weniger Details').isVisible());await p.screenshot({path:'qa/out/gpu-lost.png'});
+ await ev(async()=>{__x.restoreContext();await new Promise(r=>setTimeout(r,800))});s=await q();ok('picture comes back on a lower level',s.tier<2&&s.auto&&!await ev(()=>__G.render.lost)&&!await p.getByText('weniger Details').isVisible(),JSON.stringify(s));await g.shot('qa/out/gpu-back.png');
+ await p.reload();await p.waitForFunction(()=>window.__G?.ready,null,{timeout:45000});s=await q();ok('next visit starts gently',s.tier===0&&s.max===1,JSON.stringify(s));
+ await p.addInitScript(()=>{const o=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return/webgl/.test(t)?null:o.call(this,t,...a)}});await p.reload();await p.waitForTimeout(1200);ok('blocked graphics are explained',await p.getByText('Hardwarebeschleunigung').isVisible());
+}catch(e){console.log('FAIL',e.message)}await g.close();

@@ -28,11 +28,13 @@ G.sim=(s,dt=1/30)=>{for(let t=0;t<s;t+=dt)G.step(dt);return G.time};
 /** mode 'new' | 'continue' ; slot */
 G.start=(mode='new',slot=0)=>{G.state.slot=slot;if(mode==='continue'){if(!G.state.load(slot))G.state.reset()}else G.state.reset();G.paused=false;G.started=true;for(const m of G.order)if(m.o.onStart)try{m.o.onStart(mode)}catch(e){fail(m.id,e)}G.bus.emit('gameStart',{mode})};
 async function boot(){
+  {const t=document.createElement('canvas').getContext('webgl2');if(!t){const m=document.getElementById('bootmsg');m.innerHTML='Dein Browser gibt die Grafik gerade nicht frei. Schließ ihn ganz, öffne ihn neu und schalte in den Einstellungen unter „System“ die Grafik- oder Hardwarebeschleunigung ein.';return}t.getExtension('WEBGL_lose_context')?.loseContext()}
   const bar=document.getElementById('bar'),msg=document.getElementById('bootmsg');
   G.assets=new Assets('./assets/');await G.assets.load(MANIFEST,p=>bar.style.width=(p*80)+'%');
   const mods=await Promise.all(MODULES.map(async([id,imp])=>{if(Q.get('off')&&Q.get('off').split(',').includes(id))return[id,null];try{return[id,await imp()]}catch(e){fail(id,e);return[id,null]}}));
   let n=0;for(const [id,m] of mods){let o=null;msg.textContent='Baue '+({terrain:'Straßen',buildings:G.city.buildings.length+' Gebäude',vehicles:'Fahrzeuge',characters:'Bewohner'}[id]||'Port Varro')+' …';if(n%4===0||id==='buildings')await new Promise(r=>setTimeout(r));if(m)try{o=await m.default(G)}catch(e){fail(id,e)}if(!o)o=STUBS[id](G);G[id]=o;G.order.push({id,o});bar.style.width=(80+20*++n/mods.length)+'%'}
   for(const m of G.order)if(m.o.init)try{await m.o.init()}catch(e){fail(m.id,e)}   // init(): every G.<module> exists now
+  if(G.render.prepare&&!Q.get('auto')){msg.textContent='Bereite die Grafik vor …';await G.render.prepare()}
   document.getElementById('boot').remove();G.ready=true;G.bus.emit('ready');
   if(Q.get('auto'))G.start('new');
   let last=performance.now();const loop=now=>{requestAnimationFrame(loop);if(G.manual||G.minFrame&&now-last<G.minFrame)return;const raw=(now-last)/1000;last=now;G.rawDt=raw;G.step(Math.min(raw,1/20)*G.timeScale);try{G.render.draw(raw)}catch(e){fail('draw',e)}};requestAnimationFrame(loop)}

@@ -51,3 +51,8 @@
 - Fixed: capturing the mouse passed one jump of up to 950 px to the camera (view tilted into the sky). If the browser refuses to capture the mouse, the window border keeps turning the view.
 - Kiosk window: new path-traced room with fridges, shelves and printed packs of invented brands; room pictures are used at 768 px from quality tier 2. Glass shop doors look into the same shop instead of an empty box.
 - Test: `qa/test-desktop.mjs [w h]` (real keys and clicks; mouse turning uses synthetic events). Limits: tested in headless Chromium only, not on a real PC, not in Firefox or Safari; no frame rate measured.
+## Laptop crash (white screen after "Neues Spiel")
+- Report: laptop, 1920 x 1200, graphics process of the browser died in the first minute (canvas and the 2D minimap were both empty). The exact trigger on that machine is not known; it could not be reproduced here.
+- Fixed weaknesses that fit it: every PC without an Intel chip started at the highest level; frames above 0.25 s were ignored by the automatic mode, so a swamped chip was never relieved; after a crash the same level started again; graphics programs were built in one burst while playing.
+- Now: PCs start at level 1 (named graphics cards 2) and climb by measured time; pixel limit per level; at most one frame in flight (`fenceSync`); three very long frames drop two levels; programs are built behind the loading screen; a level that lost the graphics is avoided for two weeks (`bordstein.gpucrash`), a visit that died in its first minute starts one level lower. Clear message if the browser blocks 3D graphics.
+- Test: `qa/test-gpu-guard.mjs`; memory: `node qa/gpu-mem.mjs <tier>` (levels 0-3 at 1920 x 1080: about 220, 330, 510, 570 MB).

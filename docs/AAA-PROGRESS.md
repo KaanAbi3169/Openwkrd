@@ -45,3 +45,9 @@
 - Seven named graphics profiles (Leistung, Ausgewogen, Hoch, Ultra, Desktop Hoch, Desktop Ultra, Kino) plus Auto; the desktop ones are offered only with a mouse, a save from a desktop falls back to Ultra on a phone. Kino never lowers the resolution. Test: `qa/test-profiles.mjs`.
 - Graffiti was placed at random and could cover shop windows. Houses now report their bare wall (`frontWall`), paintings use only that. Test: `qa/test-graffiti.mjs`.
 - Limits: frame rate of the profiles not measured on any real device; the side stand and turning fork are near-model parts only.
+## PC play, phase 3 - shop fronts
+- Files: `src/ui/controls.js`, `ui.js`, `style.js`, `hud.js`, `map.js`, `title.js`, `screens.js`, `src/core/input.js`, `state.js`, `src/actors/player.js`, `actors.js`, `camera.js`, `src/ai/police.js`; `src/world/building-mat.js`, `building-styles.js`, `buildings.js`, `windows3d.js`; `tools/room-packs.mjs` (new), `rooms.blend.py`, `rooms.mjs`.
+- PC: interface grows with the window (`ui.scale`, 1.5 at 1080p, option "Größe der Anzeige"), key labels on screen, key list in the pause menu, Shift = nitro in the car, right Shift works too.
+- Fixed: capturing the mouse passed one jump of up to 950 px to the camera (view tilted into the sky). If the browser refuses to capture the mouse, the window border keeps turning the view.
+- Kiosk window: new path-traced room with fridges, shelves and printed packs of invented brands; room pictures are used at 768 px from quality tier 2. Glass shop doors look into the same shop instead of an empty box.
+- Test: `qa/test-desktop.mjs [w h]` (real keys and clicks; mouse turning uses synthetic events). Limits: tested in headless Chromium only, not on a real PC, not in Firefox or Safari; no frame rate measured.

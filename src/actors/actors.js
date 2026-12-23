@@ -227,7 +227,7 @@ export default function create(G){
     let b=pool.find(x=>x.a===a)||pool.find(x=>!x.a);if(!b){if(pool.length>=4){b=pool.reduce((m,x)=>x.t<m.t?x:m)}else{const el=document.createElement('div');el.style.cssText='position:absolute;left:0;top:0;max-width:190px;padding:5px 9px;border-radius:9px;background:rgba(12,13,16,.8);color:#f3efe6;font:600 12px/1.25 var(--body,system-ui);text-align:center;pointer-events:none;will-change:transform;display:none';G.uiRoot.append(el);b={el,a:null,t:0};pool.push(b)}}
     b.a=a;b.t=t+secs;b.el.textContent=text}
   function bubbles(){for(const b of pool){if(!b.a)continue;if(t>b.t||b.a.dead||b.a.removed||b.a.dist>30){b.a=null;b.el.style.display='none';continue}pr.set(b.a.pos.x,b.a.pos.y+2.1,b.a.pos.z).project(G.camera3);if(pr.z>1){b.el.style.display='none';continue}
-    b.el.style.display='';b.el.style.transform=`translate(${((pr.x+1)*innerWidth/2)|0}px,${((1-pr.y)*innerHeight/2)|0}px) translate(-50%,-100%)`}}
+    const z=G.ui?.scale||1;b.el.style.display='';b.el.style.transform=`translate(${((pr.x+1)*innerWidth/2/z)|0}px,${((1-pr.y)*innerHeight/2/z)|0}px) translate(-50%,-100%)`}}
 
   /* ---------------- corpses ---------------- */
   function corpses(){let n=0,old=null;for(const a of list){if(!a.dead||a.kind==='player'||a.keepCorpse)continue;const age=t-a.diedAt;n++;if(!old||a.diedAt<old.diedAt)old=a;

@@ -3,7 +3,7 @@ const KEY='bordstein.save.';
 export const RANKS=[[0,'Straßenkind'],[2500,'Kleinganove'],[15e3,'Hehler'],[6e4,'Vollstrecker'],[2e5,'Drahtzieher'],[6e5,'Unterboss'],[1e6,'Millionär'],[3e6,'Multimillionär'],[1e7,'König von Port Varro']];
 const fresh=()=>({v:1,cash:40,bank:0,earned:0,rep:0,time:8,day:1,health:100,armor:0,pos:null,
   look:{sex:'m',Head:'casual',Body:'casual',Legs:'casual',Feet:'casual',colors:{}},wardrobe:[],weapons:{fists:{ammo:-1}},weapon:'fists',
-  cars:[],properties:[],businesses:{},missions:{done:[],active:null},heists:{},stats:{kills:0,stolen:0,driven:0,walked:0,arrests:0,deaths:0,heists:0,races:0},flags:{},settings:{quality:'auto',sfx:1,music:.7,sens:1,invertY:false,lefty:false}});
+  cars:[],properties:[],businesses:{},missions:{done:[],active:null},heists:{},stats:{kills:0,stolen:0,driven:0,walked:0,arrests:0,deaths:0,heists:0,races:0},flags:{},settings:{quality:'auto',sfx:1,music:.7,sens:1,invertY:false,lefty:false,uiSize:1}});
 export class State{
   constructor(bus){this.bus=bus;this.d=fresh();this.slot=0}
   // money: always go through these. why = short German text for the toast ('Mission', 'Raub', …)

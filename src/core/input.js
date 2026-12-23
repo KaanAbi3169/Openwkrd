@@ -9,9 +9,11 @@ export class Input{
   is(b){return !this.locked&&this.held.has(b)}
   pressed(b){return !this.locked&&this._p.has(b)}
   released(b){return this._r.has(b)}
+  /** nitro has no key of its own: Shift sprints on foot and boosts in a car */
+  nitro(){return this.is('nitro')||this.lastDevice==='kb'&&this.is('sprint')}
   addLook(dx,dy){if(!this.locked){this.look.dx+=dx;this.look.dy+=dy}}
   lock(){this.locked++;this.held.clear()} unlock(){this.locked=Math.max(0,this.locked-1)}   // cutscenes, menus
-  _kb(){const M={Space:'jump',ShiftLeft:'sprint',KeyC:'crouch',KeyF:'enter',KeyR:'reload',KeyE:'interact',KeyQ:'next',KeyH:'horn',Tab:'phone',KeyM:'map',Escape:'pause',KeyG:'siren',KeyX:'radio',KeyV:'lookback',KeyB:'view'};
+  _kb(){const M={Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',KeyC:'crouch',KeyF:'enter',KeyR:'reload',KeyE:'interact',KeyQ:'next',KeyH:'horn',Tab:'phone',KeyM:'map',Escape:'pause',KeyG:'siren',KeyX:'radio',KeyV:'lookback',KeyB:'view'};
     addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName||''))return;this.lastDevice='kb';this.keys.add(e.code);if(M[e.code]){this.down(M[e.code]);if(e.code==='Tab'||e.code==='Space')e.preventDefault()}});
     addEventListener('keyup',e=>{this.keys.delete(e.code);if(M[e.code])this.up(M[e.code])});
     addEventListener('blur',()=>{this.keys.clear();this.held.clear()})}

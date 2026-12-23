@@ -86,5 +86,6 @@ The user wants the open world to look like New York. Names stay fictional (Port 
 ## Windows, shop fronts, rooms
 - `tools/windows.blend.py` models one mesh per window layer in cell space and bakes AO; `src/world/windows3d.js` instances them for every facade cell within `[0,24,38,55]` m (by tier). The wall shader discards the opening of the same cells (`uW`, `uOp`). CPU `variant()/wh()` and GLSL `wh()` must stay identical.
 - `Geo.rec` collects whole window cells (integer uv, upright quad); `aW` = cell width + 100 * room, cell height.
-- `assets/rooms.webp`: 12 perspective views into a cube, order in `RO` of `tools/rooms.blend.py`; `ROOM` in `building-styles.js` maps a building kind to picture + 1.
+- `assets/rooms.webp`: 12 perspective views into a cube, order in `RO` of `tools/rooms.blend.py`; `ROOM` in `building-styles.js` maps a building kind to picture + 1; `doorPicture(b)` picks the one behind a glass door (packed into the leaf colour: red = picture, green = left/right leaf).
+- Desktop: `G.ui.scale` is the CSS zoom of the interface (1 on touch). Divide screen pixels by it when you place something inside `#ui`; class `nz` keeps an element unscaled. `G.input.nitro()` instead of `is('nitro')`.
 - Large array textures use `leanArray()` (terrain-mat.js): pixels leave main memory after upload and are read again after a lost graphics context (`qa/test-context.mjs`).

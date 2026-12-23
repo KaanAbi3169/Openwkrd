@@ -179,7 +179,7 @@ export default function create(G){
     // drive-by aim
     if((scan-=dt)<=0){scan=.12;a.autoAim=armed()&&(I.is('fire')||I.is('aim'))?pickTarget():null}if(a.autoAim?.dead)a.autoAim=null;if(armed()&&(I.is('fire')||I.is('aim')))aimAt(dt);
     // controls: the vehicles module may take over by setting G.vehicles.playerInput=true
-    const c=v.controls;if(c&&a.seat===0&&!G.vehicles.playerInput){c.steer=I.steer;let g=I.gas,b=I.brake;if(exitT>0){g=0;b=1;if((v.speed||0)<0){b=0;c.handbrake=true}}c.throttle=g;c.brake=b;c.handbrake=I.is('handbrake')||(I.lastDevice==='kb'&&I.is('jump'));c.horn=I.is('horn');if(I.pressed('siren'))c.siren=!c.siren;c.nitro=I.is('nitro');c.lift=(I.is('jump')||I.is('up')?1:0)-(I.is('crouch')||I.is('down')?1:0)}
+    const c=v.controls;if(c&&a.seat===0&&!G.vehicles.playerInput){c.steer=I.steer;let g=I.gas,b=I.brake;if(exitT>0){g=0;b=1;if((v.speed||0)<0){b=0;c.handbrake=true}}c.throttle=g;c.brake=b;c.handbrake=I.is('handbrake')||(I.lastDevice==='kb'&&I.is('jump'));c.horn=I.is('horn');if(I.pressed('siren'))c.siren=!c.siren;c.nitro=I.nitro();c.lift=(I.is('jump')||I.is('up')?1:0)-(I.is('crouch')||I.is('down')?1:0)}
     if(I.pressed('radio')&&!G.audio?.handlesRadio)call(()=>G.audio?.radio?.next?.())}
 
   /* ---------------- death, arrest, respawn ---------------- */

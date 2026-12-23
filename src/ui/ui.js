@@ -10,7 +10,9 @@ export default function create(G){
   ui.fadeEl=el('div.layer#fade');root.append(ui.fadeEl);const ban=el('div.layer#ban',{hidden:true});root.append(ban);
   const scr=ui.scr=createScreens(G,ui);const map=ui.map=createMap(G,ui);const hud=ui.hud=createHud(G,ui,map);const ctl=ui.controls=createControls(G,ui);const phone=createPhone(G,ui);const title=createTitle(G,ui);
   root.insertBefore(ctl.el,ui.fadeEl);root.insertBefore(hud.el,ui.fadeEl);root.insertBefore(hud.wheel,ui.fadeEl);K(ctl.el,'off',true);K(hud.el,'off',true);
-  ui.setDev=d=>{if(d===ui.dev&&ui._d)return;ui._d=1;ui.dev=d;root.classList.toggle('mouse',d!=='touch');if(d!=='touch')ctl.releaseAll()};ui.setDev(ui.dev);
+  ui.setDev=d=>{if(d===ui.dev&&ui._d)return;ui._d=1;ui.dev=d;root.classList.toggle('mouse',d!=='touch');if(d!=='touch')ctl.releaseAll();ui.rescale?.()};ui.setDev(ui.dev);
+  // interface scale for mouse, keyboard and gamepad (1 = phone size)
+  ui.rescale=()=>{ui.scale=ui.dev==='touch'?1:Math.max(1,Math.min(3,innerHeight/720,innerWidth/1180)*(G.state.d.settings.uiSize||1));root.style.setProperty('--uz',ui.scale.toFixed(3));map.resize()};ui.rescale();
   ui.refresh=()=>{const b=scr.stack.length>0;if(b&&!ui.busy)ctl.releaseAll();ui.busy=b};
   addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!Q.get('forcetouch')){if(ui.dev!=='mouse')ui.setDev('mouse')}else if(e.pointerType!=='mouse')ui.setDev('touch');try{G.audio?.unlock?.()}catch{}root.classList.remove('keys')},true);
   addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName||'')&&e.target.type!=='range')return;try{G.audio?.unlock?.()}catch{}const t=scr.top(),c=e.code;
@@ -40,7 +42,7 @@ export default function create(G){
 
   /* ---- rotate suggestion ---- */
   let rot=null,rotNo=false;const rotCheck=()=>{const p=innerWidth<innerHeight&&ui.dev==='touch'&&!rotNo&&!Q.get('auto');if(p&&!rot){rot=el('div#rot',{html:icon('rotate')+'<span>Quer gehalten siehst du mehr von der Stadt.</span>'},el('button',{html:icon('x'),'aria-label':'Ausblenden',onclick:()=>{rotNo=true;rotCheck()}}));root.append(rot)}else if(!p&&rot){rot.remove();rot=null}};
-  addEventListener('resize',()=>{map.resize();rotCheck()});
+  addEventListener('resize',()=>{ui.rescale();rotCheck()});
 
   let saveT=150;const autosave=()=>{if(!G.started||Q.get('auto')||G.missions?.active||G.heists?.active||G.activities?.active||G.player?.dead||G.police?.stars>0||G.interiors?.current)return false;return G.state.save()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden){autosave();if(G.started&&!ui.busy&&!Q.get('auto'))ui.pause()}});

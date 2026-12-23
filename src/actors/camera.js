@@ -21,7 +21,7 @@ export default function create(G){
   /** keep landscape FOV, widen the vertical one in portrait so the scene is not a slit */
   const fitFov=f=>{const a=cam.aspect||1.7;if(a>=1.2)return f;const h=2*Math.atan(Math.tan(f*Math.PI/360)*1.2);return Math.min(86,2*Math.atan(Math.tan(h/2)/a*.8)*180/Math.PI)};
   function setScope(on){if(on===scopeOn)return;scopeOn=on;G.bus.emit('scope',{on});if(G.ui?.scope){G.ui.scope(on);return}
-    if(!scopeEl&&on){scopeEl=document.createElement('div');scopeEl.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 43vmin,#050506 43.6vmin,#050506 100%)';
+    if(!scopeEl&&on){scopeEl=document.createElement('div');scopeEl.className='nz';scopeEl.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 43vmin,#050506 43.6vmin,#050506 100%)';
       scopeEl.innerHTML='<i style="position:absolute;left:calc(50% - 43vmin);width:86vmin;top:50%;height:1px;background:#0a0a0acc"></i><i style="position:absolute;top:calc(50% - 43vmin);height:86vmin;left:50%;width:1px;background:#0a0a0acc"></i><i style="position:absolute;left:calc(50% - 2px);top:calc(50% - 2px);width:5px;height:5px;border-radius:9px;background:#ff3b30"></i>';G.uiRoot.prepend(scopeEl)}
     if(scopeEl)scopeEl.style.display=on?'':'none'}
 

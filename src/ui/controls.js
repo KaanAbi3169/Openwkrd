@@ -54,12 +54,18 @@ export function createControls(G,ui){
   const rs=()=>{C.releaseAll();C.layout()};addEventListener('resize',rs);addEventListener('orientationchange',rs);
 
   /* ---- desktop mouse ---- */
-  let mx=0,drag=0,lockFail=false,wasLocked=false;const cv=G.canvas;C.mouseLocked=()=>document.pointerLockElement===cv;
+  // edge = view turn while the cursor touches the window border; only used where the browser refuses to capture the mouse
+  let lockAt=0,lockFail=false,wasLocked=false;const edge={x:0,y:0};const cv=G.canvas;C.mouseLocked=()=>document.pointerLockElement===cv;
   C.grab=()=>{if(ui.dev!=='mouse'||lockFail||C.mouseLocked()||!G.started||ui.busy)return;try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{if(!wasLocked)lockFail=true})}catch{lockFail=true}};
-  document.addEventListener('pointerlockerror',()=>{if(!wasLocked)lockFail=true});document.addEventListener('pointerlockchange',()=>{if(C.mouseLocked()){wasLocked=true;return}up('fire');up('aim');held.fire=held.aim=0;if(G.started&&!ui.busy&&!G.paused&&document.hasFocus()&&!C.expectUnlock)ui.pause();C.expectUnlock=false});
+  document.addEventListener('pointerlockerror',()=>{if(!wasLocked)lockFail=true});document.addEventListener('pointerlockchange',()=>{if(C.mouseLocked()){wasLocked=true;lockFail=false;lockAt=performance.now();return}up('fire');up('aim');held.fire=held.aim=0;if(G.started&&!ui.busy&&!G.paused&&document.hasFocus()&&!C.expectUnlock)ui.pause();C.expectUnlock=false});
   cv.addEventListener('mousedown',e=>{if(ui.dev!=='mouse'||!G.started||ui.busy)return;I.lastDevice='kb';if(!lockFail&&!C.mouseLocked()){C.grab();return}if(e.button===0)down('fire');if(e.button===2)down('aim');if(e.button===1){e.preventDefault();ui.wheel.open()}});
   addEventListener('mouseup',e=>{if(ui.dev!=='mouse')return;if(e.button===0&&held.fire)up('fire');if(e.button===2&&held.aim)up('aim');if(e.button===1)ui.wheel.release()});
-  addEventListener('mousemove',e=>{if(ui.dev!=='mouse'||!G.started||ui.busy)return;if(ui.wheel.isOpen){ui.wheel.nudge(e.movementX,e.movementY);return}if(C.mouseLocked()||lockFail){mx=e.clientX;look(e.movementX,e.movementY,.0024)}});
+  addEventListener('mousemove',e=>{if(ui.dev!=='mouse'||!G.started||ui.busy)return;if(ui.wheel.isOpen){ui.wheel.nudge(e.movementX,e.movementY);return}if(!C.mouseLocked()&&!lockFail)return;
+    if(lockFail){const f=(v,n)=>{const b=n*.06;return v<b?v/b-1:v>n-b?1-(n-v)/b:0};edge.x=f(e.clientX,innerWidth);edge.y=f(e.clientY,innerHeight)*.5}
+    // browsers report one huge jump when they capture or re-centre the cursor: never pass it to the camera
+    const dx=e.movementX,dy=e.movementY;if(performance.now()-lockAt<80||Math.max(Math.abs(dx),Math.abs(dy))>Math.min(350,innerWidth*.3))return;
+    look(dx,dy,.0024)});
+  document.addEventListener('mouseleave',()=>{edge.y=0});C.edge=dt=>{if(lockFail&&!C.mouseLocked()&&ui.dev==='mouse'&&G.started&&!ui.busy&&!G.paused&&document.hasFocus()&&(edge.x||edge.y))look(edge.x*dt,edge.y*dt,2.4)};
   addEventListener('wheel',e=>{if(ui.dev==='mouse'&&G.started&&!ui.busy&&!G.player?.vehicle)I.tap(e.deltaY>0?'next':'prev')},{passive:true});
 
   /* ---- gamepad (standard mapping) ---- */
@@ -81,9 +87,9 @@ export function createControls(G,ui){
     if(md!==mode){C.releaseAll();mode=md;acc=0;const st=md==='car'&&cfg().steer!=='stick';for(const k in B)H(B[k],k==='left'||k==='right'?st:(md==='car'?CAR:md==='heli'?HELI:FOOT)[k]);H(stick,!st);C.layout()}
     if(!G.input.is('aim')&&aimOn){aimOn=false;held.aim=0;K(B.aim,'on',false)}
     if(nv&&nv!==v){nv.controls.nitro=false;nv=null}
-    if(v&&v.nitroMax&&v.controls&&(p.seat||0)===0){nv=v;v.controls.nitro=!G.input.locked&&G.input.is('nitro');S(B.nitro,'--n',Math.round((v.nitro||0)*50)*2+'%');K(B.nitro,'burn',v.nitroActive);K(B.nitro,'low',v.nitro<.05)}
+    if(v&&v.nitroMax&&v.controls&&(p.seat||0)===0){nv=v;v.controls.nitro=G.input.nitro();S(B.nitro,'--n',Math.round((v.nitro||0)*50)*2+'%');K(B.nitro,'burn',v.nitroActive);K(B.nitro,'low',v.nitro<.05)}
     if(acc>0)return;acc=.15;const w=p.weapon||'fists',W=G.combat?.weapons?.[w]||{},gun=w!=='fists'&&!/fist|melee/.test(W.type||'')&&!/knife|bat/.test(w);
     if(w!==wIcon){wIcon=w;B.weapon.innerHTML=gunIcon(w)}const fi=gun?'fire':'fist';if(fi!==mIcon){mIcon=fi;B.fire.innerHTML=icon(fi)}
     if(md==='foot'){let near=null;try{const l=G.vehicles.near(p.pos.x,p.pos.z,5.2,q=>!q.wrecked);let b=1e9;for(const q of l){const d=(q.pos.x-p.pos.x)**2+(q.pos.z-p.pos.z)**2;if(d<b){b=d;near=q}}}catch{}C.near=near;H(B.enter,!!near&&!p.entering);const thr=/grenade|rocket/.test(w);H(B.aim,gun);H(B.reload,gun&&!thr);if(!gun&&aimOn)C.setAim(false);H(B.weapon,Object.keys(G.state.d.weapons).length>1)}
     else{C.near=null;const M=v.mods||{},pol=/police|ambulance/.test(v.model);H(B.nitro,md==='car'&&!!(v.nitroMax??M.nitro));H(B.siren,md==='car'&&pol);H(B.fire,gun&&!/sniper|rocket|rifle|shotgun/.test(w)||md==='heli'&&!!v.armed);H(B.handbrake,md==='car'&&!/boat/.test(v.model));H(B.radio,!/bike/.test(v.model));H(B.view,md==='car'&&!!G.vehicles.view?.cabins?.has(v)&&(p.seat||0)===0)}};
-  C.always=dt=>pad(Math.min(dt,.05)||.016);C.held=held;return C}
+  C.always=dt=>{dt=Math.min(dt,.05)||.016;pad(dt);C.edge(dt)};C.held=held;return C}

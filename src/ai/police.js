@@ -136,7 +136,7 @@ export default function create(G){
     if(bust===0)S.shout(by,p.vehicle?'car':'arrest');bustBy=by;bust+=dt/2;
     const I=G.input;if(bust>.12&&resistT<=0&&(I.pressed('sprint')||I.pressed('jump')||I.pressed('fire')||I.pressed('enter'))){resistT=.16;bust-=.24;resistN++;if(bust<=.02){bust=0;resistN=0;by.a.stunUntil=G.time+1.1;call(()=>by.a.play?.('HitRecieve',{loop:false,upper:true}));toast('Losgerissen!','good');P.crime('resist',{witness:true})}}
     if(bust>=1){const st=S.stars;ended=true;stopBust();p.stop?.();K.cops.forEach(c=>{c.a.move(0,0);c.a.aiming=false});G.bus.emit('busted',{stars:st,by:by.a});return}ui()}
-  function ui(){if(bust<.06&&!uiBust)return;uiBust=true;call(()=>G.ui?.progress?.('Festnahme · Losreißen: Sprint tippen',clamp(bust)))}
+  function ui(){if(bust<.06&&!uiBust)return;uiBust=true;call(()=>G.ui?.progress?.('Festnahme · Losreißen: '+(G.ui.dev==='touch'?'Sprint tippen':'Umschalt mehrmals drücken'),clamp(bust)))}
 
   /* ================= bribe envelopes: only while wanted, on quiet pavements ================= */
   const spots=[];let env=null,envAt=null,envT=0,envMark=null;

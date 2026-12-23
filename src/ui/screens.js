@@ -49,7 +49,7 @@ export function createScreens(G,ui){
         const r=el('button.it'+(im?'':'.noim')+(it.disabled?'.dis':''),{'data-q':1,onclick:()=>{if(text){foc=i;if(it.disabled)return deny();choose();return}if(foc===i)choose();else{snd('ui_tap');focus(i)}}},im,el('div.la'+(it.sub?'':'.solo'),{textContent:it.label??it.id}),it.sub?el('div.su',{textContent:it.sub}):null,pr);if(text)r.addEventListener('pointerenter',()=>{if(ui.dev==='mouse')focus(i,true)});return r});
       list.append(...rows);if(!items.length)list.append(el('div.empty',{textContent:'Hier gibt es gerade nichts.'}));let f=items.findIndex(i=>i.id===o.selected);if(f<0)f=Math.max(0,items.findIndex(i=>!i.disabled));if(again&&mem.tab===tab&&items[mem.foc])f=mem.foc;focus(f,true);if(again&&mem.tab===tab){list.scrollTop=mem.sc;list.scrollLeft=mem.sl}else rows[f]?.scrollIntoView({block:'nearest',inline:'nearest'})};
     build();const land=innerWidth>innerHeight,b=node.getBoundingClientRect(); // free part of the screen for a 3D preview, 0..1
-    ui.menuView=land?{x:b.right/innerWidth,y:0,w:1-b.right/innerWidth,h:1}:{x:0,y:0,w:1,h:1-node.offsetHeight/innerHeight};
+    ui.menuView=land?{x:b.right/innerWidth,y:0,w:1-b.right/innerWidth,h:1}:{x:0,y:0,w:1,h:1-node.offsetHeight*ui.scale/innerHeight};
   });
 
   /* ---- dialogue ---- */
@@ -65,7 +65,7 @@ export function createScreens(G,ui){
 
   /* ---- timing minigame: stop the needle inside the amber zone. minigame({title,text,rounds,zone(0..1),speed,tries}) -> Promise<bool> ---- */
   ui.minigame=(o={})=>new Promise(res=>{const R=o.rounds||3,Z=o.zone||.2;let r=0,miss=0,p=0,d=1,z=.4,v=o.speed||.9,done=false;const zn=el('div.zn'),nd=el('div.nd'),pp=el('div.pp',null,Array.from({length:R},()=>el('i')));
-    const go=el('button.btn.pri',{textContent:o.action||'Jetzt!','data-q':1});const node=el('div.dim.cen',null,el('div.mg',null,el('div.kerb'),el('h2',{textContent:o.title||'Schloss knacken'}),el('p',{textContent:o.text||'Tippe, wenn der Zeiger im gelben Feld steht.'}),pp,el('div.trk',null,zn,nd),go));
+    const go=el('button.btn.pri',{textContent:o.action||'Jetzt!','data-q':1});const node=el('div.dim.cen',null,el('div.mg',null,el('div.kerb'),el('h2',{textContent:o.title||'Schloss knacken'}),el('p',{textContent:o.text||'Drück, wenn der Zeiger im gelben Feld steht.'}),pp,el('div.trk',null,zn,nd),go));
     const place=()=>{const w=Z*Math.pow(.86,r);z=.08+Math.random()*(.84-w);zn.style.left=z*100+'%';zn.style.width=w*100+'%';zn._w=w};const s=S.open(node,{kind:'minigame',onBack:()=>end(false),onAccept:()=>{hit();return true}});
     const end=k=>{if(done)return;done=true;ui.ticks.delete(tick);s.close();res(k)};const hit=()=>{if(p>=z-.012&&p<=z+zn._w+.012){pp.children[r].classList.add('on');snd('ui_buy');if(++r>=R)return end(true);v*=1.15;place()}else{snd('ui_error');go.classList.remove('shake');void go.offsetWidth;go.classList.add('shake');if(++miss>=(o.tries||3))end(false)}};
     node.addEventListener('pointerdown',e=>{e.preventDefault();hit()});let w=0;const tick=dt=>{p+=d*v*dt;if(p>1){p=1;d=-1}if(p<0){p=0;d=1}w=w||nd.parentNode.clientWidth;nd.style.transform=`translateX(${p*(w-5)}px)`};place();ui.ticks.add(tick)});

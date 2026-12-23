@@ -40,7 +40,7 @@ const CSS=`
 #toasts{position:absolute;left:var(--sl);top:calc(var(--st) + 168px);width:min(290px,60vw);display:grid;gap:5px;justify-items:start}
 .toast{display:flex;gap:9px;align-items:center;background:var(--panel);border-radius:6px;padding:7px 12px 7px 9px;font-weight:600;font-size:15px;line-height:1.2;border-left:4px solid var(--tc,var(--ink));animation:tin .18s ease-out;transition:opacity .25s}.toast .ic{width:20px;height:20px;color:var(--tc,var(--ink))}.toast.out{opacity:0}@keyframes tin{0%{transform:translateX(-20px);opacity:0}}
 #toasts.few{transform:translateY(-34px)}#toasts.few>.toast:not(:last-child){display:none}
-#toasts.mn{left:calc(var(--mx,0)*100vw + 12px);top:var(--st)}
+#toasts.mn{left:calc(var(--mx,0)*100% + 12px);top:var(--st)}
 #bot{position:absolute;bottom:var(--sb);left:calc(var(--sl) + 172px);right:calc(var(--sr) + 236px);display:flex;flex-direction:column;align-items:center;gap:8px}
 #act2{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:8px 20px;max-width:100%}#sub{background:rgba(12,13,16,.72);border-radius:6px;padding:6px 12px;font-size:17px;line-height:1.25;font-weight:600;text-align:center;text-wrap:balance;max-width:520px}
 .act{pointer-events:auto;min-height:48px;border-radius:8px;background:var(--gold)!important;color:#14120c!important;font:700 17px/1.1 var(--body)!important;padding:4px 16px 4px 12px!important;display:flex;align-items:center;gap:9px;box-shadow:0 3px 0 #9a6200,0 6px 16px rgba(0,0,0,.4);text-shadow:none;max-width:100%;text-align:left}.act:active{transform:translateY(2px);box-shadow:0 1px 0 #9a6200}.act .ic{width:22px;height:22px}
@@ -136,6 +136,11 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px
  .set{grid-template-columns:1fr;padding:8px 0;gap:4px}.fmap .bar{flex-wrap:wrap}.fmap .chips{order:3;flex:1 0 100%}.fmap .bar h2{flex:1}.photo .rt{right:auto;left:50%;top:auto;bottom:calc(var(--sb) + 70px);transform:translateX(-50%);grid-auto-flow:column}.photo .zo{right:var(--sr);width:auto}
  .dlg .tx{min-height:92px}}
 @media (orientation:landscape){#ui.lefty #bot{left:calc(var(--sl) + 236px);right:calc(var(--sr) + 172px)}#ui.lefty #street{left:calc(var(--sl) + 158px);top:calc(var(--st) + 52px);max-width:98px}#ui.lefty #toasts:not(.mn){left:auto;right:var(--sr);top:calc(var(--st) + 116px);justify-items:end;width:230px}}
+/* desktop: everything was drawn for a phone 390 px high, so the whole surface grows with the window; the map canvas keeps its own pixels */
+#ui.mouse>:not(.fmap):not(#ctl):not(.nz),#ui.mouse>.fmap>:not(canvas){zoom:var(--uz,1)}
+#ui.mouse #sys .sq[data-k]:after{content:attr(data-k);position:absolute;left:0;right:0;top:calc(100% + 3px);font:700 13px/1 var(--disp);text-align:center;color:var(--ink)}
+/* a mouse cannot swipe: tabs wrap instead of running out of the panel */
+#ui.mouse .tabs,#ui.mouse .bs .bs-tabs,#ui.mouse .bs .bs-cols{flex-wrap:wrap;overflow:visible}#ui.mouse .bs .bs-tabs button{min-height:36px;padding:4px 10px}
 #ui.mouse #bot{left:22%;right:22%}
 @media (prefers-reduced-motion:reduce){#ui *{animation-duration:.01s!important;animation-iteration-count:1!important}}
 `;

@@ -3,14 +3,14 @@
 //             thumbnail(object3D,{w,h,yaw,pitch,dist,bg,key,fill})->dataURL, stats, shadowFocus (Vector3|null override)}
 // r.info describes the main scene pass only (no shadow, env or post calls); stats.shadowCalls has the shadow pass.
 import * as THREE from 'three';
-import {patchShading} from './shading.js';import {TIERS,guessTier,AutoQuality} from './quality.js';import {createPost,GRADES} from './post.js';
+import {patchShading} from './shading.js';import {TIERS,guessTier,AutoQuality} from './quality.js';import {createPost,GRADES} from './post.js';import {createProbe} from './probe.js';
 import {clamp} from '../core/util.js';
 patchShading();
 export default function create(G){
   const r=new THREE.WebGLRenderer({canvas:G.canvas,antialias:false,alpha:false,stencil:false,powerPreference:'high-performance'});
   r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.CustomToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.shadowMap.autoUpdate=false;r.setClearColor(0x0c0d10,1);
   r.debug.checkShaderErrors=/^(localhost|127\.)/.test(location.hostname);r.info.autoReset=true;
-  const scene=G.scene,cam=G.camera3,post=createPost(r);
+  const scene=G.scene,cam=G.camera3,post=createPost(r),probe=createProbe(G,r);
   const hemi=new THREE.HemisphereLight(0xbcd4ff,0x8a7a66,2),sun=new THREE.DirectionalLight(0xfff0d8,3.5);hemi.name='hemi';sun.name='sun';sun.castShadow=true;
   sun.shadow.bias=-.0003;scene.add(hemi,sun,sun.target);
   if(!scene.fog)scene.fog=new THREE.Fog(0x9ec4e0,60,330);
@@ -30,8 +30,9 @@ export default function create(G){
       s.radius=T.pcf;s.normalBias=T.shadow?T.shadowRadius*2/T.shadowSize*.9:0;const R=T.shadowRadius||10;Object.assign(s.camera,{left:-R,right:R,top:R,bottom:-R,near:1,far:620});s.camera.updateProjectionMatrix();shadowAge=99;
       cam.updateProjectionMatrix();css();G.bus.emit('quality',quality)}}
   let shadowAge=99;
-  const forced=G.Q.get('tier'),aq=new AutoQuality(1,apply);
-  function setQuality(q,save=true){if(q==null)q='auto';const auto=q==='auto',t=auto?guessTier(r.getContext()):clamp(Math.round(+q)||0,0,3);quality.auto=auto;aq.reset(t,auto);apply(t,1);if(save&&G.state.d.settings)G.state.d.settings.quality=auto?'auto':t;return t}
+  const forced=G.Q.get('tier'),KEY='bordstein.tier',aq=new AutoQuality(1,(t,s)=>{apply(t,s);try{localStorage.setItem(KEY,t)}catch{}});   // the level this device settled on is where the next visit starts
+  const seen=()=>{try{const n=localStorage.getItem(KEY);return n===null?null:clamp(+n|0,0,3)}catch{return null}};
+  function setQuality(q,save=true){if(q==null)q='auto';const auto=q==='auto',t=auto?seen()??guessTier(r.getContext()):clamp(Math.round(+q)||0,0,3);quality.auto=auto;aq.reset(t,auto);apply(t,1);if(save&&G.state.d.settings)G.state.d.settings.quality=auto?'auto':t;return t}
   G.bus.on('loaded',d=>{if(forced==null&&d.settings&&String(d.settings.quality)!==(quality.auto?'auto':String(quality.tier)))setQuality(d.settings.quality,false)});
 
   /* ---- sun shadow: square frustum ahead of the camera, snapped to shadow texels ---- */
@@ -64,7 +65,7 @@ export default function create(G){
   let note=null,lostT=0;
   G.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;try{if(G.started)G.state.save()}catch{}
     clearTimeout(lostT);lostT=setTimeout(()=>{if(!lost||note)return;note=document.createElement('button');note.textContent='Grafik wurde vom Handy unterbrochen. Tippen zum Neuladen.';note.style.cssText='position:fixed;inset:0;margin:auto;width:min(320px,80vw);height:96px;z-index:99;border:0;border-radius:10px;background:#ffb21a;color:#0c0d10;font:600 17px/1.3 system-ui';note.onclick=()=>location.reload();document.body.append(note)},2500)});
-  G.canvas.addEventListener('webglcontextrestored',()=>{lost=false;clearTimeout(lostT);note&&note.remove();note=null;post.free();dirty=true;shadowAge=99;if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}G.sky&&G.sky.refreshEnv&&G.sky.refreshEnv()});
+  G.canvas.addEventListener('webglcontextrestored',()=>{lost=false;clearTimeout(lostT);note&&note.remove();note=null;post.free();probe.reset();dirty=true;shadowAge=99;if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}G.sky&&G.sky.refreshEnv&&G.sky.refreshEnv()});
 
   /* ---- frame ---- */
   function draw(raw=1/60){
@@ -72,7 +73,7 @@ export default function create(G){
     if(dirty)resize();const L=(G.sky&&G.sky.light)||L0;grading(Math.min(raw,.1));
     if(G.sky&&G.sky.beforeRender)G.sky.beforeRender(r,quality);
     r.toneMappingExposure=post.U.exposure.value=L.exposure;post.U.bloom.value=L.bloom;stats.shadowCalls=stats.shadowTris=0;
-    const sh=placeSun(L);if(sh)r.shadowMap.needsUpdate=true;
+    probe.update(Math.min(raw,.1),quality.tier>1&&fxOk);const sh=placeSun(L);if(sh)r.shadowMap.needsUpdate=true;
     if(T.post){r.setRenderTarget(post.target);r.render(scene,cam);const i=r.info.render,c=i.calls,t=i.triangles,p=i.points,l=i.lines;
       {const u=G.sky&&G.sky.uniforms,inn=G.interiors&&G.interiors.current,day=u?1-u.uNight.value:1;env.dir=L.dir;env.col=L.color;env.sun=inn?0:L.shadow*day;env.rays=inn?0:L.shadow*day*(G.sky?.raysK??1);env.wet=inn?0:u?u.uWet.value:0;post.render(T.fxaa,L.threshold,env)};i.calls=c;i.triangles=t;i.points=p;i.lines=l}
     else{r.setRenderTarget(null);r.render(scene,cam)}}
@@ -96,7 +97,7 @@ export default function create(G){
     }catch(e){console.error('[thumbnail]',e)}finally{for(const m of cul)m.frustumCulled=true;o.position.copy(pos);o.quaternion.copy(qu);o.visible=vis;if(par)par.add(o);else ts.s.remove(o);r.setRenderTarget(tg);r.setClearColor(cc,ca);rt.dispose()}
     if(k&&url){if(cache.size>240)cache.delete(cache.keys().next().value);cache.set(k,url)}return url}
 
-  const api={r,post,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,draw,thumbnail,
+  const api={r,post,probe,quality,stats,sunLight:sun,hemi,shadowFocus:null,setQuality,draw,thumbnail,
     flash(color='#fff',strength=.8,secs=.45){flashC.set(color);fl.a=clamp(strength);fl.k=1/Math.max(.05,secs)},
     hurt(v=.5){hurt=Math.max(hurt,clamp(v))},
     grade(name=null,secs=.7){gName=GRADES[name]?name:'normal';gTo=GRADES[gName];gK=secs>0?3/secs:1e4;css()},

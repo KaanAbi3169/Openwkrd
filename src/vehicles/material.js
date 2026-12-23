@@ -1,7 +1,7 @@
 // One Phong-based material for every vehicle part. Per-vehicle data lives in a float texture (W texels per row):
 // 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, nDents, decal cell | 5 hx, y0, y1, hz | 6..9 dents xyz+depth | 10 blink left, blink right, plate cell, scratches | 11 windscreen normal y, plane distance, wiper phase, cabin attached (glass dropped)
 // slot 13 = wiper: uv = pivot x, sweep angle; colour rg = pivot y (packed by tools/build-cars.mjs)
-import * as THREE from 'three';
+import * as THREE from 'three';import {PROBE_GLSL} from '../render/probe.js';
 export const W=12,ROWS=128,PREVIEW0=112;
 export const FINISH={gloss:0,matte:1,metal:2,pearl:3};
 export const LIV={none:0,police:1,medic:2,taxi:3,company:4,bus:5,racing:6,side:7,twotone:8,checker:9,flames:10};
@@ -31,12 +31,14 @@ uniform highp sampler2D uVeh;uniform sampler2D uAtlas;uniform sampler2D uAtlasM;
 flat varying vec4 vT0;flat varying vec4 vT4;flat varying vec4 vT5;flat varying vec2 vRK;varying vec4 vLP;varying vec3 vCol;flat varying float vSlot;varying vec2 vTx;
 float bdAO,bdRefl,bdF0,bdSpec,bdShin,bdMetal;vec3 bdPaint;
 vec4 vd(int i){return texelFetch(uVeh,ivec2(i,int(vRK.x+.5)),0);}
+${PROBE_GLSL}
+float bdTread=0.;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec4 decal(float cell,vec2 u){u=clamp(u,0.,1.);vec2 o=vec2(mod(cell,2.),floor(cell*.5));return textureLod(uDecal,(o*vec2(512.,64.)+vec2(4.,3.)+u*vec2(504.,58.))/1024.,clamp(log2(length(vViewPosition)*.1),0.,2.5));}
 float inR(vec2 u){vec2 a=step(vec2(0.),u)*step(u,vec2(1.));return a.x*a.y;}
 // sky + skyline gradient that slides with the world position: cheap, always plausible reflections
-vec3 envC(vec3 d,vec3 w){vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(d.y,0.,1.),.55));
+vec3 envC(vec3 d,vec3 w,float lod){if(uLocOn>.5)return streetEnv(d,w,lod);vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(d.y,0.,1.),.55));
  if(uEnvOn>.5)sky=mix(sky,texture(uEnv,d).rgb,.75);
  float a=atan(d.x,d.z)*3.4+(w.x*d.z-w.z*d.x)*.035;float c=floor(a),f=fract(a);float h=mix(.06,.34,h21(vec2(c,7.)));h=mix(h,mix(.06,.34,h21(vec2(c+1.,7.))),smoothstep(.93,1.,f));
  float b=smoothstep(h+.02,h-.02,d.y)*step(-.02,d.y);vec3 bl=uSkyHor*.32+vec3(.012);vec2 wu=vec2(a*7.,d.y*42.),wf=abs(fract(wu)-.5);float wa=max(fwidth(d.x)+fwidth(d.z),fwidth(d.y)*2.)*20.;float wn=step(.6,h21(floor(wu)))*smoothstep(.42,.28,wf.x)*smoothstep(.42,.28,wf.y);bl+=mix(wn,.16,smoothstep(.25,.9,wa))*uNight*vec3(.85,.62,.36)*.42;
@@ -67,7 +69,10 @@ const FM=/*glsl*/`
   if(s>22.5)e=vec3(1.,.36,.02)*bl*(1.+lum*4.);else if(s>21.5)e=vec3(l.z*(.8+lum*3.));else if(s>19.5&&s<20.5)e=l.x*vec3(1.,.95,.85)*(.55+lum*5.);
   else{if(p.z>0.)e+=wh*l.x*vec3(1.,.95,.85)*(1.+lum*5.);else e+=wh*l.z*(.4+lum*2.);
   e+=red*vec3(1.,.035,.02)*(l.x*.45+l.y*2.6)*(.35+lum*4.);e+=org*vec3(1.,.36,.02)*bl*3.;}totalEmissiveRadiance+=e*(1.-vT4.y);}
- else if(s<3.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;vec4 r=vd(2);float m=smoothstep(.35,.75,k.b)*smoothstep(.04,.2,t.r),disc=step(length((vTx-vec2(.3672,.1592))*vec2(1.,1.)),.046);bdAO=ao;alb=mix(t*1.15+.004,mix(t.r*r.rgb*1.7,t,disc),m)*ao;bdRefl=mix(.12*(1.-k.g),.95,m);bdF0=mix(.04,.45,m);bdMetal=m*.85;bdPaint=mix(r.rgb,vec3(.6),disc);bdSpec=m*.9+.05;bdShin=mix(10.,60.,m);}
+ else if(s<3.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;vec4 r=vd(2);float m=smoothstep(.35,.75,k.b)*smoothstep(.04,.2,t.r),disc=step(length((vTx-vec2(.3672,.1592))*vec2(1.,1.)),.046);bdAO=ao;alb=mix(t*1.15+.004,mix(t.r*r.rgb*1.7,t,disc),m)*ao;bdRefl=mix(.12*(1.-k.g),.95,m);bdF0=mix(.04,.45,m);bdMetal=m*.85;bdPaint=mix(r.rgb,vec3(.6),disc);bdSpec=m*.9+.05;bdShin=mix(10.,60.,m);
+  if(vCol.g>.6&&m<.5){float q=vCol.g;alb=mix(vec3(.017),vec3(.026,.025,.024),smoothstep(.9,.97,q))*mix(.55,1.,ao);bdTread=1.;bdRefl=.05;bdSpec=.16;bdShin=14.;}}
+ else if(s>15.5&&s<16.5){float q=vCol.g;float ring=.5+.5*sin(q*900.);alb=vec3(.42,.42,.43)*(.8+.2*ring)*mix(.5,1.,ao);bdPaint=vec3(.6);bdMetal=.8;bdRefl=.55;bdF0=.5;bdSpec=.8;bdShin=40.;if(q<.36){alb=vec3(.07,.065,.06);bdMetal=0.;bdRefl=.05;bdF0=.04;}
+  else{float an=atan(p.y,p.z);vec2 h=vec2(fract(an*2.8648+(q>.72?.5:0.))-.5,(q-(q>.72?.83:.55))*4.);if(length(h*vec2(1.6,1.))<.2)alb*=.12;}}
  else if(s<5.5){float a=vd(3).a;alb=(vCol.b-vCol.r<.1?vCol*vec3(.03,.1,.75):vCol)*.5;bdRefl=.6;bdF0=.06;bdSpec=1.;bdShin=120.;float ph=fract(uT*1.55+(p.x>0.?.5:0.));float f=step(ph,.42)*step(.35,fract(ph*7.15));totalEmissiveRadiance+=vec3(.05,.22,1.)*a*(f*9.+.4);}
  else if(s<6.5){float c=vd(10).z;vec2 o=vec2(mod(c,8.),floor(c*.125));alb=texture2D(uDecal,(o*vec2(128.,32.)+vec2(1.)+vTx*vec2(126.,30.))/1024.+vec2(0.,.5)).rgb;bdRefl=.1;}
  else if(s<7.5){alb=vCol*.6;totalEmissiveRadiance+=vCol*(.12+uNight*1.3)*(1.-vT4.y);bdRefl=.2;}
@@ -93,19 +98,29 @@ const FM=/*glsl*/`
  diffuseColor.rgb=alb*(1.-bdMetal*.55);}
 `;
 const FN=/*glsl*/`
+if(bdTread>.5){float q=vCol.g,dist=length(vViewPosition);if(dist<9.){vec3 p=vLP.xyz;float an=atan(p.y,p.z),h;
+  // tread: three grooves around, sipes across that are offset per rib; side wall: rings and a ribbed band
+  float x=p.x*17.,rib=floor(x+.5);float gr=1.-smoothstep(.0,.09,abs(fract(x+.5)-.5));
+  float sp=abs(fract(an*9.5+rib*.37+x*.22)-.5);float tr=min(1.-gr,smoothstep(.03,.1,sp));
+  float rg=smoothstep(.0,.012,abs(q-.80))*smoothstep(.0,.01,abs(q-.88));float bd=step(.82,q)*step(q,.86)*.35*step(.5,fract(an*24.));
+  float t=smoothstep(.93,.96,q);h=mix(rg+bd,tr*1.6,t);float k=smoothstep(9.,3.,dist)*.0035;
+  vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition),r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 gd=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2)*k;normal=normalize(abs(dt)*normal-gd);
+  diffuseColor.rgb*=mix(1.,mix(.35,1.05,tr),t*smoothstep(9.,4.,dist));}}
 if(vLP.w>.01){vec3 q=vLP.xyz*9.;normal=normalize(normal+(vec3(vn(q.zy+3.),vn(q.xz),vn(q.yx+7.))-.5)*vLP.w*1.5);}
 `;
 const FE=/*glsl*/`
-{vec3 V=normalize(vViewPosition);vec3 Rw=inverseTransformDirection(reflect(-V,normal),viewMatrix);float nv=clamp(dot(normal,V),0.,1.);float fr=bdF0+(1.-bdF0)*pow(1.-nv,5.);vec3 wp=(-vViewPosition)*mat3(viewMatrix)+cameraPosition;vec3 e=envC(Rw,wp);
- vec3 tint=mix(vec3(1.),bdPaint*1.6,bdMetal);if(vT0.a>2.5&&vSlot<.5)tint=mix(tint,bdPaint.gbr*1.8+.1,(1.-nv)*.8);
- outgoingLight+=e*tint*bdRefl*(fr+bdMetal*.28)*bdAO*bdAO;}
+{vec3 V=normalize(vViewPosition);vec3 Rw=inverseTransformDirection(reflect(-V,normal),viewMatrix);float nv=clamp(dot(normal,V),0.,1.);float fr=bdF0+(1.-bdF0)*pow(1.-nv,5.);vec3 wp=(-vViewPosition)*mat3(viewMatrix)+cameraPosition;float isC=step(vSlot,.5)+step(10.5,vSlot)*step(vSlot,11.5)+step(23.5,vSlot);float rough=isC>.5?(vT0.a>.5&&vT0.a<1.5?4.5:0.):clamp(4.-bdShin*.02,0.,4.);vec3 e=envC(Rw,wp,rough);
+ if(isC>.5&&vT0.a<.5||vT0.a>1.5&&isC>.5){float cc=.045+.955*pow(1.-nv,5.);   // clear coat over a rough flake layer
+  vec3 nw=inverseTransformDirection(normal,viewMatrix);vec3 base=envC(normalize(mix(Rw,nw,.35)),wp,4.)*bdPaint*1.5;outgoingLight+=base*bdMetal*bdRefl*.55*bdAO;outgoingLight*=1.-cc*bdRefl*.8;}
+ vec3 tint=mix(vec3(1.),bdPaint*1.6,isC>.5?0.:bdMetal);if(vT0.a>2.5&&vSlot<.5)tint=mix(tint,bdPaint.gbr*1.8+.1,(1.-nv)*.8);
+ outgoingLight+=e*tint*bdRefl*(isC>.5?max(fr*(vT0.a>1.5?.45:1.),.062)*1.2:fr+bdMetal*.28)*bdAO*bdAO;}
 `;
 export function makeMaterial(G,U){
   const m=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:80});m.name='vehicle';
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,m.userData.u||{});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 vcol;\n').replace('#include <batching_pars_vertex>','#include <batching_pars_vertex>\n'+VP).replace('#include <color_vertex>',VC).replace('#include <begin_vertex>',VB);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vViewPosition;\n'+FP).replace('#include <map_fragment>',FM).replace('#include <color_fragment>','').replace('#include <normal_fragment_maps>',FN).replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularColor=vec3(.05+bdF0)*bdSpec;material.specularShininess=bdShin;').replace('#include <envmap_fragment>',FE).replace('#include <specularmap_fragment>','float specularStrength=1.;').replace('#include <lights_phong_pars_fragment>',THREE.ShaderChunk.lights_phong_pars_fragment.replace('varying vec3 vViewPosition;',''))};
-  m.customProgramCacheKey=()=>'vehicle5';return m}
+  m.customProgramCacheKey=()=>'vehicle6';return m}
 
 /* ---- decals: 16 text cells 512x64 (top half) and 128 plate cells 128x32 (bottom half) ---- */
 const LET='ABCDEFGHKLMNPRSTUVWXYZ';

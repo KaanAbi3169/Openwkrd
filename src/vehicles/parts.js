@@ -22,6 +22,14 @@ export function convert(list,extra){const L=list.map(e=>e.geo?e:{geo:e});let nv=
 /** outermost surface along an axis. axis 'y': highest y at (x,z); 'z+'/'z-': front/rear surface at (x,y). null when nothing is hit */
 export function probe(geo,axis,a,b){const p=geo.attributes.position.array,ix=geo.index.array,k=axis[0]==='y'?[0,2,1]:[0,1,2],sg=axis==='z-'?-1:1;let best=null;
   for(let i=0;i<ix.length;i+=3){const A=ix[i]*3,B=ix[i+1]*3,C=ix[i+2]*3,x0=p[A+k[0]],y0=p[A+k[1]],x1=p[B+k[0]],y1=p[B+k[1]],x2=p[C+k[0]],y2=p[C+k[1]];if(Math.min(x0,x1,x2)>a||Math.max(x0,x1,x2)<a||Math.min(y0,y1,y2)>b||Math.max(y0,y1,y2)<b)continue;const d=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2);if(Math.abs(d)<1e-9)continue;const u=((y1-y2)*(a-x2)+(x2-x1)*(b-y2))/d,v=((y2-y0)*(a-x2)+(x0-x2)*(b-y2))/d;if(u<-.001||v<-.001||u+v>1.001)continue;const z=u*p[A+k[2]]+v*p[B+k[2]]+(1-u-v)*p[C+k[2]];if(best===null||z*sg>best*sg)best=z}return best}
+/** wheel geometry: green = distance from the axle / tyre radius (read by the tyre shader), plus a drilled brake disc behind the spokes */
+export function wheelRig(g,R){const p=g.attributes.position.array,c=g.attributes.vcol.array;for(let i=0;i<p.length/3;i++)c[i*4+1]=Math.min(255,Math.hypot(p[i*3+1],p[i*3+2])/R*255);return g}
+export function brakeDisc(R){const b=new Build(),r=R*.57,n=36,x=.016;const at=(k,q,X,nx,g)=>{const a=k/n*Math.PI*2;return b.v(X,Math.cos(a)*q,Math.sin(a)*q,nx,nx?0:Math.cos(a),nx?0:Math.sin(a),W[0],W[1],255,g,255,16)};
+  for(let k=0;k<n;k++){const a=at(k,r*.3,x,1,77),q=at(k+1,r*.3,x,1,77),d=at(k,r,x,1,255),e=at(k+1,r,x,1,255);b.i.push(a,e,q,a,d,e);const f=at(k,r,x,0,255),h=at(k+1,r,x,0,255),i=at(k,r,x-.024,0,255),j=at(k+1,r,x-.024,0,255);b.i.push(f,j,h,f,i,j)}return b}
+/** brake caliper: a rounded block that grips the disc behind the axle, does not turn with the wheel */
+export function caliper(R,col){const b=new Build(),r0=R*.36,r1=R*.62,n=8,a0=Math.PI*.5+.45,a1=Math.PI*.5+1.25,X=.04,Y=-.045;const s=(a,q,x)=>[x,Math.cos(a)*q,Math.sin(a)*-q];
+  const pf=[[r0,X*.45],[r0+.012,X],[r1-.02,X],[r1,X*.4],[r1,Y]];for(let k=0;k<n;k++){const a=a0+(a1-a0)*k/n,c=a0+(a1-a0)*(k+1)/n;for(let i=0;i+1<pf.length;i++){const [q,x]=pf[i],[t,y]=pf[i+1];b.quad([s(a,q,x),s(c,q,x),s(c,t,y),s(a,t,y)],col,12)}}
+  for(const [a,f] of [[a0,1],[a1,0]])for(let i=0;i+1<pf.length;i++){const [q,x]=pf[i],[t,y]=pf[i+1];const Q=[s(a,q,x),s(a,t,y),s(a,t,Y),s(a,q,Y)];b.quad(f?Q:Q.reverse(),col,12)}return b.geo()}
 /** two number plates placed on the body surface */
 export function plates(geo,m){const B=new Build(),hy=.055,hx=.23;for(const [ax,sg] of [['z+',1],['z-',-1]]){let bz=null,by=0;const ys=sg>0?[.38,.44,.5,.33,.6]:[.62,.5,.7,.42,.8,.36];for(const f of ys){const y=m.min[1]+(m.max[1]-m.min[1])*f*.62,z=probe(geo,ax,0.01,y);if(z===null)continue;if(bz===null||z*sg>bz*sg+.05){bz=z;by=y}}if(bz===null)continue;
     let z=bz;for(const [x,y] of [[-hx,by-hy],[hx,by-hy],[hx,by+hy],[-hx,by+hy]]){const q=probe(geo,ax,x,y);if(q!==null&&q*sg>z*sg)z=q}z+=sg*.014;const x=hx*sg;B.quad([[-x,by-hy,z],[x,by-hy,z],[x,by+hy,z],[-x,by+hy,z]],[255,255,255],6,[[0,1],[1,1],[1,0],[0,0]])}return B}
@@ -43,3 +51,7 @@ export function addons(){const B=()=>new Build(),K=[10,10,11],G=[150,152,158];co
     q.quad([[-w,h,ch*.5],[w,h,ch*.5],[w,h+rake,-ch*.5],[-w,h+rake,-ch*.5]],[255,255,255],11);q.quad([[w,h-.03,ch*.5],[-w,h-.03,ch*.5],[-w,h+rake-.02,-ch*.5],[w,h+rake-.02,-ch*.5]],K,12);q.quad([[-w,h-.03,ch*.5],[w,h-.03,ch*.5],[w,h,ch*.5],[-w,h,ch*.5]],[255,255,255],11);q.quad([[w,h+rake-.02,-ch*.5],[-w,h+rake-.02,-ch*.5],[-w,h+rake,-ch*.5],[w,h+rake,-ch*.5]],K,12);return q.geo()};
   o.sp_gt=wing(.78,.3,.27,.05);o.sp_drag=wing(.7,.5,.42,.12);
   b=B();for(const s of [-1,1])b.box(s*.12-.035,s*.12+.035,-.04,.04,-.12,.08,G,12);o.exhaust=b.geo();return o}
+
+/** joins geometries that already are in the batch format */
+export function mergeParts(...L){const g=new THREE.BufferGeometry(),n=L.reduce((a,q)=>a+q.attributes.position.count,0);for(const [k,T,s,nm] of [['position',Float32Array,3],['normal',Int8Array,4,true],['uv',Float32Array,2],['vcol',Uint8Array,4,true]]){const a=new T(n*s);let o=0;for(const q of L){a.set(q.attributes[k].array,o);o+=q.attributes[k].array.length}g.setAttribute(k,new THREE.BufferAttribute(a,s,!!nm))}
+  const I=[];let o=0;for(const q of L){for(const i of q.index.array)I.push(i+o);o+=q.attributes.position.count}g.setIndex(I);return g}

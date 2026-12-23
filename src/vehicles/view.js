@@ -1,11 +1,11 @@
 // Draws every vehicle in ~4 draw calls: one BatchedMesh (bodies, wheels, add-ons, doors), one shadow-only BatchedMesh of low-poly proxies, one instanced quad mesh for contact shadows and all light effects.
 import * as THREE from 'three';
 import {clamp} from '../core/util.js';
-import {convert,plates,cutDoor,addons,probe} from './parts.js';
+import {convert,plates,cutDoor,addons,probe,wheelRig,brakeDisc,caliper,mergeParts} from './parts.js';
 import {makeMaterial,makeDecals,makeData,W,PREVIEW0,FINISH,LIV} from './material.js';
 import {MODELS} from './models.js';
-import {createCabins} from './cabin.js';
-const MAXI=620,MAXL=420,HIDE=new THREE.Matrix4().makeScale(0,0,0);
+import {createCabins} from './cabin.js';import {probeUniforms} from '../render/probe.js';
+const MAXI=900,MAXL=420,HIDE=new THREE.Matrix4().makeScale(0,0,0);
 const FXV=/*glsl*/`attribute vec4 aP;attribute vec4 aU;attribute vec4 aV;attribute vec4 aC;varying vec2 vQ;varying vec4 vC;varying float vK;varying float vD;uniform float uMul;
 void main(){vQ=position.xy;bool road=aP.w>.5&&aP.w<1.5||aP.w>2.5&&aP.w<3.5;
 #ifdef ROAD
@@ -37,11 +37,12 @@ export function createView(G){
   const A=G.assets,mc=A.meta.cars,mv=A.meta.vehicles||{},geos=new Map(),V={geos,meta:{},cell:null};
   V.near=42;const atlas=A.tex('cars'),atlasM=A.tex('cars_mr',{srgb:false}),atlas2=A.tex('vehicles'),dec=makeDecals(),data=makeData(),D=data.image.data;V.names=dec.names;
   const c3=x=>({value:new THREE.Color(x)});
-  const U={uVeh:{value:data},uAtlas:{value:atlas},uAtlasM:{value:atlasM},uAtlas2:{value:atlas2},uDecal:{value:dec.tex},uEnv:{value:null},uEnvOn:{value:0},uT:{value:0},uNight:{value:0},uWet:{value:0},uSkyTop:c3(0x4f8fd0),uSkyHor:c3(0xbfd3dd),uGnd:c3(0x4a4a48)};
+  const U={uVeh:{value:data},uAtlas:{value:atlas},uAtlasM:{value:atlasM},uAtlas2:{value:atlas2},uDecal:{value:dec.tex},uEnv:{value:null},uEnvOn:{value:0},uT:{value:0},uNight:{value:0},uWet:{value:0},uSkyTop:c3(0x4f8fd0),uSkyHor:c3(0xbfd3dd),uGnd:c3(0x4a4a48),...(G.render?.probe?.U||probeUniforms())};
   /* ---- geometry library ---- */
   const add=addons();for(const k in add)geos.set(k,add[k]);
   const src=(n)=>A.packs.cars[n]||A.packs.vehicles?.[n];
-  const wheelR={},designs=Object.keys(mc);for(const id of designs){geos.set('wheel_'+id,convert([src('wheel_'+id)]));wheelR[id]=mc[id].wheelR}
+  const wheelR={},designs=Object.keys(mc);for(const id of designs){const R=wheelR[id]=mc[id].wheelR,base=wheelRig(convert([src('wheel_'+id)]),R),D0=brakeDisc(R);geos.set('wheel_'+id,mergeParts(base,D0.geo()))}
+  geos.set('caliper',caliper(1,[58,59,62]));geos.set('caliper_s',caliper(1,[190,14,12]));
   for(const b of ['bike1','bike2'])for(const e of ['f','r'])geos.set(`wheel_${b}_${e}`,convert([src(`wheel_${b}_${e}`)]));for(const r of ['heli_rotor','heli_tailrotor'])geos.set(r,convert([src(r)]));
   // where the wheel shows its tread width: used to fit wide tyres
   for(const M of Object.values(MODELS)){const id=M.geo;if(V.meta[id])continue;const m=mc[id]||mv[id];V.meta[id]=m;const hi=convert([src('car_'+id)]);const pl=M.kind==='car'?plates(hi,m):null;geos.set('hi_'+id,pl&&pl.count?convert([hi2(src('car_'+id))],pl):hi);
@@ -78,28 +79,29 @@ export function createView(G){
   function dress(row,M,mods,plate,m){const o=row*W*4,p=hex(mods.paint,M.paint);set(o,0,p.r,p.g,p.b,FINISH[mods.finish||M.finish||'gloss']||0);const L=mods.livery===undefined?M.livery:mods.livery,ln=LIV[L]??(L&&L!=='none'?LIV.company:0);const q=hex(mods.paint2,M.paint2);set(o,1,q.r,q.g,q.b,ln);const r=hex(mods.rimColor,'#b9bcc2');set(o,2,r.r,r.g,r.b,clamp(+mods.tint||0));
     D[o+19]=M.decal||0;set(o,5,m.max[0]-(M.kind==='car'?.06:0),m.min[1],m.max[1],Math.max(m.max[2],-m.min[2]));if(ln===LIV.company)D[o+19]=[2,3,4,5,8,9][mods.company??row%6];D[o+42]=mods.plate?dec.cell(mods.plate):plate;if(m.ws){D[o+44]=m.ws.n[0];D[o+45]=m.ws.d}data.needsUpdate=true}
   const spGeo=s=>s===true||s===1?'sp_lip':s===2?'sp_duck':s===3?'sp_gt':s===4?'sp_drag':'sp_'+s;
+  const calKey=(M,mods)=>(mods.brakes|0)>0||M.brake>1.05||['sport','coupe','muscle','roadster'].includes(M.id)?'caliper_s':'caliper';
   const wheelKey=(M,m,mods)=>geos.has('wheel_'+mods.wheels)&&M.kind==='car'?mods.wheels:designs.includes(M.wheel)?M.wheel:M.geo;
   function attach(M,m,mods){const L=[];if(M.siren&&(M.livery==='police'))L.push(['lightbar',[0,m.roof,m.doorZ-.3]]);if(M.livery==='taxi')L.push(['taxisign',[0,m.roof,m.doorZ-.3]]);const sg=mods.spoiler&&spGeo(mods.spoiler);if(sg&&geos.has(sg)&&M.kind==='car')L.push([sg,m.boot]);if(M.kind==='car'&&((mods.engine|0)>1||mods.turbo))L.push(['exhaust',m.exh]);return L}
-  V.attach=v=>{if(!rows.length)return false;const M=v.M,m=v.m;const w=v.w={row:rows.pop(),body:-1,wheels:[],att:[],doors:[null,null],far:null,vis:true,sh:-1};w.body=inst('hi_'+M.geo,w.row,0);w.far=false;w.sh=sm.addInstance(sid.get('far_'+M.geo));
+  V.attach=v=>{if(!rows.length)return false;const M=v.M,m=v.m;const w=v.w={row:rows.pop(),body:-1,wheels:[],cal:[],att:[],doors:[null,null],far:null,vis:true,sh:-1};w.body=inst('hi_'+M.geo,w.row,0);w.far=false;w.sh=sm.addInstance(sid.get('far_'+M.geo));
     D.fill(0,w.row*W*4,(w.row+1)*W*4);build(v);return true};
-  function build(v){const w=v.w,M=v.M,m=v.m;for(const i of w.wheels)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);w.wheels.length=0;w.att.length=0;dress(w.row,M,v.mods,v.plateCell,m);
+  function build(v){const w=v.w,M=v.M,m=v.m;for(const i of w.wheels)bm.deleteInstance(i);for(const i of w.cal)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);w.wheels.length=0;w.att.length=0;w.cal.length=0;dress(w.row,M,v.mods,v.plateCell,m);
     const wk=wheelKey(M,m,v.mods);w.ws=M.kind==='car'?m.wheelR/wheelR[wk]:1;w.wx=w.ws*(M.id==='bus'||M.mass>7000?1.25:1);
-    m.wheels.forEach((p,i)=>w.wheels.push(inst(M.kind==='bike'?`wheel_${M.geo}_${i?'r':'f'}`:'wheel_'+wk,w.row,1)));
+    m.wheels.forEach((p,i)=>w.wheels.push(inst(M.kind==='bike'?`wheel_${M.geo}_${i?'r':'f'}`:'wheel_'+wk,w.row,1)));if(M.kind==='car'&&M.mass<6000)m.wheels.forEach(()=>w.cal.push(inst(calKey(M,v.mods),w.row,1)));
     for(const [k,p] of attach(M,m,v.mods))w.att.push({i:inst(k,w.row,2),k,p});
     if(M.kind==='heli')for(const k of ['heli_rotor','heli_tailrotor'])w.att.push({i:inst(k,w.row,2),k,p:mv[k].at});v.dirty=true}
   V.rebuild=build;
-  V.detach=v=>{const w=v.w;if(!w)return;V.cabins.detach(v);bm.deleteInstance(w.body);for(const i of w.wheels)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);for(const d of w.doors)if(d){bm.deleteInstance(d[0]);bm.deleteInstance(d[1])}sm.deleteInstance(w.sh);rows.push(w.row);v.w=null};
+  V.detach=v=>{const w=v.w;if(!w)return;V.cabins.detach(v);bm.deleteInstance(w.body);for(const i of w.wheels)bm.deleteInstance(i);for(const i of w.cal)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);for(const d of w.doors)if(d){bm.deleteInstance(d[0]);bm.deleteInstance(d[1])}sm.deleteInstance(w.sh);rows.push(w.row);v.w=null};
   V.lamps=v=>{const o=v.w.row*W*4,l=v.lamp;if(D[o+12]!==l.head||D[o+13]!==l.brake||D[o+14]!==l.rev||D[o+15]!==l.siren||D[o+40]!==l.bl||D[o+41]!==l.br){D[o+12]=l.head;D[o+13]=l.brake;D[o+14]=l.rev;D[o+15]=l.siren;D[o+40]=l.bl;D[o+41]=l.br;data.needsUpdate=true}};
   V.wear=v=>{const o=v.w.row*W*4;D[o+16]=v.dirt;D[o+17]=v.burnt;D[o+18]=v.dents.length;D[o+43]=v.scr||0;v.dents.forEach((d,i)=>set(o,6+i,d.x,d.y,d.z,d.w));data.needsUpdate=true};
   const rot=(M,a,b)=>{const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),e=M.elements;e[0]=ca;e[1]=0;e[2]=-sa;e[3]=0;e[4]=sa*sb;e[5]=cb;e[6]=ca*sb;e[7]=0;e[8]=sa*cb;e[9]=-sb;e[10]=ca*cb;e[11]=0;e[15]=1;return M};
   const scl=(M,x,y,z)=>{const e=M.elements;e[0]*=x;e[1]*=x;e[2]*=x;e[4]*=y;e[5]*=y;e[6]*=y;e[8]*=z;e[9]*=z;e[10]*=z;return M};
   const vis=(i,b)=>{if(bm.getVisibleAt(i)!==b)bm.setVisibleAt(i,b)};
   /** v.object.matrix = body transform, v.base = chassis plane transform */
-  V.update=(v,d,max)=>{const w=v.w;if(!w)return;const hide=d>max||v.hidden;if(hide){if(w.vis){w.vis=false;vis(w.body,false);for(const i of w.wheels)vis(i,false);for(const a of w.att)vis(a.i,false);sm.setVisibleAt(w.sh,false)}return}
-    const NEAR=V.near,far=d>(w.far?NEAR-3:NEAR+3),sw=far!==w.far||!w.vis;if(sw){w.far=far;w.vis=true;vis(w.body,true);bm.setGeometryIdAt(w.body,gid.get((far?'far_':'hi_')+v.M.geo));for(const i of w.wheels)vis(i,!far);for(const a of w.att)vis(a.i,true)}
+  V.update=(v,d,max)=>{const w=v.w;if(!w)return;const hide=d>max||v.hidden;if(hide){if(w.vis){w.vis=false;vis(w.body,false);for(const i of w.wheels)vis(i,false);for(const i of w.cal)vis(i,false);for(const a of w.att)vis(a.i,false);sm.setVisibleAt(w.sh,false)}return}
+    const NEAR=V.near,far=d>(w.far?NEAR-3:NEAR+3),sw=far!==w.far||!w.vis;if(sw){w.far=far;w.vis=true;vis(w.body,true);bm.setGeometryIdAt(w.body,gid.get((far?'far_':'hi_')+v.M.geo));for(const i of w.wheels)vis(i,!far);for(const i of w.cal)vis(i,!far);for(const a of w.att)vis(a.i,true)}
     const sh=d<62;if(sm.getVisibleAt(w.sh)!==sh)sm.setVisibleAt(w.sh,sh);if(!v.dirty&&!sw)return;
     bm.setMatrixAt(w.body,v.object.matrix);sm.setMatrixAt(w.sh,v.object.matrix);
-    if(!far){const P=v.m.wheels,k=w.ws,bike=v.M.kind==='bike';for(let i=0;i<w.wheels.length;i++){const p=P[i],fr=p[2]>v.m.wz1-.3,rt=p[0]<-.01,off=v.wo[(fr?0:2)+(rt?1:0)],fl=v.tyres[(fr?0:2)+(rt?1:0)]?0:-.07*(v.m.wheelR/.3);rot(M1,(fr?v.steerA:0)+(rt?Math.PI:0),rt?-v.spin:v.spin);scl(M1,w.wx,k,k);M1.setPosition(p[0],p[1]+off+fl+(v.wreckT&&!bike?-.1:0),p[2]);M2.multiplyMatrices(v.base,M1);bm.setMatrixAt(w.wheels[i],M2)}}
+    if(!far){const P=v.m.wheels,k=w.ws,bike=v.M.kind==='bike';for(let i=0;i<w.wheels.length;i++){const p=P[i],fr=p[2]>v.m.wz1-.3,rt=p[0]<-.01,off=v.wo[(fr?0:2)+(rt?1:0)],fl=v.tyres[(fr?0:2)+(rt?1:0)]?0:-.07*(v.m.wheelR/.3);rot(M1,(fr?v.steerA:0)+(rt?Math.PI:0),rt?-v.spin:v.spin);scl(M1,w.wx,k,k);M1.setPosition(p[0],p[1]+off+fl+(v.wreckT&&!bike?-.1:0),p[2]);M2.multiplyMatrices(v.base,M1);bm.setMatrixAt(w.wheels[i],M2);if(w.cal.length){const R=v.m.wheelR;rot(M1,(fr?v.steerA:0)+(rt?Math.PI:0),0);scl(M1,1,R,R);M1.setPosition(p[0],p[1]+off+fl+(v.wreckT&&!bike?-.1:0),p[2]);M2.multiplyMatrices(v.base,M1);bm.setMatrixAt(w.cal[i],M2)}}}
     for(const a of w.att){if(a.k==='heli_rotor')rot(M1,v.rotor,0);else if(a.k==='heli_tailrotor')rot(M1,0,v.rotor*3);else M1.identity();M1.setPosition(a.p[0],a.p[1],a.p[2]);M2.multiplyMatrices(v.object.matrix,M1);bm.setMatrixAt(a.i,M2)}
     for(let s=0;s<2;s++){const op=v.doorA[s];let D2=w.doors[s];if(op>.01&&!far&&v.m.doors&&v.m.doors[s]){if(!D2)D2=w.doors[s]=[inst(`door_${v.M.geo}_${s}`,w.row,3),inst(`hole_${v.M.geo}_${s}`,w.row,3)];const h=v.m.doors[s];rot(M1,(s?1:-1)*-op*1.12*-1,0);M1.setPosition(h[0],0,h[1]);M3.makeTranslation(-h[0],0,-h[1]);M1.multiply(M3);M2.multiplyMatrices(v.object.matrix,M1);bm.setMatrixAt(D2[0],M2);bm.setMatrixAt(D2[1],v.object.matrix)}else if(D2){bm.deleteInstance(D2[0]);bm.deleteInstance(D2[1]);w.doors[s]=null}}
     v.dirty=false};

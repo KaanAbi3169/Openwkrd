@@ -1,5 +1,6 @@
 // Real cabins for the few vehicles close to the lens: interior, turning steering wheel, live gauges, see-through glass with rain and wiped sectors.
 // The body in the shared batch drops its opaque glass while a cabin is attached (data texel 11.w). Everything else keeps the cheap dark glass.
+import {PROBE_GLSL} from '../render/probe.js';
 import * as THREE from 'three';
 import {convert} from './parts.js';
 import {W} from './material.js';
@@ -24,10 +25,11 @@ else{vec3 face=diffuseColor.rgb;totalEmissiveRadiance+=face*(.16+uDash*.55)*step
 const GV=/*glsl*/`varying vec3 vP;varying vec3 vN;varying vec3 vW;void main(){vP=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const GF=/*glsl*/`
 uniform samplerCube uEnv;uniform float uEnvOn;uniform float uT;uniform float uNight;uniform float uWet;uniform float uRainG;uniform vec3 uSkyTop;uniform vec3 uSkyHor;uniform float uTint;uniform float uDirt;
+${PROBE_GLSL}
 uniform vec4 uPv[2];uniform float uWork;varying vec3 vP;varying vec3 vN;varying vec3 vW;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 void main(){vec3 V=normalize(cameraPosition-vW),N=normalize(vN);bool inside=dot(N,V)<0.;if(inside)N=-N;vec3 R=reflect(-V,N);float nv=clamp(dot(N,V),0.,1.),fr=.05+.95*pow(1.-nv,5.);
- vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(R.y,0.,1.),.55));if(uEnvOn>.5)sky=mix(sky,texture(uEnv,R).rgb,.75);sky*=smoothstep(-.25,.15,R.y)*.85+.15;
+ vec3 sky=mix(uSkyHor,uSkyTop,pow(clamp(R.y,0.,1.),.55));if(uEnvOn>.5)sky=mix(sky,texture(uEnv,R).rgb,.75);sky*=smoothstep(-.25,.15,R.y)*.85+.15;if(uLocOn>.5)sky=streetEnv(R,vW,0.);
  float k=inside?fr*.3:min(1.,fr*1.25);vec3 c=sky*k;float a=mix(inside?.05:.26,.9,uTint)+k*(1.-mix(.26,.9,uTint));
  float d=uDirt*.35;c+=vec3(.16,.13,.09)*uSkyHor*d;a+=d*(1.-a);
  if(uRainG>.02){vec2 g=vec2(vP.x+vP.z*.7,vP.y-vP.z*.35);
@@ -50,7 +52,7 @@ export function createCabins(G,view){
     g={cab:convert([packs['cab_'+id]]),shell:part(sh),glass:part(gl),pv:P,m:meta[id]};lib.set(id,g);return g}
   const shellMat=new THREE.MeshLambertMaterial({color:0x77787a,emissive:0x77787a,emissiveIntensity:1,side:THREE.BackSide});shellMat.name='cabin-shell';const shellU={value:new THREE.Color()};shellMat.onBeforeCompile=s=>{s.uniforms.uSkyF=shellU;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uSkyF;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=uSkyF*.42;')};
   function make(){const U=view.U,o=new THREE.Group();o.name='cabin';o.matrixAutoUpdate=false;const gm=new THREE.ShaderMaterial({name:'cabin-glass',vertexShader:GV,fragmentShader:GF,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
-      uniforms:{uEnv:U.uEnv,uEnvOn:U.uEnvOn,uT:U.uT,uNight:U.uNight,uWet:U.uWet,uSkyTop:U.uSkyTop,uSkyHor:U.uSkyHor,uRainG:{value:0},uTint:{value:0},uDirt:{value:0},uPv:{value:[]},uWork:{value:0}}});
+      uniforms:{uLocA:U.uLocA,uLocB:U.uLocB,uLocPA:U.uLocPA,uLocPB:U.uLocPB,uLocMix:U.uLocMix,uLocOn:U.uLocOn,uEnv:U.uEnv,uEnvOn:U.uEnvOn,uT:U.uT,uNight:U.uNight,uWet:U.uWet,uSkyTop:U.uSkyTop,uSkyHor:U.uSkyHor,uRainG:{value:0},uTint:{value:0},uDirt:{value:0},uPv:{value:[]},uWork:{value:0}}});
     const im=interiorMaterial(tex),e=new THREE.BufferGeometry(),c={o,v:null,id:'',cab:new THREE.Mesh(e,im),shell:new THREE.Mesh(e,shellMat),glass:new THREE.Mesh(e,gm)};
     for(const m of [c.cab,c.shell,c.glass]){m.matrixAutoUpdate=false;m.frustumCulled=false;m.raycast=()=>{};o.add(m)}c.cab.receiveShadow=c.shell.receiveShadow=true;c.glass.renderOrder=4;o.visible=false;G.scene.add(o);pool.push(c);return c}
   const flag=(v,b)=>{if(!v||!v.w)return;const o=v.w.row*W*4+47;if(D[o]!==b){D[o]=b;view.dataTex.needsUpdate=true}};

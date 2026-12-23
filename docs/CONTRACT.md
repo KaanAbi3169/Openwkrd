@@ -75,6 +75,11 @@ The user wants the open world to look like New York. Names stay fictional (Port 
 - `assets/ground_d0..4.webp` (tools/ground-detail.mjs): R relative albedo sqrt(x/4), G roughness, BA GL normal for ground layers 0-4; active from tier 1 (`DET`).
 - Screen-space passes read depth only through `sn()` (texel centres). `qa/test-stripes.mjs` guards against dark bands; `G.render.post.dbg` switches effects off for tests.
 
+## Local reflections and wheels
+- `src/render/probe.js` (tiers 2/3, `G.render.probe`): the street around the player goes into two alternating 256 px cube maps, one face per frame, redrawn after 3 m or 0.12 h. Only the scene children named in `KEEP` are drawn; a new world group must be added there to show up in reflections. `streetEnv()` is used by vehicle paint and cabin glass. Never sample it in a material that is drawn into the probe.
+- Wheels: `wheelRig()` writes radius / tyre radius into vcol.g (tyre tread shader), slot 16 = brake disc, `caliper` / `caliper_s` (red: sports models or tuned brakes) are separate instances that do not spin.
+- `qa/car-close.mjs` takes fixed close views of any model.
+
 ## Windows, shop fronts, rooms
 - `tools/windows.blend.py` models one mesh per window layer in cell space and bakes AO; `src/world/windows3d.js` instances them for every facade cell within `[0,24,38,55]` m (by tier). The wall shader discards the opening of the same cells (`uW`, `uOp`). CPU `variant()/wh()` and GLSL `wh()` must stay identical.
 - `Geo.rec` collects whole window cells (integer uv, upright quad); `aW` = cell width + 100 * room, cell height.

@@ -166,6 +166,7 @@ if(ty>.5){vec3 e=tint;
  else if(ty>7.5&&ty<8.5)bEm+=col*mix(.28,1.05,uNight)*vec3(1.,.8,.55);
  else if(ty>8.5)bEm+=e*2.4*(.35+.65*step(.4,fract(bUV.x*.5-uTime*.6)))*smoothstep(.05,.5,uNight);
 }
+if(ty<.5){float l=dot(col,vec3(.3,.59,.11));col=mix(vec3(l)*vec3(1.05,1.,.9),col,1.-.34*clamp((col.r-max(col.g,col.b))/(col.r+.03),0.,1.));}   // sun-bleached, dusty brick
 col*=ao*mix(1.,.68,uWet*(.55+.45*clamp(1.-N.y,0.,1.)));
 if(N.y>.9&&uWet>.01){float fr=pow(1.-max(dot(V,N),0.),4.)*uWet;bEm+=uFogColor*fr*.5;}
 diffuseColor.rgb=col;if(dist<uNear*.6){float hg=dot(wl,vec3(.33))*(1.-step(.5,bL.x)*.999)+dot(col,vec3(.33))*step(.5,bL.x);

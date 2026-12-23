@@ -35,14 +35,14 @@ void RE_IndirectDiffuse_BlinnPhong(const in vec3 irradiance,const in vec3 geomet
 function makeMaterial(G,people,tex){
   const wet=G.sky&&G.sky.uniforms&&G.sky.uniforms.uWet||{value:0},night=G.sky&&G.sky.uniforms&&G.sky.uniforms.uNight||{value:0};
   const m=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:26});m.name='character';
-  m.onBeforeCompile=s=>{s.uniforms.uWet=wet;s.uniforms.uNight=night;s.uniforms.uSkins={value:tex};s.uniforms.uMorph=people.morph;
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 _slot;attribute float _paint;attribute float _mid;uniform highp sampler2D uMorph;attribute vec2 _tuv;'+PARS)
+  m.onBeforeCompile=s=>{s.uniforms.uWet=wet;s.uniforms.uNight=night;s.uniforms.uSkins={value:tex};s.uniforms.uMorph=people.morph;s.uniforms.uLay=people.layers;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 _slot;attribute float _paint;attribute float _mid;uniform highp sampler2D uMorph;uniform float uLay[8];attribute vec2 _tuv;'+PARS)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
       if(_mid>.5){float w[16];float any=0.;for(int i=0;i<4;i++){vec4 q=texelFetch(boneTexture,ivec2((${FACE}+i)%${TW},(${FACE}+i)/${TW}),0);any+=dot(abs(q),vec4(1.));for(int c=0;c<4;c++)w[i*4+c]=q[c];}
         if(any>.004){float d[44];int b=int(_mid+.5)*11;for(int i=0;i<11;i++){vec4 q=texelFetch(uMorph,ivec2((b+i)%2046,(b+i)/2046),0);for(int c=0;c<4;c++)d[i*4+c]=q[c];}
           ${people.scale.map((k,i)=>`transformed+=w[${i}]*${k.toFixed(4)}*vec3(d[${i*3}],d[${i*3+1}],d[${i*3+2}]);`).join('')}}}`)
       .replace('#include <skinning_vertex>',`#include <skinning_vertex>
-      {int j=${PAL}+int(_slot.x+.5);vTuv=vec3(_tuv,_slot.y>254.5?-1.:_slot.y);{int h=${PAL}+37;vHair=vec4(texelFetch(boneTexture,ivec2(h%${TW},h/${TW}),0).rgb,_paint+(_mid>.5?4.:0.));}{int k=int(_slot.x+.5);vKind=vec2(k==0||(k>1&&k<5)?1.:0.,k==1?1.:0.);}
+      {int j=${PAL}+int(_slot.x+.5);vTuv=vec3(_tuv,_slot.y>254.5?-1.:_slot.y>99.5?uLay[int(_slot.y-99.5)]:_slot.y);{int h=${PAL}+37;vHair=vec4(texelFetch(boneTexture,ivec2(h%${TW},h/${TW}),0).rgb,_paint+(_mid>.5?4.:0.));}{int k=int(_slot.x+.5);vKind=vec2(k==0||(k>1&&k<5)?1.:0.,k==1?1.:0.);}
        vPal=texelFetch(boneTexture,ivec2(j%${TW},j/${TW}),0);vPar=texelFetch(boneTexture,ivec2(${TW-1},${TH-1}),0);
        vAo=mix(.80,1.,smoothstep(0.,.9,position.y))*mix(1.,.86,(1.-smoothstep(.0,.13,abs(position.x)))*smoothstep(1.02,.7,position.y));}`);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+PARS+'uniform float uWet;uniform float uNight;uniform mediump sampler2DArray uSkins;\nfloat hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=p-i;f*=f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y);}')
@@ -93,7 +93,7 @@ export default function create(G){
     constructor(look){this.look=norm(look);this.rig=rigs[this.look.sex];this.anim=new Anim(this.rig);this.pose=new Pose();this.M=this.pose.boneMatrices;this.lod=0;this.acc=0;this.flash=0;this.wet=0;this.outdoor=1;this.proxies=null;this.gun=null;this.gunMesh=null;this.prop=null;this.tickOff=Math.random()*.1;
       const o=this.object=new THREE.Group();o.name='character';o.userData.model=this;this.mesh=new THREE.SkinnedMesh(undefined,mat);this.mesh.bindMode=THREE.DetachedBindMode;this.mesh.skeleton=this.pose;this.mesh.frustumCulled=true;this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.mesh.matrixAutoUpdate=false;o.add(this.mesh);this.mesh.boundingSphere=SPH;this.dirty=true;this._look();list.add(this);this.pre=true;this.update(0);this.pre=false;this.force=true}
     _geo(){this.dirty=false;const g=geometry(this.look,this.lod>0);if(this.mesh.geometry===g)return;if(this.mesh.geometry.userData.ref)this.mesh.geometry.userData.ref--;g.userData.ref++;this.mesh.geometry=g;this.mesh.boundingSphere=g.boundingSphere;if(g.userData.face&&!this.face)this.face=new Face(people.names)}
-    _look(){if(!this.dirty)this._geo();palette(this.M,this.look);this.object.scale.setScalar((this.look.scale||1)*(this.look.sex==='f'?.945:1));this.anim.idleClip='idle';this.force=true}
+    _look(){if(!this.dirty)this._geo();palette(this.M,this.look);this.object.scale.setScalar((this.look.scale||1)*(this.look.sex==='f'?.945:1));this.anim.idleClip='idle';this.headId=people.cast(this.look).H;this.force=true}
     /** merge changes into the look (colours merge too); pass replace=true for a new person */
     setLook(l,replace){const old=this.look.sex;this.look=norm(replace?l:{...this.look,...l,colors:{...this.look.colors,...l.colors}});if(old!==this.look.sex){this.rig=rigs[this.look.sex];const a=new Anim(this.rig);a.loco=this.anim.loco;a.gk=this.anim.gk;this.anim=a}this._look()}
     setLoco(o){this.anim.setLoco(o)}
@@ -115,7 +115,7 @@ export default function create(G){
     _held(){const n=this.prop||this.gun;let g=null;if(n)g=this.prop||n==='bat'?propGeo(n):G.assets.packs.guns&&G.assets.packs.guns[n];if(!g){if(this.gunMesh)this.gunMesh.visible=false;return}
       if(!this.gunMesh){this.gunMesh=new THREE.Mesh(g,gmat);this.gunMesh.matrixAutoUpdate=false;this.gunMesh.castShadow=this.lod<1;this.object.add(this.gunMesh)}this.gunMesh.geometry=g;this.gunMesh.visible=true;this.heldDef=this.prop?PROPS[this.prop]:GUNS[n]||{g:[0,0],s:1};this.force=true}
     update(dt){tick++;if(this.dirty&&!this.pre)this._geo();const a=this.anim;this.acc+=dt;if(this.flash>0){this.flash=Math.max(0,this.flash-dt*5)}
-      const step=this.lod===0?0:this.lod===1?1/31:.1;if(!this.force&&(this.acc+(step>.05?this.tickOff*.0:0)<step||!this.object.visible))return;const d=Math.min(this.acc,.25);this.acc=0;this.force=false;
+      const step=this.lod===0?0:this.lod===1?1/31:.1;if(!this.force&&(this.acc+(step>.05?this.tickOff*.0:0)<step||!this.object.visible))return;const d=Math.min(this.acc,.25);this.acc=0;this.force=false;people.seen(this.headId);
       a.update(d,this.object.rotation.y);const up=a.up&&!a.up.end&&a.up.prop||a.act&&a.act.prop||null;if(this.autoProp!==up){const was=this.autoProp;this.autoProp=up;if(up)this.setProp(up);else if(this.prop===was)this.setProp(null)}
       const M=this.M;a.write(M);const k=(TW*TH-1)*4;M[k]=this.flash;M[k+1]=this.wet;M[k+2]=this.outdoor;if(this.face&&this.lod===0)this.face.write(M,FACE*4,d,this.anim);this.pose.boneTexture.needsUpdate=true;
       const m=this.gunMesh;if(m&&m.visible){const h=this.heldDef,s=h.s||1;q4.fromArray(a.gq);v3.set(0,h.g[0]*s,h.g[1]*s).applyQuaternion(q4);m.matrix.compose(o3.fromArray(a.gp).sub(v3),q4,s3.setScalar(s));m.matrixWorldNeedsUpdate=true}
@@ -135,6 +135,7 @@ export default function create(G){
   function norm(l){l=l||{};const s=l.sex==='f'?'f':'m',o={...l,sex:s,colors:{...l.colors}};delete o._c;for(const p of ['Head','Body','Legs','Feet'])if(!meta[`${s}_${o[p]}_${p}`])o[p]=DEF[s][p];if(o.Bag){o.Bag=typeof o.Bag==='string'&&meta[`${s}_${o.Bag}_Bag`]?o.Bag:s==='m'?'adventurer':null}return o}
   // convert the raw parts in small slices so the first crowd does not hitch
   let queue=null;const warm=()=>{if(!queue){queue=[];for(const lo of [true,false])for(const id of people.ids)for(const r of 'HTLF')queue.push(()=>people.bit(id,r,lo));for(const v of ['tactical','hivis','armor'])queue.push(()=>vest('joe',v))}const t=performance.now();while(queue.length&&performance.now()-t<1.2)queue.shift()()};
+  people.onGuest=id=>{for(const m of list)if((m.look.who||'').split('/')[0]===id){m.look=norm(m.look);m._look()}};
   const api={update(){if(!queue||queue.length)warm()},create:l=>new Model(l),randomLook,ITEMS,LOOKS,apply,remove,previewLook,ROOT,rigs,list,material:mat,people,
     /** all playable names */
     clips:()=>[...Object.keys(Rig.defs),...G.assets.rigs.m.animations.map(a=>a.name)],LOOPS,UPPER,

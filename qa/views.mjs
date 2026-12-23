@@ -8,7 +8,7 @@ const g=await launch({q:'tier='+tier,w:port?390:844,h:port?844:390,dpr:port?1:1.
 await g.ev(()=>{const G=__G,C=G.city;
   const street=(d,axis='z')=>{const E=C.edges.filter(e=>!e.bridge&&e.axis===axis&&C.districtAt((C.nodes[e.a].x+C.nodes[e.b].x)/2,(C.nodes[e.a].z+C.nodes[e.b].z)/2)===d);const e=E[E.length>>1];const a=C.nodes[e.a],b=C.nodes[e.b];return{x:(a.x+b.x)/2,z:(a.z+b.z)/2,a,b,e}};
   const put=(x,z)=>{G.player.teleport(x,z,0)};
-  window.V={street,put,async settle(h,w='clear',n=16){G.state.d.time=h;G.sky.setWeather(w,.1,500);for(let i=0;i<n;i++){G.sim(.25);G.state.d.time=h;await new Promise(r=>setTimeout(r,4))}if(w==='rain'&&G.sky.uniforms)G.sky.uniforms.uWet.value=1},
+  window.V={street,put,async settle(h,w='clear',n=16){G.state.d.time=h;G.sky.setWeather(w,0,40);for(let i=0;i<n;i++){G.sim(.25);G.state.d.time=h;await new Promise(r=>setTimeout(r,4))}if(w==='rain'&&G.sky.uniforms)G.sky.uniforms.uWet.value=1},
    cut(p,l,f=50){G.camera.cut({pos:p,look:l,fov:f});G.step(1/60)},y:(x,z)=>G.collision.groundAt(x,z)}});
 const S={
  face:async()=>g.ev(async()=>{const G=__G,P=G.player;await V.settle(11);const f=P.yaw,h=P.bone?.('Head')||null,y=P.pos.y+1.66;V.cut([P.pos.x+Math.sin(f+.35)*.62,y+.02,P.pos.z+Math.cos(f+.35)*.62],[P.pos.x,y-.01,P.pos.z],32)}),

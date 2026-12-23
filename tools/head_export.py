@@ -8,7 +8,8 @@ MORPHS={'blink':{'eyeBlinkLeft':1,'eyeBlinkRight':1},'jaw':{'jawOpen':1},'smile'
  'funnel':{'mouthFunnel':1},'pucker':{'mouthPucker':1},'press':{'mouthPressLeft':.8,'mouthPressRight':.8,'mouthRollLower':.4,'mouthRollUpper':.4},'stretch':{'mouthStretchLeft':1,'mouthStretchRight':1,'mouthLowerDownLeft':.6,'mouthLowerDownRight':.6},
  'lookX':{'eyeLookOutLeft':1,'eyeLookInRight':1},'lookY':{'eyeLookUpLeft':1,'eyeLookUpRight':1}}
 sst=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
-def g(p):p=np.asarray(p);return np.stack([p[...,0],p[...,2],-p[...,1]],-1)
+GS=1.
+def g(p):p=np.asarray(p);return np.stack([p[...,0],p[...,2],-p[...,1]],-1)*GS   # blender -> game axes, head size
 def pix(bpy,p,data=False):
     i=bpy.data.images.load(os.path.abspath(p));i.colorspace_settings.name='Non-Color';w,h=i.size;a=np.empty(w*h*4,np.float32);i.pixels.foreach_get(a);bpy.data.images.remove(i);return a.reshape(h,w,4)[::-1]   # row 0 = top
 def sample(T,u,v):   # v from the top, bilinear
@@ -21,7 +22,7 @@ class Axis:   # magnifies the middle of an axis: the face gets more texels than 
     def to(s,x):return np.interp(x,s.x,s.F)
     def back(s,t):return np.interp(t,s.F,s.x)
 def run(b,parts,A,S,dif,OUT,bpy,TS,Mhclo,find,SP):
-    style=SP['hair'];BROW=SP['brow']
+    global GS;GS=SP['size'];style=SP['hair'];BROW=SP['brow']
     b.modifiers.clear();base=np.array([k.co[:] for k in b.data.shape_keys.key_blocks[0].data]);co=base.copy()
     for k in b.data.shape_keys.key_blocks[1:]:
         if k.value:co+=k.value*(np.array([q.co[:] for q in k.data])-base)
@@ -79,7 +80,7 @@ def run(b,parts,A,S,dif,OUT,bpy,TS,Mhclo,find,SP):
     # texture of the face: photo colour + creases of a second scan + own pores
     T=pix(bpy,f'{S}/{dif}');R=pix(bpy,f'{A}/skins/mindfront_aksel_skin/Aksel_Skin_NRM.png');yy,xx=np.mgrid[0:HF,0:N];u=AX.back((yy+.5)/HF);t=AY.back((xx+.5)/N);C=sample(T,u,t)[...,:3];q=sample(R,u,t);tilt=np.hypot(q[...,0]*2-1,q[...,1]*2-1);tilt=np.minimum(tilt,tilt[:,::-1])   # wrinkles are on both sides, that scan's scars are not
     pore=noise(HF,N,3)*.55+noise(HF,N,2)*.45;blot=noise(HF,N,46)*.6+noise(HF,N,17)*.4
-    C=C*(1-SP['crease']*np.clip(tilt,0,1))[...,None]*(1+.10*(pore-.5))[...,None]*(1+np.array([.05,.09,.11])*(blot-.5)[...,None]*1.2);C=C*np.array([.95,.89,.86]);C=C.mean(-1,keepdims=True)+(C-C.mean(-1,keepdims=True))*1.06
+    C=C*(1-SP['crease']*np.clip(tilt,0,1))[...,None]*(1+.10*(pore-.5))[...,None]*(1+np.array([.05,.09,.11])*(blot-.5)[...,None]*1.2);C=C*np.array([.95,.89,.86]);C=C.mean(-1,keepdims=True)+(C-C.mean(-1,keepdims=True))*SP['sat']
     tex[:HF,:,:3]=np.clip(C,0,1);sk=np.median(C[300:420,440:580].reshape(-1,3),0)
     nk=np.median(C[596:676,470:560].reshape(-1,3),0);tex[704:832,776:936,:3]=np.clip(nk*(1+.07*(noise(128,160,3)-.5)+.06*(noise(128,160,40)-.5))[...,None],0,1);tex[704:768,944:1024,:3]=(.30,.10,.09)
     uvp=np.array(pu)[:,:]*N;tr=np.array(tri).reshape(-1,3);hs=(pv[:,1]-line(pv));cov=np.zeros((HF,N),np.float32);hit=np.zeros((HF,N),bool)
@@ -114,7 +115,7 @@ def run(b,parts,A,S,dif,OUT,bpy,TS,Mhclo,find,SP):
             l,_,i,_=bv.find_nearest(Vector(q));w=poly_3d_calc([Vector(pv[z]) for z in tr[i]],l);bu.append(sum(w[z]*uvp[tr[i][z]] for z in range(3)))
         bu=np.array(bu);ul=o.data.uv_layers[0].data
         def fb(y0,x0,k,q):
-            a=np.clip(sample(E_,q[...,0],1-q[...,1])[...,3]*1.15,0,1)*k*.93;S_=np.s_[y0:y0+k.shape[0],x0:x0+k.shape[1]];tex[S_][...,:3]=tex[S_][...,:3]*(1-a[...,None])+np.array(SP['browcol'])*a[...,None]
+            a=np.clip(sample(E_,q[...,0],1-q[...,1])[...,3]*1.15,0,1)*k*SP['browk'];S_=np.s_[y0:y0+k.shape[0],x0:x0+k.shape[1]];tex[S_][...,:3]=tex[S_][...,:3]*(1-a[...,None])+np.array(SP['browcol'])*a[...,None]
         for f in o.data.polygons:
             v=list(f.vertices);L=[ul[l].uv[:] for l in f.loop_indices]
             for i in range(1,len(v)-1):
@@ -198,6 +199,9 @@ def run(b,parts,A,S,dif,OUT,bpy,TS,Mhclo,find,SP):
     def out(q,h):                              # keep a strand at least h above the skin
         l,m,_,_=SK.find_nearest(Vector(q));l=np.array(l);m=np.array(m);c=(q-l)@m
         return q+m*max(0,h-c),m
+    if style in('bob','long'):                 # both sides of the parting are covered from the first millimetre
+        for p,n,up in [r for r in roots if abs(r[0][0]-.018)<.024 and r[2]>.2]:
+            for s_ in(-1,1):q,m=out(np.array([.018+s_*.0022,p[1]+.004,p[2]+rng.uniform(-.004,.004)]),0);roots.append((SK.find_nearest(Vector(q))[0]+0*Vector(q),m,up));roots[-1]=(np.array(roots[-1][0]),m,up)
     def comb(p,n,up):
         P_=[p-n*.0012];Nn=[n];side=1. if p[0]>.018 else -1.;fr=sst(zc+.02,zc+.075,p[2]);lay=.0035+.006*rng.random()+.004*up;j1=rng.normal(0,.12,3)
         if style=='back':L=.050+.030*up+rng.uniform(-.008,.01);seg=5
@@ -206,13 +210,13 @@ def run(b,parts,A,S,dif,OUT,bpy,TS,Mhclo,find,SP):
         else:L=.42;seg=11
         end=ey-(.118 if style=='bob' else .165)+rng.uniform(-.010,.010);K=np.array([0,ey+.022,zc-.112]);q=P_[0];sg=[side,rng.normal(0,1,3)];d=None
         for j in range(seg):
-            if style=='back':t=np.array([.25*side*(1-up),-.28 if q[2]<zc else .05,-1.])+j1
+            if style=='back':m=out(q,0)[1];t=np.array([.25*side*(1-up),-.75 if q[2]<zc-.02 else -.22,-1.])+j1;t=t-m*min(0,t@m)-m*max(0,t@m)*.75
             elif style=='perm':
                 if d is None:a=np.cross(n,sg[1]);a/=np.linalg.norm(a);d=n*.9+a*.6
                 an=1.15*(1 if sg[1][0]>0 else -1);a=np.cross(n,np.array([.3,1,.2])+.3*sg[1]);a/=np.linalg.norm(a);t=d*np.cos(an)+np.cross(a,d)*np.sin(an)+a*(a@d)*(1-np.cos(an))
             elif style=='tied':t=K-q;t/=np.linalg.norm(t)+1e-6;t=t+np.array([0,.10*(1-j/seg),0])
             else:
-                g_=1-sst(ey+.005,ey+.075,q[1]);t=np.array([side*(1-g_)*1.,-.35-.9*g_,-.30*(1-g_)])+j1*.5*(1-g_)
+                g_=1-sst(ey+.02,ey+.085,q[1]);m=out(q,0)[1] if q[1]>ey+.05 else np.array([q[0],0,q[2]-zc])/(np.hypot(q[0],q[2]-zc)+1e-6);t=np.array([side*.55*(1-g_),-1.,(-.55 if q[2]<zc+.05 else -.30)*(1-g_)])+j1*.4*(1-g_);c_=t@m;t=t-m*(c_ if c_<0 else c_*.9*(1-g_))
             t=t/np.linalg.norm(t);d=t if d is None or style=='perm' else d*.35+t*.65;d/=np.linalg.norm(d)
             if style=='tied' and np.linalg.norm(K-q)<.022:break
             if style in('bob','long') and q[1]<=end:break
@@ -220,8 +224,14 @@ def run(b,parts,A,S,dif,OUT,bpy,TS,Mhclo,find,SP):
             if style in('bob','long'):
                 q[1]=max(q[1],end-.004)
                 if q[2]>zc+.045 and q[1]<ey+.052:q=q+np.array([side*max(0,.069-abs(q[0]))*sst(ey+.055,ey+.02,q[1]) if False else side*max(0,.069-abs(q[0]))*.6,0,-.006])
-            q,m=out(q,lay if style!='perm' else .003);
-            if style in('bob','long') and q[1]<ey-.05:m=np.array([q[0],0,q[2]-zc]);m/=np.linalg.norm(m)+1e-6
+            if style in('bob','long') and q[1]<ey+.092:   # hangs over the ears and past the neck on a smooth oval
+                s_=sst(ey+.092,ey+.022,q[1]);cz=zc-.004;tk=1-.10*sst(ey-.06,end,q[1])*(style=='bob');ax_,az_=(.0915+lay*.7)*tk,(.101+lay*.7)*tk;e_=np.hypot(q[0]/ax_,(q[2]-cz)/az_);h_=np.array([q[0]/ax_,0,(q[2]-cz)/az_]);h_/=np.linalg.norm(h_)+1e-6
+                dome=np.sqrt(max(.05,1-(max(0,q[1]-ey-.012)/.112)**2))
+                fl=s_*dome*(1-sst(zc+.02,zc+.065,q[2])*sst(ey+.02,ey+.06,q[1]))
+                if e_<fl or e_>dome:f_=(fl if e_<fl else dome+(e_-dome)*.25)/max(e_,.05);q=np.array([q[0]*f_,q[1],cz+(q[2]-cz)*f_])
+                if q[2]>zc+.05:q[0]=side*max(abs(q[0]),.071*sst(ey+.078,ey+.03,q[1]));q=out(q,lay)[0]
+                m=out(q,0)[1]*(1-s_)+h_*s_;m/=np.linalg.norm(m)+1e-6
+            else:q,m=out(q,lay if style!='perm' else .003)
             P_.append(q);Nn.append(m if style!='perm' else m*.6+d*.4)
         return P_,Nn
     def ribbon(P_,Nn,wd,iv,taper=.35):

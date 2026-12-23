@@ -129,7 +129,7 @@ const FRAG=`
  float lf=fwidth(w.x)+fwidth(w.y);if(wear>.62&&lf<.12){ // litter
   vec2 lc=floor(w/1.7);float lh=h21(lc+91.);if(lh<(wear-.55)*.55){vec2 q=w-(lc+.2+.6*vec2(fract(lh*131.),fract(lh*71.)))*1.7;float a=lh*400.;q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;float m=cov(bx(q,vec2(.05+.09*fract(lh*19.),.04+.06*fract(lh*43.))));vec3 lcx=fract(lh*61.)<.5?vec3(.55,.53,.48):fract(lh*61.)<.7?vec3(.32,.22,.12):fract(lh*61.)<.85?vec3(.42,.08,.05):vec3(.08,.16,.3);c=mix(c,lcx,m*.85*smoothstep(.12,.05,lf));}}
  float soft=(vM.x>6.5&&vM.x<9.5&&!(vM.x>8.5&&t>.5))?1.:0.;
- gFlat=smoothstep(.8,.97,vWN.y);float ps=n1.g*.55+n2.r*.45;gPud=smoothstep(.66-pudBase-.12*uWetT,.72-pudBase-.12*uWetT+.02,ps)*smoothstep(.25,.7,uWetT)*gFlat*(1.-soft*.75)*(1.-step(3.5,kind)*step(kind,4.5));
+ gFlat=smoothstep(.8,.97,vWN.y);float ps=n1.g*.55+n2.r*.45;gPud=smoothstep(.65-pudBase-.15*uWetT,.72-pudBase-.15*uWetT+.02,ps)*smoothstep(.25,.7,uWetT)*gFlat*(1.-soft*.75)*(1.-step(3.5,kind)*step(kind,4.5));
  c*=1.-.35*uWetT;c=mix(c,c*vec3(.5,.52,.55),gPud);
  diffuseColor.rgb=max(c,vec3(.004));
  gWet=uWetT*(1.-soft*.8);
@@ -150,7 +150,7 @@ const OUT=`
   float nh=max(dot(GN,H),0.),fr=pow(1.-max(dot(V,H),0.),5.);outgoingLight+=uSunC*reflectedLight.directDiffuse*(.5*pow(nh,18.)+1.6*fr*pow(nh,40.))*(1.-gWet)*(1.-uNightT);
 #endif
  }
- if(gWet>.01){vec4 rn=texture2D(uNoi,w*.21+vec2(uTimeT*.03,uTimeT*.021));vec2 rp=(rn.ba-.5)*mix(.35,.12,gPud);vec3 N=normalize(vWN+vec3(rp.x,0.,rp.y));float f=pow(1.-max(dot(N,V),0.),4.);float k=gWet*(.03+.5*f)*mix(.35,1.,gPud)+gPud*.05;
+ if(gWet>.01){vec4 rn=texture2D(uNoi,w*.21+vec2(uTimeT*.03,uTimeT*.021));vec2 rp=(rn.ba-.5)*mix(.35,.12,gPud);vec3 N=normalize(vWN+vec3(rp.x,0.,rp.y));float f=pow(1.-max(dot(N,V),0.),4.);float k=gWet*(.045+.72*f)*mix(.5,1.,gPud)+gPud*.07;
   vec3 R=reflect(-V,N);outgoingLight=mix(outgoingLight,mix(uSkyC,uSkyT,clamp(R.y*1.3,0.,1.))*.9,clamp(k,0.,.8));gRef=clamp(k*1.5,0.,.85)*gFlat;
   vec2 dir=normalize(w-cameraPosition.xz+1e-3);vec3 g=vec3(0.);for(int i=1;i<4;i++){vec3 q=texture2D(uLM,luv+(dir*float(i)*4.5+rp*7.)*uLB.zw).rgb;g+=q*q;}
   outgoingLight+=g*uLampT*gWet*mix(.22,1.1,gPud)*(.12+f);

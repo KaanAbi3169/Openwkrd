@@ -1,0 +1,12 @@
+# Progress
+## Phase 2 - faces
+- Files: `tools/heads.py` (who looks how), `tools/head.blend.py`, `tools/head_export.py`, `tools/build-people.mjs`, `src/actors/people.js`, `characters.js`, `face.js`, `src/missions/story/*`.
+- Installed and really used: Blender 5.3 (bpy) and MPFB/MakeHuman as offline tools. Nothing of them ships with the game.
+- Assets: `people_mika.webp`; `head_<id>.glb/.webp` for Hilde, Ede, Kralle, Jo, Voltage, Brandl, Falkenhorst, about 1.2 MB each, loaded only when the person appears; four shared texture layers.
+- Fixed: face targets had no effect (missing internal format), skin through collars, see-through windows after camera cuts.
+- Tests: `qa/test-heads.mjs`, `qa/test-windows.mjs`, `qa/faces.mjs` (close-ups).
+- Limits: hair is made of cards without movement; the reading glasses have no lenses; a stand-in head is visible until the file has arrived.
+## Phase 1 - light
+- `src/render/sky.js`: dawn and dusk ambient light neutral instead of purple, more of it in shaded streets.
+- `src/world/building-mat.js`: brick less saturated. `terrain-mat.js`: wet asphalt reflects more, larger puddles. `rooms.webp`: dark old brick in the cafe room.
+- The old "rain" comparison picture showed no rain: the view script asked for a hold time the weather system rejects. Script fixed; the old rain picture is therefore not a fair comparison.

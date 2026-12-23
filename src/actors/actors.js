@@ -201,7 +201,7 @@ export default function create(G){
   /* ---------------- visuals ---------------- */
   function visual(a,dt){const dx=a.pos.x-camP.x,dy=a.pos.y+1-camP.y,dz=a.pos.z-camP.z,d=Math.hypot(dx,dy,dz);a.dist=d;const pl=a.kind==='player';
     const far=Math.min(150,(G.render?.quality?.drawDist||300)*.5);const front=dx*camF.x+dy*camF.y+dz*camF.z;
-    let vis=pl||(d<far&&(d<4||front>-1.5&&front>d*.35));if(a.vehicle&&!pl&&(d>42||a.vehicle.hideOccupants))vis=false;a.visible=vis;a.object.visible=vis&&!a.hidden;
+    let vis=pl||(d<far&&(d<4||front>-1.5&&front>d*.35));if(a.vehicle&&!pl&&(d>42||a.vehicle.hideOccupants&&!a.vehicle.cab))vis=false;a.visible=vis;a.object.visible=vis&&!a.hidden;
     const lod=pl||d<16?0:d<42?1:2;if(vis&&lod!==a.lod){a.lod=lod;say(()=>a.model.setLOD?.(lod))}
     a.stepOff=damp(a.stepOff,0,13,dt);
     if(!a.vehicle){a.object.position.set(a.pos.x,a.pos.y+a.stepOff-(a.sink||0),a.pos.z);const o=a.object.rotation;o.y=a.yaw;

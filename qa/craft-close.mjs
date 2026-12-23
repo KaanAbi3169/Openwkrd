@@ -1,0 +1,11 @@
+// Close views of the helicopter and the boat, with and without the player at the controls: node qa/craft-close.mjs out-prefix tier hour
+import {launch} from './lib.mjs';const [out='qa/out/craft',tier='3',hour='15']=process.argv.slice(2);
+const g=await launch({q:`tier=${tier}`,w:844,h:390,dpr:1});
+for(const m of (process.argv[5]||"heli,boat").split(",")){await g.ev(([m,h])=>{const G=__G;G.state.d.time=+h;G.sky.setWeather('clear',.1,50);G.player.exitVehicle?.();const P=G.player.pos;let x=P.x+9,z=P.z,o={persistent:true,locked:false};if(m==='boat'){const H=G.city.baseHeight;o.persistent=true;let best=null;for(let r=20;r<1500&&!best;r+=15)for(let i=0;i<24;i++){const a=i/24*6.283,X=P.x+Math.sin(a)*r,Z=P.z+Math.cos(a)*r;let ok=true;for(const [u,v] of [[0,0],[12,0],[-12,0],[0,12],[0,-12]])if(H(X+u,Z+v)>-2.5)ok=false;if(ok){best=[X,Z];break}}[x,z]=best;G.player.teleport?.(x+4,0,z)}
+  const v=window.CR=G.vehicles.spawn(m,x,z,.4,o);v.locked=false;G.player.teleport?.(v.pos.x+2,v.pos.y,v.pos.z)},[m,hour]);await g.sim(1);
+ const views={front:[[3.4,2.2,6.4],[0,1,0]],side:[[7,1.8,.5],[0,1,-.6]],nose:[[.5,2,5.6],[0,1.4,1]],rear:[[-4,2.6,-7],[0,.8,0]],near:[[2.4,1.7,2.6],[0,1.3,1.2]],top:[[1.6,2.7,-1.4],[.3,.8,1]]};
+ for(const sit of [0,1]){if(sit){await g.ev(()=>{const a=__G.player.actor||__G.player;a.enterVehicle(CR,0,{instant:true});for(const i of [1,2,3]){const n=__G.actors.spawn({kind:'civ',x:CR.pos.x+3,z:CR.pos.z});if(n)n.sitIn(CR,i)}});await g.sim(1)}
+  for(const [n,[p,l]] of Object.entries(views)){if(process.argv[6]&&!process.argv[6].split(',').includes(n+(sit?'_in':'')))continue;if(!process.argv[6]&&sit&&!/near|top|nose/.test(n))continue;await g.ev(([p,l])=>{const v=CR,s=Math.sin(v.yaw),k=Math.cos(v.yaw),f=q=>[v.pos.x+q[0]*k+q[2]*s,v.pos.y+q[1],v.pos.z-q[0]*s+q[2]*k];__G.camera.cut({pos:f(p),look:f(l),fov:48})},[p,l]);await g.sim(.3);await g.ev(()=>{for(let i=0;i<8;i++)__G.render.draw(1/20)});await g.shot(`${out}_${m}_${n}${sit?'_in':''}.png`)}}
+ if(m){await g.ev(()=>{__G.camera.release(0);__G.camera.cockpit=true});await g.sim(1);await g.shot(`${out}_${m}_cock.png`)}
+ console.log(m,await g.ev(()=>({in:!!__G.player.vehicle,cab:!!CR.cab,y:CR.pos.y})))}
+console.log((await g.errors()).map(e=>e.slice(0,300)));await g.close();

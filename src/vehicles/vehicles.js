@@ -24,13 +24,15 @@ export default function create(G){
     land(v,drop){if(drop>3){v.landT=G.time;if(v.camD<70){fx('dust',v.pos.clone(),{n:6,size:1});snd('crash_s',v.pos.clone(),clamp(drop*.05),.6)}if(v.isPlayer)G.bus.emit('vehicleLand',{vehicle:v,speed:drop})}if(drop>11&&!v.M.crush)v.damage((drop-11)*28,{type:'crash',by:v.driver});if(v.M.kind==='bike'&&drop>13)throwRiders(v,v.vel.x*.2,v.vel.z*.2)}};
   const phys=createPhysics(G,hooks);
   function throwRiders(v,ix,iz){const vx=v.vel.x,vz=v.vel.z;for(const a of [...v.occupants])if(a){eject(v,a);try{a.ragdoll?.({x:-ix*.3+vx*.6-ix,y:4.2,z:-iz*.3+vz*.6-iz})}catch{}}v.fallen=true;v.sleep=0}
+  /** driver's seat: behind the wheel of the cabin model, never lower than the floor */
+  function driverSeat(M,m){const y=m.min[1]+.12,c=G.assets?.meta?.cabins?.[M.geo];return c?[c.eye[0],Math.max(y,c.eye[1]-.93),c.eye[2]+.32]:[.36,y,m.doorZ-.12]}
   function eject(v,a){try{if(a===G.player&&G.player.exitVehicle&&G.player.vehicle===v)G.player.exitVehicle({force:true,fast:true});if(a.vehicle===v)a.leaveVehicle?.({silent:true})}catch(e){console.error('[vehicles eject]',e)}if(v.driver===a)v.driver=null;const i=v.occupants.indexOf(a);if(i>=0)v.occupants[i]=undefined}
   function dent(v,x,y,z,d){if(v.M.kind==='heli')return;R1.copy(v.object.matrix).invert();T.set(x,y,z).applyMatrix4(R1);const m=v.m;T.x=clamp(T.x,m.min[0],m.max[0]);T.y=clamp(T.y,m.min[1]+.15,m.max[1]);T.z=clamp(T.z,m.min[2],m.max[2]);let e=v.dents.find(q=>Math.hypot(q.x-T.x,q.z-T.z)<.75);if(e)e.w=Math.min(.42,e.w+d*.5);else{if(v.dents.length>=4)v.dents.sort((a,b)=>b.w-a.w).pop();v.dents.push({x:T.x,y:T.y,z:T.z,w:d})}if(v.w)view.wear(v)}
   /* ---- vehicle ---- */
   const near=(x,z,r,f)=>{const o=[];for(const v of list){const dx=v.pos.x-x,dz=v.pos.z-z;if(dx*dx+dz*dz<=r*r&&(!f||f(v)))o.push(v)}return o.sort((a,b)=>(a.pos.x-x)**2+(a.pos.z-z)**2-(b.pos.x-x)**2-(b.pos.z-z)**2)};
   const cleanMods=m=>{const o={...(m||{})};if(o.neon===true)o.neon='#22d3ff';return o};
   const proto={
-    seatPos(i,out=new THREE.Vector3()){const M=this.M,m=this.m,s=M.seat||[.36,m.min[1]+.12,m.doorZ-.12];if(M.kind==='bike'&&i>0)return local(this,...(M.pillion||s),out);const r=i>>1;return local(this,i%2?-s[0]:s[0],s[1],s[2]-r*(M.id==='bus'?1.7:.92),out)},
+    seatPos(i,out=new THREE.Vector3()){const M=this.M,m=this.m,s=M.seat||(m.seatAt=m.seatAt||driverSeat(M,m));if(M.kind==='bike'&&i>0)return local(this,...(M.pillion||s),out);const r=i>>1;return local(this,i%2?-s[0]:s[0],s[1],s[2]-r*(M.id==='bus'?1.7:.92),out)},
     doorPos(i,out=new THREE.Vector3()){const s=i%2?-1:1,z=this.m.doorZ-(i>>1)*(this.model==='bus'?1.7:.95),x=(this.hx+(this.M.kind==='bike'?.35:.5))*s,a=Math.sin(this.yaw),c=Math.cos(this.yaw);out.set(this.pos.x+a*z+c*x,this.pos.y,this.pos.z+c*z-a*x);if(this.M.kind!=='boat')out.y=phys.floor(out.x,out.z,this.pos.y+.7);return out},
     setDoor(i,on){const s=i&1;const w=this.doorT[s];this.doorT[s]=on?1:0;this.doorHold[s]=on?G.time+3.5:0;this.sleep=0;if(w!==this.doorT[s]&&this.camD<40)snd('door_car',this.pos,.55,on?1:.92)},
     openDoor(i=0){this.setDoor(i,1)},closeDoor(i=0){this.setDoor(i,0)},

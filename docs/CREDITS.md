@@ -45,8 +45,8 @@
 - Ground textures (assets/ground.webp): **Poly Haven** (polyhaven.com), CC0 1.0: asphalt_04, asphalt_02, concrete_pavement, dirty_concrete, cobblestone_05, herringbone_pavement, granite_tile, grass_ground, sand_01, park_dirt, weathered_planks, rock_face_03
 - "Motorcycle - Custom Bike" by **kreems** (sketchfab.com/3d-models/13771fe558604aedae09b5157029e790), CC BY 4.0, modified (badges removed, simplified, recoloured)
 - "SPY-HYPERSPORT" by **Amvall.Vall** (sketchfab.com/3d-models/158b48d550144451a59731720f63650a), CC BY 4.0, modified (set upright, simplified, lettering removed, recoloured)
-- "MD-500 Defender Helicopter" by **duanesmind** (sketchfab.com/3d-models/da5daae0fe354269895b58c2ed72e2b8), CC BY 4.0, modified (civil repaint)
-- "Speedboat / Racing Motor Boat - Low Poly" by **wallstreetgoat** (sketchfab.com/3d-models/b14f55c6133447b483a96730f3f61a24), CC BY 4.0, modified
+- "HELICOPTER" by **pranav27** (sketchfab.com/3d-models/c33f1be4708b422e8750d9b1db9894bf), CC BY 4.0, modified (repainted, simplified, own cockpit, lamps)
+- "bateau RIVA boat" by **maxipub** (sketchfab.com/3d-models/91f0f11ba42b4000abf788d54d73b9b1), CC BY 4.0, modified (own colours, lettering, flag and maker's marks removed, simplified, cockpit lining added)
 - Facades and shop signs (assets/facade*.webp, tools/facades.mjs): photo textures from Poly Haven (CC0); lettering rasterised from Fontsource web fonts (SIL Open Font License).
 - Scanned street props (assets/scan*.webp, scan.glb, tools/build-street.mjs): **Poly Haven**, CC0 1.0: barrel_03, cardboard_box_01, concrete_road_barrier, fire_hydrant, metal_trash_can, korean_public_payphone_01, old_tyre, utility_box_01, planter_box_01, trashbag, street_lamp_01, modular_street_seating, plastic_crate_01
 - Trees (assets/trees.*, tools/build-trees.mjs): **Poly Haven**, CC0 1.0: tree_small_02, island_tree_01

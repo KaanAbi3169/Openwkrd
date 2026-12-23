@@ -22,13 +22,13 @@ export const MODELS=Object.fromEntries([
  M('ambulance','Retter 112','Rettungsdienst',48000,172,10.5,.9,2900,{drive:'rwd',cg:.85,livery:'medic',paint:'#f6f4ee',siren:true,seats:4,engine:'diesel'}),
  M('firetruck','Wache 3 Löschzug','Feuerwehr',120000,128,19,.82,9800,{drive:'rwd',cg:1.05,brake:.85,paint:'#c3170f',siren:true,seats:4,engine:'diesel',steer:.66,door:[2.35,3.45],seat:[.6,1.05,3.05]}),
  M('van','Harbor Packer','Transporter',19500,162,13.2,.88,2350,{drive:'rwd',cg:.8,seats:3,engine:'diesel',paint:'#e9e9e6',livery:'company'}),
- M('truck','Goliat Siebeneinhalb','Lkw',46000,124,21,.8,7400,{drive:'rwd',cg:1.1,brake:.85,seats:2,engine:'diesel',steer:.68,door:[1.5,2.6],seat:[.6,.85,2.05],paint:'#224f8f',paint2:'#e8e6df',livery:'company'}),
+ M('truck','Goliat Siebeneinhalb','Lkw',46000,124,21,.8,7400,{drive:'rwd',cg:1.1,brake:.85,seats:2,engine:'diesel',steer:.68,door:[1.5,2.6],seat:[.6,1.06,2.07],paint:'#224f8f',paint2:'#e8e6df',livery:'company'}),
  M('bus','Stadtbus Linie 9','Bus',88000,120,24,.8,11500,{drive:'rwd',cg:1.15,brake:.82,seats:8,engine:'diesel',steer:.78,door:[4.1,5.2],seat:[.7,.9,4.6],paint:'#f2f4f6',paint2:'#0f4fa8',livery:'bus'}),
  M('monster','Kodar Ungetüm','Monstertruck',135000,146,6.4,1,4200,{drive:'awd',cg:1.0,off:1,seats:2,engine:'v8',door:[-.25,.85],paint:'#5b1fb0',crush:true}),
  M('bike1','Donnerbock 1200','Chopper',14500,186,5.9,.98,310,{kind:'bike',drive:'rwd',seats:2,open:true,engine:'chopper',cg:.45,seat:[0,.52,-.32],pillion:[0,.53,-.6],grips:[.31,1.16,.26,-.31,1.16,.26],upright:.3,paint:'#d9620e',finish:'metal'}),
  M('bike2','Viperon 900 RS','Sportmotorrad',24000,282,3.3,1.16,215,{kind:'bike',drive:'rwd',seats:2,open:true,engine:'bike',cg:.45,seat:[0,.52,-.27],pillion:[0,.7,-.6],grips:[.245,.93,.49,-.245,.97,.6],paint:'#12a04a',brake:1.1}),
- M('boat','Seewolf 28','Sportboot',68000,120,9,.5,2100,{kind:'boat',seats:4,open:true,engine:'boat',seat:[.42,.35,-.35],paint:'#1c56b8',paint2:'#f08a1c'}),
- M('heli','Libelle MH-5','Hubschrauber',890000,240,7,.5,1300,{kind:'heli',seats:4,engine:'heli',seat:[.32,.6,1],paint:'#c81e28'}),
+ M('boat','Seewolf 28','Sportboot',68000,120,9,.5,2100,{kind:'boat',seats:4,open:true,engine:'boat',seat:[.5,.33,.46],paint:'#1c56b8',paint2:'#f08a1c'}),
+ M('heli','Libelle MH-5','Hubschrauber',890000,240,7,.5,1300,{kind:'heli',seats:4,engine:'heli',seat:[.37,.8,1.42],paint:'#c81e28'}),
 ]);
 export const WHEELS={compact:'Deckel Drei',coupe:'Fünfstern',hatchback:'Doppelspeiche',minivan:'Stahlfelge',pickup:'Rennstern',sedan:'Sechserkranz',offroad:'Gelände',sport:'Turbine'};
 export const SPOILERS={lip:'Abrisskante',duck:'Entenbürzel',gt:'GT-Flügel',drag:'Drag-Brett'};

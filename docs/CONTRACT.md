@@ -77,6 +77,7 @@ The user wants the open world to look like New York. Names stay fictional (Port 
 
 ## Local reflections and wheels
 - `src/render/probe.js` (tiers 2/3, `G.render.probe`): the street around the player goes into two alternating 256 px cube maps, one face per frame, redrawn after 3 m or 0.12 h. Only the scene children named in `KEEP` are drawn; a new world group must be added there to show up in reflections. `streetEnv()` is used by vehicle paint and cabin glass. Never sample it in a material that is drawn into the probe.
+- Slots 17 turned steel (rim colour), 18 `vehicles.webp` without paint (varnished wood, leather), 19 clear screen of open boats (drawn by the cabin pass only). `vehicles.json` entries may carry `cab` (+ geometry `cab_<id>`), same format as `cabins.json`; `cab.open` = no inner shell.
 - Wheels: `wheelRig()` writes radius / tyre radius into vcol.g (tyre tread shader), slot 16 = brake disc, `caliper` / `caliper_s` (red: sports models or tuned brakes) are separate instances that do not spin.
 - `qa/car-close.mjs` takes fixed close views of any model.
 

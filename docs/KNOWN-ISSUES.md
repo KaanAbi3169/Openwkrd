@@ -8,4 +8,4 @@
 - Lost graphics context: three.js reports INVALID_OPERATION while deleting old handles; harmless, the picture returns.
 - Bus and fire engine have no brake details.
 - Motorbikes: the handlebar does not turn with the front wheel; tyres of the chopper have no tread.
-- Helicopter and boat are still low-poly near models.
+- Boat: passengers on the rear bench touch the bulkhead behind them. Wheel arches of bus and fire engine are still visibly polygonal.

@@ -41,10 +41,10 @@ void main(){vec3 V=normalize(cameraPosition-vW),N=normalize(vN);bool inside=dot(
  #include <colorspace_fragment>
 }`;
 export function createCabins(G,view){
-  const A=G.assets,meta=A.meta.cabins||{},packs=A.packs.cabins||{},D=view.dataTex.image.data,tex=A.meta.cabins?A.tex('cabins'):null,lib=new Map(),pool=[],cand=[];
+  const A=G.assets,meta={...A.meta.cabins},packs={...A.packs.cabins},D=view.dataTex.image.data,tex=A.meta.cabins?A.tex('cabins'):null,lib=new Map(),pool=[],cand=[];for(const [id,m] of Object.entries(A.meta.vehicles||{}))if(m.cab&&A.packs.vehicles?.['cab_'+id]){meta[id]=m.cab;packs['cab_'+id]=A.packs.vehicles['cab_'+id]}
   /** cabin, inner shell and glass of one body geometry, built on first use */
   function geos(id){let g=lib.get(id);if(g)return g;const hi=view.geos.get('hi_'+id),c=hi.attributes.vcol.array,ix=hi.index.array,gl=[],sh=[];const S=i=>c[i*4+3];
-    for(let i=0;i<ix.length;i+=3){const s=S(ix[i]);if(s===1)gl.push(ix[i],ix[i+1],ix[i+2]);else if(s!==13&&s!==6)sh.push(ix[i],ix[i+1],ix[i+2])}
+    for(let i=0;i<ix.length;i+=3){const s=S(ix[i]);if(s===1||s===19)gl.push(ix[i],ix[i+1],ix[i+2]);else if(s!==13&&s!==6&&!meta[id].open)sh.push(ix[i],ix[i+1],ix[i+2])}
     const part=l=>{const q=new THREE.BufferGeometry();for(const k of ['position','normal'])q.setAttribute(k,hi.attributes[k]);q.setIndex(new THREE.BufferAttribute(hi.attributes.position.count>65535?new Uint32Array(l):new Uint16Array(l),1));return q};
     // swept sectors: pivot + reach of every wiper
     const pv=new Map(),t=hi.attributes.uv.array,p=hi.attributes.position.array,ws=view.meta[id].ws;for(let i=0;i<p.length/3;i++)if(S(i)===13&&ws){const y=(c[i*4]*256+c[i*4+1])/65535*4,k=t[i*2].toFixed(3)+'|'+y.toFixed(3);let e=pv.get(k);if(!e)pv.set(k,e=new THREE.Vector4(t[i*2]*4-2,y,(ws.d-ws.n[0]*y)/ws.n[1],0));e.w=Math.max(e.w,Math.hypot(p[i*3]-e.x,p[i*3+1]-e.y,p[i*3+2]-e.z))}

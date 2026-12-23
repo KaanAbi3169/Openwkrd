@@ -80,6 +80,8 @@ const FM=/*glsl*/`
  else if(s<10.5){vec3 t=texture2D(uAtlas2,vTx).rgb*vCol;float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b));float sat=(mx-mn)/max(mx,.02);float k=smoothstep(.35,.6,sat)*smoothstep(.02,.06,mx);vec3 pc=t.r>t.b?vd(1).rgb:vT0.rgb;alb=mix(t,pc*min(mx*1.7,1.1),k);isP=k;bdPaint=pc;bdRefl=.25*(1.-k);bdMetal=(1.-k)*smoothstep(.12,.4,mx)*.4;if(vRK.y>.5&&vRK.y<1.5)alb=mix(t*.6,vec3(mx)*vd(2).rgb*2.,smoothstep(.08,.2,mx));}
  else if(s<11.5){vec3 pc=vd(1).rgb;float L=vd(1).a;if(L>3.5&&L<4.5)livery(pc,p,ln,L);alb=pc*vCol;isP=1.;bdPaint=pc;}
  else if(s>12.5&&s<13.5){alb=vec3(.012);bdRefl=.12;bdShin=40.;}
+ else if(s>17.5&&s<18.5){vec3 t=texture2D(uAtlas2,vTx).rgb;float k=smoothstep(.02,.1,t.r-t.b)*step(t.g*1.05,t.r);alb=t*vCol;bdAO=ao;bdRefl=mix(.12,.75,k);bdF0=.045;bdSpec=mix(.2,.9,k);bdShin=mix(24.,160.,k);}   // varnished wood and leather
+ else if(s>18.5&&s<19.5)discard;   // clear screens of open boats: only drawn by the cabin pass
  else if(s>16.5&&s<17.5){alb=vCol*vd(2).rgb*1.35*mix(.55,1.,ao);bdPaint=alb;bdAO=ao;bdMetal=.8;bdRefl=.8;bdF0=.5;bdSpec=.85;bdShin=70.;}
  else if(s>13.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;bdAO=ao;float mt=k.b;if(s>23.5){float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b)),q=smoothstep(.45,.75,(mx-mn)/max(mx,.02))*smoothstep(.02,.07,mx);vec3 pc=t.b>t.r?vd(1).rgb:vT0.rgb;t=mix(t,pc*min(mx*(vTx.y<.5?1.65:1.1),1.05),q);isP=q;bdPaint=mix(t,pc,q);mt*=1.-q;}else bdPaint=t;
   alb=t*ao;float gl=1.-k.g;bdMetal=mt*.85;bdRefl=gl*gl*.9+mt*.3;bdF0=mix(.04,.5,mt);bdSpec=gl*.7+.04;bdShin=mix(8.,140.,gl*gl);}
@@ -121,7 +123,7 @@ export function makeMaterial(G,U){
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,m.userData.u||{});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 vcol;\n').replace('#include <batching_pars_vertex>','#include <batching_pars_vertex>\n'+VP).replace('#include <color_vertex>',VC).replace('#include <begin_vertex>',VB);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vViewPosition;\n'+FP).replace('#include <map_fragment>',FM).replace('#include <color_fragment>','').replace('#include <normal_fragment_maps>',FN).replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularColor=vec3(.05+bdF0)*bdSpec;material.specularShininess=bdShin;').replace('#include <envmap_fragment>',FE).replace('#include <specularmap_fragment>','float specularStrength=1.;').replace('#include <lights_phong_pars_fragment>',THREE.ShaderChunk.lights_phong_pars_fragment.replace('varying vec3 vViewPosition;',''))};
-  m.customProgramCacheKey=()=>'vehicle6';return m}
+  m.customProgramCacheKey=()=>'vehicle7';return m}
 
 /* ---- decals: 16 text cells 512x64 (top half) and 128 plate cells 128x32 (bottom half) ---- */
 const LET='ABCDEFGHKLMNPRSTUVWXYZ';

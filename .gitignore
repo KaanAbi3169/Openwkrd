@@ -3,3 +3,4 @@ dist/
 raw
 qa/out/
 *.log
+dist-bench/

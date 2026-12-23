@@ -1,6 +1,6 @@
 // Architecture: turns one city.js building into a spec (deterministic), then into base geometry (massing, always drawn)
 // and detail geometry (fire escapes, cornices, balconies …, only near the camera).
-import {makeRng} from '../core/util.js';import {W,F,T} from './building-mat.js';import {rgb} from './building-geo.js';
+import {makeRng} from '../core/util.js';import {W,F,T} from './building-mat.js';import {rgb} from './building-geo.js';import {fascia,awning,wear} from './facade-fit.js';
 /** picture of assets/rooms.webp behind the shop windows, +1 */
 const ROOM={clothing:1,cafe:2,bar:2,restaurant:2,burger:2,club:2,casino_small:2,kiosk:3,pawnshop:4,jewelry:4,gunshop:4,barber:5,office:12,office_small:12,hotel:12,bank:12,casino:12,police:12,hospital:12,penthouse:12,estate:11,gym:12};
 /** room picture seen through the glass door */
@@ -9,7 +9,7 @@ const H=Math.PI/2,{round,max,min,abs,floor,sin,cos,PI}=Math;
 export const DOORS={home:{w:1.25,h:2.3,n:1,lay:F.dHome,slide:false},apt:{w:1.6,h:2.45,n:1,lay:F.dApt,slide:false},glass:{w:2.6,h:2.5,n:2,lay:F.dGlass,slide:true},steel:{w:1.35,h:2.4,n:1,lay:F.dSteel,slide:false},villa:{w:2.2,h:2.7,n:2,lay:F.dHome,slide:false}};
 const SHOP=new Set(['pawnshop','kiosk','bar','restaurant','clothing','cafe','barber','gunshop','casino_small','club','burger','jewelry','gym','hotel','bank','casino','estate','cardealer','police','hospital','penthouse','office','office_small']);
 const HOME=new Set(['apartment','apartment_poor','house','home_start','villa']);
-const AWN=['#b3352b','#2f6b4a','#27507e','#c98a2b','#6e2a4d','#3a3a3e'],NEON=['#ff2f7d','#22d3ff','#ffb21a','#a24dff','#2bff9a','#ff5a2a'];
+const AWN=['#7d3029','#36523f','#2f4358','#8f7040','#573241','#3a3a3e'],NEON=['#ff2f7d','#22d3ff','#ffb21a','#a24dff','#2bff9a','#ff5a2a'];
 /** gap to the next building on each side (0 front,1 right,2 back,3 left) and its height */
 export function neighbours(city){const by=new Map();for(const b of city.buildings){(by.get(b.block)||by.set(b.block,[]).get(b.block)).push(b)}
   for(const b of city.buildings){b._nb=[0,1,2,3].map(k=>{const a=b.yaw+k*H,nx=round(sin(a)),nz=round(cos(a)),ex=nx?b.hx:b.hz,wx=nx?b.hz:b.hx;let g=99,h=0;for(const o of by.get(b.block)){if(o===b)continue;const dx=o.x-b.x,dz=o.z-b.z,al=dx*nx+dz*nz,la=abs(dx*nz)+abs(dz*nx),oe=nx?o.hx:o.hz,ow=nx?o.hz:o.hx;if(al<=0||la>wx+ow-.5)continue;const q=al-ex-oe;if(q<g-.1){g=q;h=o.h}else if(q<g+.1)h=min(h,o.h)}return{g:max(0,g),h}})}}
@@ -143,7 +143,7 @@ function signs(sg,b,s){const m=s.vols[0],D=DOORS[s.door],R=makeRng(b.seed^0x99),
   const y=st==='bank'?4.6:st==='ware'?3.5:3.02,H=st==='ware'?1.15:st==='bank'?.8:st==='villa'?.4:s.shop||s.st==='times'?.66:.55;
   if(st==='villa'){sg.name(e,0,3.1,.09,.42,3);return}
   const big=(b.kind==='hotel'||b.kind==='office'||b.kind==='estate');
-  sg.name(e,0,big?3.1:y,big?.62:st==='ware'?.32:s.fasc?.24:.1,H,b.w-1);
+  sg.name(e,0,big?3.1:y,big?.62:st==='ware'?.32:s.fasc?.36:.1,H,b.w-1);
   if(big&&b.floors>7){const v=s.top;side(sg,b,v,0);sg.name(e,0,v.y1-1.6,.16,2.4,v.w*.86);const L=side(sg,b,v,b._nb[1].g>b._nb[3].g?1:3);sg.name(e,0,v.y1-1.6,.16,2.2,L*.8)}
   if(b.kind==='pawnshop'&&s.h>8){side(sg,b,m,0);sg.blade('PFAND',m.w/2-.9,3.7,.1,.8,3)}
   const bl={hotel:'HOTEL',bar:'BAR',cafe:'CAFÉ',casino_small:'SPIEL',clothing:'MODE',restaurant:'GRILL',kiosk:'24H'}[b.kind];
@@ -197,11 +197,11 @@ export function detail(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v
   if(st==='villa'||st==='house')g.mat(0,W.ashlar).col('#d8d0be').ao(.7,1).box(-dx-.5,dx+.5,-.8,.015,.01,1.15,29);
   /* shop fascia + awning */
   const y1=s.gh,lm=!!LAND[st]&&st!=='varro'&&st!=='times',street=k=>nb[k].g>6;
-  if(s.fasc&&!lm&&st!=='ware'){for(let k=0;k<4;k++){if(k===2||k&&!street(k))continue;const l=side(g,b,v,k);g.mat(0,W.plain).col(s.fasc).ao(1).box(-l/2+.05,l/2-.05,2.68,min(3.3,y1-.02),0,.16,61);if(s.st==='times'||b.district==='neon'){g.mat(0,W.plain,T.neon).col(s.neon).box(-l/2+.05,l/2-.05,2.62,2.68,.05,.2,45)}
-      if((b.seed+k)%5<3&&s.g!==F.lobby&&s.g!==F.arcade&&s.kind!=='bar'){const n=cells(l/2-dx,3.4),a0=k?-l/2+.4:dx+.5,a1=l/2-.4;g.mat(0,W.awning).col(s.awn).ao(1);g.quad(a0,2.25,1.25,a1,2.25,1.25,a1,2.68,.16,a0,2.68,.16);g.quad(a0,2.02,1.25,a1,2.02,1.25,a1,2.25,1.25,a0,2.25,1.25);g.ao(.45).quad(a1,2.24,1.25,a0,2.24,1.25,a0,2.66,.16,a1,2.66,.16);if(!k){g.ao(1).quad(-a1,2.25,1.25,-a0,2.25,1.25,-a0,2.68,.16,-a1,2.68,.16);g.quad(-a1,2.02,1.25,-a0,2.02,1.25,-a0,2.25,1.25,-a1,2.25,1.25);g.ao(.45).quad(-a0,2.24,1.25,-a1,2.24,1.25,-a1,2.66,.16,-a0,2.66,.16)}}}}
+  if(s.fasc&&!lm&&st!=='ware'){for(let k=0;k<4;k++){if(k===2||k&&!street(k))continue;const l=side(g,b,v,k);fascia(g,b,s,l,k,dx);if(s.st==='times'||b.district==='neon'){g.mat(0,W.plain,T.neon).col(s.neon).box(-l/2+.05,l/2-.05,2.62,2.68,.05,.2,45)}
+      if((b.seed+k)%5<3&&s.g!==F.lobby&&s.g!==F.arcade&&s.kind!=='bar'){const a0=k?-l/2+.4:dx+.5,a1=l/2-.4;if(a1-a0>.8){awning(g,a0,a1,s.awn);if(!k)awning(g,-a1,-a0,s.awn)}}}}
   const f=DET[st];
   for(let k=0;k<4;k++){if(k===2&&nb[2].g<2.4)continue;if(k&&nb[k].g<2.4)continue;const l=side(g,b,v,k);cornice(g,b,s,v,l,k);
-    if(f)f(g,b,s,v,l,k,R)}
+    if(f)f(g,b,s,v,l,k,R);side(g,b,v,k);wear(g,b,s,v,l,k,b._bare?.[k],k?null:b._paint)}
   if(st==='tower'||st==='times')for(let k=0;k<4;k+=1){if(k&&!street(k))continue;const l=side(g,b,v,k);towerFoot(g,b,s,v,l,k)}
   /* canopies */
   side(g,b,v,0);if(!lm&&(b.kind==='hotel'||b.kind==='office'||b.kind==='estate'||b.kind==='apartment_lux')){const c=b.kind==='apartment_lux'?AWN[1+b.seed%3]:'#2c3034',o=b.kind==='apartment_lux'?3:2.1;if(b.kind==='apartment_lux'){g.mat(0,W.plain).col(c).ao(1);g.lathe(0,0,[[0,0]],1);const n=6;for(let i=0;i<n;i++){const a=PI*i/n,e=PI*(i+1)/n,r=1.5,q=.7;g.quad(cos(a)*r,2.55+sin(a)*q,o,cos(a)*r,2.55+sin(a)*q,.05,cos(e)*r,2.55+sin(e)*q,.05,cos(e)*r,2.55+sin(e)*q,o);g.tri3(0,2.55,o,cos(a)*r,2.55+sin(a)*q,o,cos(e)*r,2.55+sin(e)*q,o)}g.col('#c8a24a');for(const x of[-1.42,1.42])g.box(x-.04,x+.04,0,2.55,o-.12,o-.04,15)}

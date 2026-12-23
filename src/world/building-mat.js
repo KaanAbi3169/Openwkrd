@@ -24,7 +24,7 @@ flat varying vec4 bL;flat varying vec4 bI;varying vec2 bUV;varying vec2 bWU;vary
 `;
 const VM=`
 #ifdef W3D
-{bP=(instanceMatrix*vec4(transformed,1.)).xyz;bN=wN0;bL=vec4(iA.x,iA.y,0.,iA.z);bUV=position.xy+iK.xy;bC=iC;bW=vec2(mod(iK.z,100.),iK.w);bRm=floor(iK.z/100.);bPt0=vec2(aPt.x,0.);bQ=position;bAO=aPt.y/255.;bFc=iF.rgb;bTc=iT.rgb;
+{bP=(instanceMatrix*vec4(transformed,1.)).xyz;bN=wN0;bL=vec4(iA.x,iA.y,0.,iA.z);bUV=position.xy+iK.xy;bC=iC;bW=vec2(mod(iK.z,100.),iK.w);bRm=floor(iK.z/100.);bPt0=vec2(aPt.x,iF.w);bQ=position;bAO=aPt.y/255.;bFc=iF.rgb;bTc=iT.rgb;
 vec3 Tn=abs(bN.y)>.98?vec3(1.,0.,0.):normalize(vec3(bN.z,0.,-bN.x));vec3 Sn=cross(bN,Tn);bWU=vec2(dot(bP,Tn),dot(bP,Sn))/uRep[int(iA.y+.5)];bI=uWI[int(iA.x+.5)-24];bI.zw=bW;bD=uDt[int(iA.y+.5)];}
 #else
 {vec4 wp=vec4(transformed,1.);vec3 wn=normal;
@@ -69,7 +69,7 @@ if(bD.x>-.5){vec3 mean=textureLod(uTex,vec3(.5,.5,bL.y),8.).rgb*2.5;mean=mix(vec
  wl*=mix(1.,clamp(big,.5,1.5),.3);vec2 nx=dt.ba*2.-1.;bNo=(Tn*nx.x+Sn*nx.y)*(bD.z>.5?1.25:.9);}
 #endif
 
-vec3 wallc=wl*tint*mix(.66,1.12,sqrt(gr))*mix(.92,1.03,smoothstep(.15,.6,drip));vec3 col=wallc;float day=1.-uNight;bool cut=false;
+vec3 wallc=wl*tint*mix(.6,1.14,sqrt(gr))*mix(1.,mix(.66,1.04,smoothstep(.12,.62,drip))*mix(.8,1.03,smoothstep(.2,.6,texture(uTex,vec3(gu.x*.773+.37,gu.y*.045+.1,18.)).r)),smoothstep(.3,.75,texture(uTex,vec3(gu.x*.031+sd*.117,gu.y*.017+sd*.23,18.)).r)*smoothstep(150.,40.,dist));vec3 col=wallc;float day=1.-uNight;bool cut=false;
 #ifdef W3D
 int pt=int(bPt0.x+.5);ao*=mix(.38,1.,bAO);
 if(pt==2){col=bFc*bFc*mix(.72,1.05,sqrt(gr))*mix(.8,1.02,smoothstep(.1,.6,drip));bNo*=.12;}
@@ -80,8 +80,9 @@ else if(pt==3){vec3 st=bD.z>.5?mix(vec3(.50,.45,.37),vec3(.36,.33,.29),fract(sd*
  col=st*mix(.6,1.1,sqrt(gr));}
 else if(pt==4){col=vec3(.06,.06,.062)*mix(.7,1.5,gr);bNo*=.1;}
 else if(pt==5){col=bTc*bTc*1.35*mix(.65,1.1,sqrt(gr));bNo*=.12;}
-else if(pt==6){col=vec3(.42,.42,.40)*mix(.55,1.05,sqrt(gr));bNo*=.1;}
+else if(pt==6){col=(bL.x>49.5&&bL.x<50.5?bTc*bTc*.3+vec3(.25,.25,.24):vec3(.42,.42,.40))*mix(.55,1.05,sqrt(gr));bNo*=.1;}
 else if(pt==7){col=texture(uTex,vec3(gu*.9,17.)).rgb*vec3(.8,.6,.42);bNo*=.2;}
+if(pt==1&&bPt0.y>.5)discard;   // a furnished shop with its own pane stands behind (world/shopfit.js)
 if(pt==1){vec2 uv=bUV,dx=dFdx(uv),dy=dFdy(uv);float fw=max(length(dx),length(dy));vec2 cell=floor(uv);float layer=bL.x,rt=bI.x,h0=bh(cell+sd*7.13),h1=bh(cell.yx*1.7+sd*3.1+9.),h2=bh(cell*2.3+sd+31.),vn=max(dot(V,N),.06);vec2 vt=vec2(dot(V,Tn),dot(V,Sn)),guv=uv;float g=1.;vec3 fc=vec3(.72,.76,.74);bool leaf=false;col=vec3(0.);bNo=vec3(0.);ao=bC.a;
 #else
 if(bL.x>.5&&bW.x>0.&&uW.w>0.){vec2 c0=floor(bUV);vec3 cc=bP+Tn*((c0.x+.5-bUV.x)*bW.x)+Sn*((c0.y+.5-bUV.y)*bW.y);
@@ -145,7 +146,7 @@ if(bL.x>.5&&!cut){
   vec3 bent=normalize(N+Tn*(h0-.5)*.05+Sn*(h1-.5)*.05);vec3 R=reflect(-V,bent);float fr=.1+.9*pow(1.-max(dot(V,bent),0.),4.);if(office||rt>.5&&bL.x>36.5&&bL.x<37.5)fr=max(fr,.42);
   if(shop)fr=max(fr,.17);float sil=.05+.3*bh(floor(R.xz*7.)+3.);vec3 sky=mix(uFogColor*1.05,uSkyTop,clamp(R.y*1.7,0.,1.));
 #ifdef BENV
-  sky=textureCube(uEnv,R).rgb*mix(1.7,.55-.42*on,uNight);   // the environment picture holds lit windows: over a lit room they looked like floating squares
+  sky=textureCube(uEnv,R).rgb*mix(1.7,.55-.42*on,uNight);sky*=mix(vec3(1.),mix(vec3(.2,.21,.22),vec3(1.),smoothstep(-.02,.03,R.y-sil)),day);   // the environment picture holds lit windows: over a lit room they looked like floating squares
 #else
   sky=mix(uFogColor*vec3(.36,.38,.42),sky,smoothstep(-.015,.015,R.y-sil*step(-.2,R.y)));
 #endif

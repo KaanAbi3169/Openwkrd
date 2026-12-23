@@ -1,7 +1,7 @@
 // Draws every vehicle in ~4 draw calls: one BatchedMesh (bodies, wheels, add-ons, doors), one shadow-only BatchedMesh of low-poly proxies, one instanced quad mesh for contact shadows and all light effects.
 import * as THREE from 'three';
 import {clamp} from '../core/util.js';
-import {convert,plates,cutDoor,addons,probe,wheelRig,brakeDisc,caliper,heavyWheel,mergeParts} from './parts.js';
+import {convert,plates,splitDoors,addons,probe,wheelRig,brakeDisc,caliper,heavyWheel,mergeParts} from './parts.js';
 import {makeMaterial,makeDecals,makeData,W,PREVIEW0,FINISH,LIV} from './material.js';
 import {MODELS,KITS,EXHAUSTS,perf} from './models.js';import {kitGeo,exhaustGeo} from './kits.js';import {bikeTyre,withoutStand,sideStand,standAt} from './bike-parts.js';
 import {createCabins} from './cabin.js';import {probeUniforms} from '../render/probe.js';
@@ -33,6 +33,7 @@ void main(){vec3 c=vec3(0.);float a=0.;vec2 q=clamp(vQ,-1.,1.);float r=length(q)
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*f,a*(1.-smoothstep(60.,95.,vD)));}`;
+const FRAMELESS=new Set(['coupe','sport','muscle','roadster']),SILL={compact:.2,cruiser:.2,pickup:.24,van:.27,minivan:.27,ambulance:.27,offroad:.2,truck:.5,firetruck:.45,bus:.3};   // door windows without a frame; height of the door's lower edge above the lowest point of the body
 export function createView(G){
   const A=G.assets,mc=A.meta.cars,mv=A.meta.vehicles||{},geos=new Map(),V={geos,meta:{},cell:null};
   V.near=42;const atlas=A.tex('cars'),atlasM=A.tex('cars_mr',{srgb:false}),atlas2=A.tex('vehicles'),dec=makeDecals(),data=makeData(),D=data.image.data;V.names=dec.names;
@@ -49,7 +50,7 @@ export function createView(G){
     const L=[{geo:src('car_'+id+'_lo')}];if(M.kind==='car')m.wheels.forEach(w=>{const wd=mc[id]?id:M.wheel,s=m.wheelR/wheelR[wd];L.push({geo:src('wheel_'+wd+'_lo'),x:w[0],y:w[1],z:w[2],flip:w[0]<0,s,sx:s})});else if(M.kind==='bike')m.wheels.forEach((w,i)=>L.push({geo:src(`wheel_${id}_${i?'r':'f'}_lo`),x:w[0],y:w[1],z:w[2]}));
     geos.set('far_'+id,convert(L,pl&&pl.count?pl:null));
     m.wz1=m.wheels.length?m.wheels[0][2]:1;m.wz0=m.wheels.length?m.wheels[m.wheels.length-1][2]:-1;m.tw=m.wheels.length?Math.abs(m.wheels[0][0]):.6;
-    if(M.kind==='car'){const zf=M.door?M.door[1]:m.wz1-m.wheelR-.1,z0=M.door?M.door[0]:zf-1.02;for(const s of [1,-1]){const d=cutDoor(hi,m,s,z0,zf);if(d){geos.set(`door_${id}_${s>0?0:1}`,d.door);geos.set(`hole_${id}_${s>0?0:1}`,d.hole);(m.doors=m.doors||[])[s>0?0:1]=d.hinge}}m.door=[z0,zf];m.doorZ=(z0+zf)/2;
+    if(M.kind==='car'){const zf=M.door?M.door[1]:m.wz1-m.wheelR-.1,z0=M.door?M.door[0]:zf-1.02;const S=splitDoors(geos.get('hi_'+id),m,z0,id==='muscle'?zf-.2:zf,{frame:!FRAMELESS.has(id),sill:SILL[id],wall:id==='muscle',...(id==='muscle'?{up:110,drop:.035}:{})});geos.set('hi_'+id,S.geo);S.doors.forEach((d,s)=>{if(!d)return;geos.set(`door_${id}_${s}`,d.door);geos.set(`hole_${id}_${s}`,d.hole);geos.set(`trim_${id}_${s}`,d.trim);geos.set(`dark_${id}_${s}`,d.dark);(m.doors=m.doors||[])[s]=d.hinge});m.door=[z0,zf];m.cutZ=S.z;m.belt=S.belt;m.sill=S.y0;m.doorZ=(z0+zf)/2;
       m.roof=probe(hi,'y',0,(z0+zf)/2-.25)??m.max[1];const bz=m.min[2]+.22;m.boot=[0,probe(hi,'y',0,bz)??m.max[1]*.7,bz];const by=m.min[1]+.12;m.exh=[0,by,(probe(hi,'z-',.12,by)??m.min[2])]}
     else m.doorZ=0}
   function hi2(g){return{geo:g}}
@@ -93,7 +94,7 @@ export function createView(G){
     for(const [k,p] of attach(M,m,v.mods))w.att.push({i:inst(k,w.row,2),k,p});
     if(M.kind==='heli')for(const k of ['heli_rotor','heli_tailrotor'])w.att.push({i:inst(k,w.row,2),k,p:mv[k].at});if(m.fork)w.att.push({i:inst('fork_'+M.geo,w.row,2),k:'fork',p:m.fork.at});if(M.kind==='bike')w.att.push({i:inst('stand_'+M.geo,w.row,2),k:'stand',p:standAt(M.geo)});v.dirty=true}
   V.rebuild=build;
-  V.detach=v=>{const w=v.w;if(!w)return;V.cabins.detach(v);bm.deleteInstance(w.body);for(const i of w.wheels)bm.deleteInstance(i);for(const i of w.cal)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);for(const d of w.doors)if(d){bm.deleteInstance(d[0]);bm.deleteInstance(d[1])}sm.deleteInstance(w.sh);rows.push(w.row);v.w=null};
+  V.detach=v=>{const w=v.w;if(!w)return;V.cabins.detach(v);bm.deleteInstance(w.body);for(const i of w.wheels)bm.deleteInstance(i);for(const i of w.cal)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);for(const d of w.doors)if(d)for(const i of d)bm.deleteInstance(i);sm.deleteInstance(w.sh);rows.push(w.row);v.w=null};
   V.lamps=v=>{const o=v.w.row*W*4,l=v.lamp;if(D[o+12]!==l.head||D[o+13]!==l.brake||D[o+14]!==l.rev||D[o+15]!==l.siren||D[o+40]!==l.bl||D[o+41]!==l.br){D[o+12]=l.head;D[o+13]=l.brake;D[o+14]=l.rev;D[o+15]=l.siren;D[o+40]=l.bl;D[o+41]=l.br;data.needsUpdate=true}};
   V.wear=v=>{const o=v.w.row*W*4;D[o+16]=v.dirt;D[o+17]=v.burnt;D[o+18]=v.dents.length;D[o+43]=v.scr||0;v.dents.forEach((d,i)=>set(o,6+i,d.x,d.y,d.z,d.w));data.needsUpdate=true};
   const rot=(M,a,b)=>{const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),e=M.elements;e[0]=ca;e[1]=0;e[2]=-sa;e[3]=0;e[4]=sa*sb;e[5]=cb;e[6]=ca*sb;e[7]=0;e[8]=sa*cb;e[9]=-sb;e[10]=ca*cb;e[11]=0;e[15]=1;return M};
@@ -109,9 +110,9 @@ export function createView(G){
     bm.setMatrixAt(w.body,v.object.matrix);sm.setMatrixAt(w.sh,v.object.matrix);
     if(!far){const P=v.m.wheels,k=w.ws,bike=v.M.kind==='bike';for(let i=0;i<w.wheels.length;i++){const p=P[i],px=p[0]+(bike?0:Math.sign(p[0])*(v.P.track||0)),fr=p[2]>v.m.wz1-.3,rt=p[0]<-.01,off=v.wo[(fr?0:2)+(rt?1:0)],fl=v.tyres[(fr?0:2)+(rt?1:0)]?0:-.07*(v.m.wheelR/.3);rot(M1,(fr&&!bike?v.steerA:0)+(rt?Math.PI:0),rt?-v.spin:v.spin);scl(M1,w.wx,k,k);M1.setPosition(px,p[1]+off+fl+(v.wreckT&&!bike?-.1:0),p[2]);if(bike&&fr&&v.m.fork)M1.premultiply(steer(v.m.fork,v.steerA));M2.multiplyMatrices(v.base,M1);bm.setMatrixAt(w.wheels[i],M2);if(w.cal.length){const R=v.m.wheelR;rot(M1,(fr?v.steerA:0)+(rt?Math.PI:0),0);scl(M1,1,R,R);M1.setPosition(px,p[1]+off+fl+(v.wreckT&&!bike?-.1:0),p[2]);M2.multiplyMatrices(v.base,M1);bm.setMatrixAt(w.cal[i],M2)}}}
     for(const a of w.att){if(a.k==='heli_rotor')rot(M1,v.rotor,0);else if(a.k==='heli_tailrotor')rot(M1,0,v.rotor*3);else if(a.k==='stand')rot(M1,0,(v.standA||0)*1.42);else M1.identity();M1.setPosition(a.p[0],a.p[1],a.p[2]);if(a.k==='fork')M1.premultiply(steer(v.m.fork,v.steerA));M2.multiplyMatrices(v.object.matrix,M1);bm.setMatrixAt(a.i,M2)}
-    for(let s=0;s<2;s++){const op=v.doorA[s];let D2=w.doors[s];if(op>.01&&!far&&v.m.doors&&v.m.doors[s]){if(!D2){D2=w.doors[s]=[inst(`door_${v.M.geo}_${s}`,w.row,3),inst(`hole_${v.M.geo}_${s}`,w.row,3)];w.cut=-1}const h=v.m.doors[s];rot(M1,(s?1:-1)*-op*1.2*-1,0);M1.setPosition(h[0],0,h[1]);M3.makeTranslation(-h[0],0,-h[1]);M1.multiply(M3);M2.multiplyMatrices(v.object.matrix,M1);bm.setMatrixAt(D2[0],M2);bm.setMatrixAt(D2[1],v.object.matrix)}else if(D2){bm.deleteInstance(D2[0]);bm.deleteInstance(D2[1]);w.doors[s]=null;w.cut=-1}}
+    for(let s=0;s<2;s++){const op=v.doorA[s];let D2=w.doors[s];if(op>.01&&!far&&v.m.doors&&v.m.doors[s]){if(!D2){D2=w.doors[s]=[inst(`door_${v.M.geo}_${s}`,w.row,3),inst(`hole_${v.M.geo}_${s}`,w.row,3),inst(`trim_${v.M.geo}_${s}`,w.row,3),inst(`dark_${v.M.geo}_${s}`,w.row,3)];w.cut=-1}const h=v.m.doors[s];rot(M1,(s?1:-1)*-op*1.2*-1,0);M1.setPosition(h[0],0,h[1]);M3.makeTranslation(-h[0],0,-h[1]);M1.multiply(M3);M2.multiplyMatrices(v.object.matrix,M1);bm.setMatrixAt(D2[0],M2);bm.setMatrixAt(D2[2],M2);bm.setMatrixAt(D2[1],v.object.matrix);bm.setMatrixAt(D2[3],v.object.matrix)}else if(D2){for(const i of D2)bm.deleteInstance(i);w.doors[s]=null;w.cut=-1}}
     // with a cabin behind it the door leaves a real opening in the body, otherwise a dark panel closes the gap
-    {const c=v.cab?(w.doors[0]?1:0)+(w.doors[1]?2:0):0,k=c+(v.cab?4:0);if(w.cut!==k){w.cut=k;const o=w.row*W*4+48,z=v.m.door||[0,0];D[o+1]=z[0];D[o+2]=z[1];D[o+3]=c;data.needsUpdate=true;for(const d of w.doors)if(d)vis(d[1],!v.cab)}}
+    {const c=(w.doors[0]?1:0)+(w.doors[1]?2:0),k=c+(v.cab?4:0);if(w.cut!==k){w.cut=k;const o=w.row*W*4+48,z=v.m.door||[0,0];D[o+1]=z[0];D[o+2]=z[1];D[o+3]=c;data.needsUpdate=true;for(const d of w.doors)if(d){vis(d[3],!v.cab)}}}
     v.dirty=false};
   /* ---- light quads + contact shadows, rebuilt every frame ---- */
   const P=new THREE.Vector3();const F=new THREE.Vector3(),L=new THREE.Vector3(),N=new THREE.Vector3();

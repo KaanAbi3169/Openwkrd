@@ -19,12 +19,13 @@ vec3 bdc=getBatchingColor(getIndirectIndex(gl_DrawID));vec2 rk=bdc.rg;
 #else
 vec2 rk=uRow;
 #endif
-int vr=int(rk.x+.5);vRK=rk;vT0=vd(vr,0);vT4=vd(vr,4);vT5=vd(vr,5);vSlot=floor(vcol.a*255.+.5);vCol=vcol.rgb;vTx=uv;
+int vr=int(rk.x+.5);vRK=rk;vT0=vd(vr,0);vT4=vd(vr,4);vT5=vd(vr,5);vSlot=floor(vcol.a*255.+.5);float dside=floor(vSlot/64.);vSlot-=dside*64.;vCol=vcol.rgb;vTx=uv;
 `;
 const VB=/*glsl*/`
-vec3 transformed=vec3(position);vLP=vec4(position,0.);
+vec3 transformed=vec3(position);vLP=vec4(position,0.);bool gone=dside>.5&&rk.y<.5&&mod(floor(vd(vr,12).w/dside),2.)>.5;   // the open door is drawn on its own
 if(vSlot>12.5&&vSlot<13.5){vec4 w=vd(vr,11);float nz=sqrt(max(.01,1.-w.x*w.x));vec3 n=vec3(0.,w.x,nz),pv=vec3(uv.x*4.-2.,(vcol.r*65280.+vcol.g*255.)/65535.*4.,0.);pv.z=(w.y-w.x*pv.y)/nz;float a=(uv.y*4.-2.)*w.z,c=cos(a),s=sin(a);vec3 q=position-pv;transformed=pv+q*c+cross(n,q)*s+n*(dot(n,q)*(1.-c)+.012*smoothstep(0.,.08,w.z));}
 if(vT4.z>.5&&(rk.y<.5||rk.y>2.5)){float dn=0.;for(int i=0;i<4;i++){if(float(i)>=vT4.z)break;vec4 d=vd(vr,6+i);vec3 q=position-d.xyz;float w=d.w*(1.-smoothstep(0.,1.15,length(q*vec3(1.,1.25,1.))));if(w>0.){vec3 dir=normalize(vec3(-d.x*vT5.w/vT5.x*.6,-.12,-d.z*.6)+vec3(0.,0.,1e-4));float n=sin(position.x*13.+position.y*9.)*sin(position.z*11.+position.y*15.);transformed+=dir*w*(1.+n*.45);dn+=w;}}vLP.w=min(dn*3.,1.);}
+if(gone)transformed=vec3(0.);
 `;
 const FP=/*glsl*/`
 uniform highp sampler2D uVeh;uniform sampler2D uAtlas;uniform sampler2D uAtlasM;uniform sampler2D uAtlas2;uniform sampler2D uDecal;uniform samplerCube uEnv;uniform float uEnvOn;uniform float uT;uniform float uNight;uniform float uWet;uniform vec3 uSkyTop;uniform vec3 uSkyHor;uniform vec3 uGnd;
@@ -61,7 +62,6 @@ void livery(inout vec3 c,vec3 p,vec3 n,float L){vec3 s2=vd(1).rgb;float hx=vT5.x
 const FM=/*glsl*/`
 {float s=vSlot;vec3 p=vLP.xyz;bdRefl=0.;bdF0=.04;bdSpec=.12;bdShin=18.;bdMetal=0.;vec3 alb=vCol;bdPaint=vT0.rgb;float isP=0.;
  vec3 ln=cross(dFdx(p),dFdy(p));ln/=max(length(ln),1e-12);if(dot(ln,p-vec3(0.,.8,p.z*.8))<0.)ln=-ln;
- if(vRK.y<.5&&abs(ln.x)>.29&&s!=2.&&s!=6.){vec4 dr=vd(12);if(dr.w>.5&&mod(p.x>0.?dr.w:floor(dr.w*.5),2.)>.5&&p.z>dr.y&&p.z<dr.z&&abs(p.x)>vT5.x*.5&&p.y>vT5.y+.1&&p.y<vT5.z-.07)discard;}   // open door
  bdAO=1.;float ao=vCol.r;
  if(s<.5){vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);bdAO=ao;isP=1.;alb=pc*ao;bdPaint=pc;}
  else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=.22;bdShin=1400.;if(vd(11).w>.5)discard;}

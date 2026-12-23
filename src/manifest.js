@@ -6,7 +6,7 @@ export const MANIFEST=[
  {file:'decor.glb',bytes:1072348},{file:'decor.json',bytes:3418},
  {file:'ground_d0.webp',bytes:484488},{file:'ground_d1.webp',bytes:1214590},{file:'ground_d2.webp',bytes:692080},{file:'ground_d3.webp',bytes:470364},{file:'ground_d4.webp',bytes:358960},
  {file:'ground.webp',bytes:1040746},
- {file:'wall_d0.webp',bytes:779530},{file:'wall_d1.webp',bytes:694978},{file:'wall_d2.webp',bytes:901168},{file:'wall_d3.webp',bytes:366660},{file:'wall_d4.webp',bytes:482994},{file:'wall_d5.webp',bytes:134836},{file:'rooms.webp',bytes:369050},{file:'shopfit.glb',bytes:2547576},{file:'shopfit.webp',bytes:1246426},{file:'windows.json',bytes:461718},
+ {file:'wall_d0.webp',bytes:779530},{file:'wall_d1.webp',bytes:694978},{file:'wall_d2.webp',bytes:901168},{file:'wall_d3.webp',bytes:366660},{file:'wall_d4.webp',bytes:482994},{file:'wall_d5.webp',bytes:134836},{file:'rooms.webp',bytes:369050},{file:'shopfit.glb',bytes:2547576},{file:'shopfit.webp',bytes:1246426},{file:'windows.json',bytes:461578},
  {file:'facade.webp',bytes:370086},{file:'facade_signs.webp',bytes:531838},{file:'facade_signs.json',bytes:3984},
  {file:'vehicles.glb',bytes:4214672},{file:'vehicles.json',bytes:1333},{file:'vehicles.webp',bytes:195956},
  {file:'nature.glb',bytes:71308},{file:'nature.json',bytes:1239},{file:'nature.webp',bytes:336426},{file:'signs.webp',bytes:170992},{file:'signs.json',bytes:2447},{file:'billboards.webp',bytes:96508},{file:'props.glb',bytes:108236},{file:'props.json',bytes:239},

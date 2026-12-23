@@ -57,9 +57,10 @@ export default function create(G){
   const allied=(a,b)=>a&&b&&((isPl(b)&&(a.ally||a.faction==='player'))||(isPl(a)&&b.faction==='player'));
   const isVehicle=t=>!!t&&t.engineOn!==undefined&&t.occupants!==undefined;
   function damage(target,n,o={}){if(!target||!(n>0))return 0;const by=o.by||null;
-    if(isVehicle(target)){if(target.wrecked)return 0;const r=safe('vdmg',()=>target.damage?.(n,o));if(by===G.player){if(target.role==='police'||target.faction==='police')crime('shoot',target.pos,{victim:target})}return r??n}
+    if(isVehicle(target)){if(target.wrecked)return 0;if(target.guarded&&by&&by!==G.player&&o.type!=='explosion')n*=o.type==='melee'?.1:.3; // mission cars survive a chase
+      const r=safe('vdmg',()=>target.damage?.(n,o));if(by===G.player){if(target.role==='police'||target.faction==='police')crime('shoot',target.pos,{victim:target})}return r??n}
     if(target.dead||target.removed)return 0;if(sameSide(by,target)&&o.type!=='explosion'||allied(by,target))return 0;
-    const pl=isPl(target);if(pl){n*=o.type==='explosion'?.62:PLAYER_TAKES*(G.state.d.flags?.hard?1.5:1);if(target.vehicle&&o.type!=='explosion')n*=.65}
+    const pl=isPl(target);if(target.guarded&&by&&!isPl(by))n*=.4;if(pl){n*=o.type==='explosion'?.62:PLAYER_TAKES*(G.state.d.flags?.hard?1.5:1);n*=1-.22*(G.missions?.ease||0);if(target.vehicle&&o.type!=='explosion')n*=.65}
     // guarding with raised fists
     if(o.type==='melee'&&target.blocking&&o.dir){const f=Math.sin(target.yaw)*o.dir.x+Math.cos(target.yaw)*o.dir.z;if(f<-.2){n*=.22;sfx('punch',target.pos,.4,1.5);if(pl)G.camera?.shake?.(.08)}}
     const was=target.health;const dealt=safe('hurt',()=>(target.hurt||G.actors.hurt).call(target,...(target.hurt?[n,o]:[target,n,o])))??0;

@@ -73,9 +73,10 @@ export default function create(G){
 
   /* ---------------- vehicles ---------------- */
   const canUse=v=>v&&!v.wrecked&&!v.removed&&!v.noEnter;
-  function pickVehicle(){const P=a.pos;let b=null,bs=1e9;const fw=I.move.x||I.move.y?a.yaw:G.camera?.yaw??a.yaw;
+  function pickVehicle(){const P=a.pos;let b=null,bs=1e9;const fw=I.move.x||I.move.y?a.yaw:G.camera?.yaw??a.yaw;let want=null;for(const t of G.missions?.run?.steps||[])if(t.type==='getIn')want=t.v; // the car the mission asks for beats whatever is parked beside it
+
     for(const v of G.vehicles?.list||[]){if(!canUse(v))continue;const dx=v.pos.x-P.x,dz=v.pos.z-P.z,c=Math.cos(v.yaw),s=Math.sin(v.yaw),lx=Math.max(0,Math.abs(dx*c-dz*s)-v.hx),lz=Math.max(0,Math.abs(dx*s+dz*c)-v.hz),d=Math.hypot(lx,lz);if(d>REACH||Math.abs(v.pos.y-P.y)>3.5)continue;if(Math.abs(v.speed||0)>9)continue;
-      const sc=d+Math.abs(wrap(Math.atan2(dx,dz)-fw))*.9+Math.abs(v.speed||0)*.15;if(sc<bs){bs=sc;b=v}}
+      const sc=d+Math.abs(wrap(Math.atan2(dx,dz)-fw))*.9+Math.abs(v.speed||0)*.15-(v===want?9:0);if(sc<bs){bs=sc;b=v}}
     return b}
   const seats=v=>v.seats||G.vehicles.models?.[v.model]?.seats||2;
   function door(v,side,out){if(v.doorPos){const r=v.doorPos(side,out);if(r&&r!==out)out.copy(r);if(out.lengthSq())return out}const k=side?-1:1,c=Math.cos(v.yaw),s=Math.sin(v.yaw);return out.set(v.pos.x+c*k*(v.hx+.5)+s*.2,v.pos.y,v.pos.z-s*k*(v.hx+.5)+c*.2)}
@@ -101,7 +102,9 @@ export default function create(G){
       if(lx*sx<v.hx*.9){const ez=(lz>=0?1:-1)*(v.hz+.6);const ox=Math.abs(lz)<v.hz+.35&&lx*sx<0?-sx*(v.hx+.6):sx*(v.hx+.6);tx=v.pos.x+ox*c+ez*s;tz=v.pos.z-ox*s+ez*c}
       const ax=tx-a.pos.x,az=tz-a.pos.z,l=Math.hypot(ax,az)||1,sp=Math.min(E.run?5.4:3.6,1.2+d*3);a.targetYaw=null;a.move(ax/l*sp+(v.vel?.x||0),az/l*sp+(v.vel?.z||0));
       if(d<E.best-.04){E.best=d;E.still=0}else E.still+=dt;
-      const reach=d<.42||(E.still>.5&&d<1.3);if(reach||E.still>2.2){if(d>2.6&&!reach){cancelEnter();return}
+      const reach=d<.42||(E.still>.5&&d<1.3);if(E.still>1.1&&d>1.3&&!E.flip&&E.seat===0&&!isBike(v)){E.flip=true;E.side^=1;E.best=1e9;E.still=0;return} // this door is blocked: try the other one
+      const hop=/^(boat|heli)/.test(v.model||'')&&E.still>.5&&d<REACH+4||E.flip&&E.still>1.1&&d<5; // moored boats sit behind a railing: climb over it
+      if(reach||hop||E.still>2.2){if(d>2.6&&!reach&&!hop){cancelEnter();return}
         a.stop();E.phase='open';E.t=0;const occ=E.seat===0?v.driver||v.occupants?.[0]:v.occupants?.[E.seat];E.jack=occ&&occ!==a?occ:null;E.pick=E.smash=!E.jack&&v.locked&&!mine(v);if(E.pick&&(E.pick=!!call(()=>G.shops?.hasTool?.('lockpick'))))E.smash=false; // lockpick: quiet and quicker, spent only when the lock opens
         E.dur=E.jack?.78:E.smash?.95:E.pick?.6:.06;E.open=true;
         if(v.controls&&E.seat===0&&E.jack){v.controls.throttle=0;v.controls.brake=1}if(E.jack)a.play('carjack',{loop:false,fade:.1,speed:1.25});else if(E.smash)a.play('Punch_Right',{loop:false,fade:.1,speed:1.1,upper:false});else if(E.pick){a.play('Interact',{loop:false,fade:.1,speed:1.6,upper:true});G.audio?.play?.('lockpick',{pos:v.pos,vol:.5})}if(!E.smash&&!E.pick){call(()=>v.setDoor?.(E.side,1));G.audio?.play?.('door_car',{pos:v.pos})}}

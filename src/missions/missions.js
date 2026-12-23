@@ -22,13 +22,16 @@ export default function create(G){
       if(failWait)failWait=null;hangup();const c=contacts.get(id);M.contact=c&&c.actor?{id:def.giver,actor:c.actor}:null;if(c){c.actor=null;dropContact(id)}
       for(const k of [...contacts.keys()])dropContact(k);
       run=new Run(G,M,def);if(o.data)run.data=o.data;M.active={id,title:def.title,phase:0};if(G.player.vehicle&&!def.inCar)G.player.exitVehicle?.({instant:true});
-      G.bus.emit('missionStart',{id,title:def.title});run.card=[def.title,CHAPTERS[def.chapter],'mission'];go(o.phase||0);return true},
+      G.bus.emit('missionStart',{id,title:def.title});run.card=[def.title,CHAPTERS[def.chapter],'mission'];if(def.chapter>=3)G.player.armor=Math.max(G.player.armor||0,50);go(o.phase||0);return true},
+    get ease(){return run&&eased.k===run.def.id+run.pi?eased.n:0},
     fail(reason='Mission abgebrochen'){if(run)M._failed(run,reason)},
     /** Force success (debug / tests). */
     complete(){if(run)pass(run)},
     abort(){if(!run&&!failWait)return;if(failWait){failWait=null;closeFail();return}const r=run;r.kill();r.cleanup();G.ui.closeDialog?.();G.ui.closeMenu?.();run=null;M.active=null;S().active=null;G.bus.emit('missionFail',{id:r.def.id,title:r.def.title,reason:'Abgebrochen',aborted:true});scan=0},
     retry(fromStart=false){const f=failWait;if(!f)return false;failWait=null;closeFail();run=f.run;M.active={id:run.def.id,title:run.def.title,phase:run.pi};G.ui.fade?.(false,.3);if(G.player.dead)try{G.player.respawn?.({x:run.snap.x,z:run.snap.z})}catch{}
-      if(fromStart&&run.first){run.snap=run.first;run.pi=0}run.restore();G.bus.emit('missionStart',{id:run.def.id,title:run.def.title,retry:true});go(run.pi);return true},
+      if(fromStart&&run.first){run.snap=run.first;run.pi=0}run.restore();G.bus.emit('missionStart',{id:run.def.id,title:run.def.title,retry:true});
+      // every failed attempt at the same checkpoint makes the next one a little kinder
+      const k=run.def.id+run.pi;eased=eased.k===k?{k,n:Math.min(3,eased.n+1)}:{k,n:1};G.player.armor=Math.max(G.player.armor||0,Math.min(100,40*eased.n));go(run.pi);return true},
     _phase(r){M.active.phase=r.pi;if(r.pi===0&&!r.first)r.first=r.snap;S().active={id:r.def.id,phase:r.pi,data:r.snap.data};G.bus.emit('missionPhase',{id:r.def.id,phase:r.pi,name:r.def.phases[r.pi].id});if(r.pi>0&&r.attempts===0)G.state.save?.()},
     _failed(r,reason){if(r!==run||r.dead)return;r.kill();r.cleanup();run=null;M.active=null;M.lastFailed={id:r.def.id,phase:r.pi,reason};G.ui.closeDialog?.();G.ui.closeMenu?.();G.audio?.play?.('mission_fail');G.ui.banner?.('Gescheitert',reason,'fail');G.bus.emit('missionFail',{id:r.def.id,title:r.def.title,reason});
       failWait={run:r,reason,t:0,shown:false}},
@@ -47,6 +50,7 @@ export default function create(G){
       if(!run&&!failWait&&!pend)phone(dt)},
   };
 
+  let eased={k:'',n:0};
   async function go(i){const r=run;const tok=r.snap&&r.attempts;try{await r.play(i);if(r===run&&!r.dead)pass(r)}catch(e){if(e!==CANCEL){console.error('[missions]',e);G.errors.push('missions: '+(e.stack||e));if(r===run&&!r.dead)M._failed(r,'Etwas ist schiefgelaufen')}}}
 
   function pass(r){const d=r.def,D=G.state.d,rw={...(d.reward||{}),...(r.data.reward||{})};r.kill();r.cleanup(true);run=null;M.active=null;M.lastFailed=null;if(!done(d.id))S().done.push(d.id);S().active=null;

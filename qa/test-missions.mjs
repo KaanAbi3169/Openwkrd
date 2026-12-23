@@ -1,5 +1,5 @@
 // Autopilot: plays every story mission by satisfying each step in the world, fails + retries every phase once, checks clean-up and rewards.
-// usage: node qa/test-missions.mjs [id,id,...] [nofail]
+// usage: node qa/test-missions.mjs [id,id,...] [nofail] [pick=1] [resume]
 import {launch} from './lib.mjs';
 const only=(process.argv[2]||'').split(',').filter(x=>/^m\d/.test(x)),nofail=process.argv.includes('nofail');
 const g=await launch({q:'autodialog=1&nostory=1'});let bad=0;const t0=Date.now();
@@ -30,5 +30,8 @@ const ids=await g.ev(()=>__G.missions.list.map(m=>m.id));const res=[];
 for(const id of ids){if(only.length&&!only.includes(id))continue;const r=await g.ev(([i,f,p])=>play(i,f,p),[id,!nofail,+(process.argv.find(a=>a.startsWith('pick='))||'pick=0').slice(5)]);res.push(r);
   const leak=r.ok&&(r.c1.act||r.c1.veh||r.c1.lock!==r.c0.lock||r.c1.marks>r.c0.marks||r.c1.inter>r.c0.inter||r.c1.inv||!r.c1.ctl||r.c1.bars);const f=!r.ok||r.paid<r.want||r.log.some(l=>!/:Test$/.test(l))||r.errs?.length||leak;if(f)bad++;
   console.log((f?'FAIL ':'ok   ')+id+' '+r.title+'  $'+r.paid+' ticks '+r.n+(f?'\n   '+JSON.stringify({err:r.err,log:r.log?.slice(0,9),st:r.st,errs:r.errs?.slice(0,4),c0:r.c0,c1:r.c1}):''))}
+// resume from a save: restart every checkpoint with the stored data only
+if(process.argv.includes('resume'))for(const id of ids){if(only.length&&!only.includes(id))continue;const r=await g.ev(async id=>{const G=__G,M=G.missions,out=[],snaps=[];const off=G.bus.on('missionPhase',e=>{if(e.id===id&&e.phase>0)snaps[e.phase]=JSON.stringify(G.state.d.missions.active)});await play(id,false,0);off();const n=M.list.find(m=>m.id===id).phases;
+  for(const j of snaps){if(!j)continue;const a=JSON.parse(j),e0=G.errors.length;G.player.teleport(0,0,0);if(!M.start(id,{force:true,phase:a.phase,data:a.data})){out.push(a.phase+': refused');continue}for(let i=0;i<14||i<70&&M.run&&!M.run.steps.size;i++){G.player.health=100;G.player.invulnerable=true;G.sim(.34);await new Promise(r=>setTimeout(r,0))}const run=M.run;if(!run&&!M.lastFailed&&G.errors.length===e0){}else if(run&&run.pi===a.phase&&!run.steps.size&&!run.cine&&run.t>20&&!run.objText)out.push(a.phase+': no goal');if(G.errors.length>e0)out.push(a.phase+': '+G.errors[e0].slice(0,220));G.player.invulnerable=false;if(M.active)M.abort();M.flush();if(G.interiors.current)G.interiors.exit({instant:true});G.sim(.3)}return{n:snaps.filter(Boolean).length,out}},id);if(r.out.length)bad++;console.log((r.out.length?'FAIL ':'ok   ')+'resume '+id+' '+r.n+' checkpoints '+r.out.join(' | '))}
 const all=await g.ev(()=>__G.errors.slice(0,8).map(e=>e.slice(0,300)));if(all.length)console.log('G.errors',all);
 console.log(bad?bad+' FAILED':'ALL PASSED',Date.now()-t0+'ms');g.logs.filter(l=>!/404/.test(l)).slice(0,8).forEach(l=>console.log(l.slice(0,300)));await g.close();process.exit(bad?1:0);

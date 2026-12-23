@@ -20,7 +20,7 @@ export default function create(G){
     const D=DOORS[s.door],R=.45,add=(lx,lz,hx,hz,y0,y1,tag='building')=>col({x:b.x+lx*cs+lz*sn,z:b.z-lx*sn+lz*cs,hx:sn?hz:hx,hz:sn?hx:hz,y0:b.y+y0,y1:b.y+y1,tag,data:b});
     s.vols.forEach((v,i)=>{if(i||v.gar){add(v.x,v.z,v.w/2,v.d/2,i&&!v.gar?v.y0:lo-3,v.y1);return}
       add(v.x,v.z-R/2,v.w/2,v.d/2-R/2,lo-3,v.y1);const x0=v.x-v.w/2,x1=v.x+v.w/2,z=v.d/2-R/2;for(const[a,e]of[[x0,-D.w/2],[D.w/2,x1]])if(e-a>.05)add((a+e)/2,z,(e-a)/2,R/2,lo-3,v.y1)});
-    if(s.st==='varro')add(0,0,b.w*.36,b.w*.36,s.vols[0].y1,b.h);
+    if(s.st==='varro'){add(0,0,b.w*.36,b.w*.36,s.vols[0].y1,b.h-.9);const D=14;add(0,0,D,D,b.h-.9,b.h);add(0,0,4.6,4.6,b.h,b.h+9,'crown');for(const e of[-D+.12,D-.12]){add(0,e,D,.12,b.h,b.h+1.1,'rail');add(e,0,.12,D,b.h,b.h+1.1,'rail')}}
     const loc=(x,z)=>[b.door.x+x*cs+z*sn,b.door.z-x*sn+z*cs];
     yardBoxes(b,s,(x,z,hx,hz,h,tag,top)=>{const[X,Z]=loc(x,z),y=ht(X,Z);col({x:X,z:Z,hx:sn?hz:hx,hz:sn?hx:hz,y0:y-2.5,y1:h===null?b.y+top:y+h,tag,data:b})},(x,z)=>{const[X,Z]=loc(x,z);return ht(X,Z)-b.y});
     G.interact.add({x:b.door.x+sn*.8,y:b.door.y,z:b.door.z+cs*.8,r:1.9,building:b,label:`${b.name||LABEL[b.kind]||'Gebäude'} betreten`,fn:()=>{api.openDoor(b.id);G.interiors&&G.interiors.enter&&G.interiors.enter(b)},when:()=>!(G.interiors&&G.interiors.current)});

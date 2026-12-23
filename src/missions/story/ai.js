@@ -16,6 +16,21 @@ export function roadRoute(G,x0,z0,x1,z1){
     if(i<seg.length&&s.l>70){const n=Math.floor(s.l/45);for(let k=1;k<n;k++){const t=k/n*s.l;out.push({x:q.x+s.dx*t-s.dz*s.o,z:q.z+s.dz*t+s.dx*s.o})}}}
   return out}
 
+/* ---------- indoor navigation: one flood fill from a target, shared by everybody walking towards it ---------- */
+const STEP=.4,N8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],FP=new THREE.Vector3();
+/** Every spot that can be walked to from `o` (stairs included). cells: key -> {x,z,y,next}; next leads back towards o. */
+/** Doors open by themselves for anyone walking up: treat unlocked ones as passages. */
+const unlocked=G=>(G.interiors?.current?.doors||[]).filter(d=>d.col&&!d.locked&&d.style!=='vault');
+export function flood(G,o,max=7000){const D=unlocked(G);for(const d of D)d.solid(false);try{return fill(G,o,max)}finally{for(const d of D)d.solid(true)}}
+function fill(G,o,max){const C=G.collision,key=(i,j,y)=>(i+500)*100003+(j+500)*61+Math.round(y/2.4),y0=C.floorAt(o.x,o.z,(o.y??0)+.6),a={i:0,j:0,x:o.x,z:o.z,y:y0,next:null},cells=new Map([[key(0,0,y0),a]]),q=[a];
+  for(let h=0;h<q.length&&q.length<max;h++){const c=q[h];for(const [di,dj] of N8){const i=c.i+di,j=c.j+dj,x=o.x+i*STEP,z=o.z+j*STEP,y=C.floorAt(x,z,c.y+.5);if(y<c.y-.7)continue;const k=key(i,j,y);if(cells.has(k))continue;FP.set(x,y+.05,z);C.resolveCircle(FP,.27,1.6,.42);if(Math.hypot(FP.x-x,FP.z-z)>.08)continue;const n={i,j,x,z,y,next:c};cells.set(k,n);q.push(n)}}
+  return{o:{x:o.x,z:o.z,y:y0},list:q,key,cells,
+    /** closest reachable cell to p, or null when nothing is within r */
+    near(p,r=1){let b=null,d=r;const i0=Math.round((p.x-o.x)/STEP),j0=Math.round((p.z-o.z)/STEP),m=Math.ceil(r/STEP);for(let i=-m;i<=m;i++)for(let j=-m;j<=m;j++){const c=cells.get(key(i0+i,j0+j,p.y??y0));if(!c||Math.abs(c.y-(p.y??y0))>1.3)continue;const e=Math.hypot(c.x-p.x,c.z-p.z);if(e<d){d=e;b=c}}return b}}}
+let field=null,fieldT=-9;
+/** Next point for someone indoors on the way to `to` (usually the player). */
+function indoorStep(G,from,to){if(!field||G.time<fieldT||G.time-fieldT>.9&&Math.hypot(field.o.x-to.x,field.o.z-to.z)+Math.abs(field.o.y-(to.y??0))>.9){field=flood(G,to);fieldT=G.time}let c=field.near(from,1.1);if(!c)return null;for(let k=0;k<3&&c.next;k++)c=c.next;return c}
+
 /** Drives vehicle v. mode 'route' (list of points, finishes) or 'chase' (follows an actor/vehicle). Never gets stuck for good: reverses, then re-seats itself on the road. */
 export class Driver{
   constructor(G,v,o={}){this.G=G;this.v=v;this.o=o;this.speed=o.speed||14;this.pts=o.pts||[];this.i=0;this.done=false;this.stuck=0;this.rev=0;this.side=1;this.repath=0;this.mult=1;this.stop=false;this.jumps=0;this.lx=v.pos.x;this.lz=v.pos.z;this.lt=0}
@@ -41,6 +56,9 @@ export class Driver{
 }
 export function place(G,v,x,z,yaw){v.pos.x=x;v.pos.z=z;v.pos.y=Math.max(G.collision.groundAt(x,z),v.model==='boat'?G.city.SEA:-1e9)+.05;v.yaw=yaw;v.vel&&v.vel.set&&v.vel.set(0,0,0);v.speed=0;if('pitch'in v&&typeof v.pitch==='number')v.pitch=0;if('roll'in v&&typeof v.roll==='number')v.roll=0;v.object&&v.object.position.copy(v.pos)}
 
+const brawl={by:null,t:0},guns=new Map();
+/** At most two enemies shoot at the player at once, the others wait for a gap. Returns the number of active shooters, 0 = hold fire. */
+function slot(G,a){let n=0;for(const [k,t] of guns)if(k.dead||k.removed||G.time-t>1.3||t>G.time)guns.delete(k);else if(k!==a)n++;if(n>=2&&!guns.has(a))return 0;guns.set(a,G.time);return n+1}
 const RANGE={fists:1.5,knife:1.6,bat:1.9,shotgun:9,sawed:8,sniper:45,rifle:20,rifle2:20};
 const CAD={pistol:.62,pistol2:.6,revolver:.95,smg:.16,smg2:.15,rifle:.2,rifle2:.2,shotgun:1.25,sawed:1.2,sniper:2.4};
 
@@ -65,13 +83,16 @@ export class Fighter{
     const yaw=Math.atan2(tp.x-a.pos.x,tp.z-a.pos.z);
     if(o.leash&&this.home===undefined)this.home={x:a.pos.x,z:a.pos.z};
     if(this.stuck>7&&d>25){this.stuck=0;const s=G.city.sidewalkNear(tp.x,tp.z,16,30);if(s&&tp.x<2000&&!G.interiors?.current){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.floorAt(s.x,s.z,a.pos.y+3)}}
-    if(d>want||!this.los){a.aiming=!melee&&this.los&&d<R*1.6;if(a.aiming)a.aimAt?.(tp);this.walk(a,tp.x,tp.z,melee?5.2:d>R*1.4||!this.los?4.6:2.4,dt)}
+    if(d>want||!this.los){a.aiming=!melee&&this.los&&d<R*1.6;if(a.aiming)a.aimAt?.(tp);const nx=!this.los&&a.pos.x>2000&&indoorStep(G,a.pos,tp)||tp;this.walk(a,nx.x,nx.z,melee?5.2:d>R*1.4||!this.los?4.6:2.4,dt)}
     else if(melee){a.move(0,0);a.face(yaw)}
     else{a.aiming=true;const st=Math.sin(G.time*.7+(a.id*13%7||0))>.2?this.side*1.3:0;a.move(-Math.cos(yaw)*st,Math.sin(yaw)*st);a.face(yaw)}
     this.fireT-=dt;if(this.fireT>0)return;
-    if(melee){if(d<R+.5){G.combat.melee?G.combat.melee(a):G.combat.damage(t,6,{by:a,type:'melee'});this.fireT=.95+Math.random()*.7}else this.fireT=.1;return}
+    if(melee){const pl=t===G.player;
+      // a brawl is a queue, not a pile-on: only one attacker swings at the player at a time
+      if(pl&&d<R+.5&&brawl.by!==a&&G.time<brawl.t&&G.time>brawl.t-3){this.fireT=.12;return}if(pl&&d<R+.5){brawl.by=a;brawl.t=G.time+1.35}
+      if(d<R+.5){G.combat.melee?G.combat.melee(a):G.combat.damage(t,6,{by:a,type:'melee'});this.fireT=.95+Math.random()*.7}else this.fireT=.1;return}
     if(!this.los||d>R*1.9){this.fireT=.2;return}
-    a.aiming=true;a.face(yaw);const acc=o.acc??.5,mv=Math.hypot(t.vel?.x||0,t.vel?.z||0),err=(1.25-acc)*(d*.045+.12)*(1+mv*.08);
+    const crowd=t===G.player?slot(G,a):1;a.aiming=true;a.face(yaw);if(!crowd){this.fireT=.25;return}const acc=o.acc??.5,mv=Math.hypot(t.vel?.x||0,t.vel?.z||0),err=(1.25-acc)*(d*.045+.12)*(1+mv*.08)*(1+.25*(crowd-1))*(a._foe?(t===G.player?1:1.7)*(1+.3*(G.missions?.ease||0)):1); // people you protect are not picked off in seconds
     P.set(tp.x+(Math.random()-.5)*2*err,(t.vehicle?tp.y+.9:tp.y+1.15)+(Math.random()-.5)*err,tp.z+(Math.random()-.5)*2*err);
     try{G.combat.fire(a,P)}catch(e){}const cad=CAD[w]||.5;if(cad<.3){if(++this.burst>=4+(a.id*31%3||0)){this.burst=0;this.fireT=1.1+Math.random()*.9}else this.fireT=cad}else this.fireT=cad*(1.25+Math.random()*.9)}
   idle(a,dt){const p=this.o.patrol;if(this.baseYaw===null)this.baseYaw=a.yaw;if(!p||!p.length){a.move(0,0);if(this.o.see)a.face(this.baseYaw+Math.sin(this.G.time*.45+(a.id*3.7%6||0))*.8);return}

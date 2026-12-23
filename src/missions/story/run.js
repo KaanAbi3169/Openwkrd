@@ -1,7 +1,7 @@
 // One attempt at a mission. Offers awaitable steps (goto, eliminate, tail, race …). Everything spawned through it is removed again.
 // Scripts are plain async functions; every await goes through until(), which is driven by game time and rejects when the attempt ends.
 import * as THREE from 'three';
-import {Driver,Fighter,Follower,Runner,roadRoute,place,flat} from './ai.js';
+import {flood,Driver,Fighter,Follower,Runner,roadRoute,place,flat} from './ai.js';
 import {line,CAST} from './cast.js';
 import {clamp,wrap} from '../../core/util.js';
 export const CANCEL=Symbol('mission-cancel');
@@ -75,17 +75,23 @@ export class Run{
   /** Pavement route of n corners leading away from the player. */
   flee(p,n=8){const C=this.G.city,o=[];let c=C.nearestNode(p.x,p.z),prev=null;const q0=this.G.player.pos;for(let i=0;i<n;i++){o.push({x:c.x+c.hw+2.2,z:c.z+c.hd+2.2});let b=null,bs=-1e9;for(const ei of c.edges){const e=C.edges[ei],k=C.nodes[C.other(e,c.id)];if(k===prev||e.bridge)continue;const s=flat(k,q0)+((k.id*37+i*53)%60);if(s>bs){bs=s;b=k}}if(!b)break;prev=c;c=b}return o}
   parking(x,z,n=0){const l=this._pk||(this._pk=[]);const s=this.G.city.parking.map(p=>[Math.hypot(p.x-x,p.z-z),p]).sort((a,b)=>a[0]-b[0]);return s[n]?s[n][1]:this.road(x,z)}
+  /** Parking bay by a place for a car the player picks up: standing in a lane, it would be boxed in by queueing traffic. */
+  kerb(x,z,max=45){const own=[...this.ents].filter(e=>e._isVeh);let b=null,d=max;for(const p of this.G.city.parking){const q=Math.hypot(p.x-x,p.z-z);if(q<d&&!own.some(v=>flat(v.pos,p)<8)){d=q;b=p}}return b||this.road(x,z)}
   walkway(x,z,a=10,b=25){return this.G.city.sidewalkNear(x,z,a,b)||{x,z}}
   free(p,r=.5){const q={x:p.x,y:(p.y??this.G.collision.groundAt(p.x,p.z))+.1,z:p.z};this.G.collision.resolveCircle(q,r);return{x:q.x,z:q.z,yaw:p.yaw||0}}
   ring(p,n,r,a0=0){const o=[];for(let i=0;i<n;i++){const a=a0+i/n*Math.PI*2;o.push(this.free({x:p.x+Math.sin(a)*r,z:p.z+Math.cos(a)*r,yaw:a+Math.PI}))}return o}
   /** Nearest ordinary building to (x,z) matching f. */
   bld(x,z,f){let b=null,d=1e9;for(const q of this.G.city.buildings){if(f&&!f(q))continue;const e=Math.hypot(q.x-x,q.z-z);if(e<d){d=e;b=q}}return b}
   /** Standable roof point of building b, offset in metres. */
-  roof(b,ox=0,oz=0){const x=b.x+ox,z=b.z+oz;return{x,z,y:this.G.collision.floorAt(x,z),yaw:0,exact:true}}
+  /** Topmost level of a building: towers with setbacks are narrower up there than at street level, the Varro Tower's terrace is wider. */
+  _top(b){if(b._top)return b._top;let t={x:b.x,z:b.z,hx:b.hx,hz:b.hz},y=-1;this.G.collision.query(b.x,b.z,1,q=>{if(q.tag==='building'&&q.y1>y&&Math.abs(q.x-b.x)<b.hx&&Math.abs(q.z-b.z)<b.hz&&q.hx>2&&q.hz>2){y=q.y1;t=q}});const k=(a,c)=>Math.max(.2,Math.min(a>c+1?3:1,(a-1.3)/Math.max(1,c-3)));return b._top={x:t.x,z:t.z,kx:k(t.hx,b.hx),kz:k(t.hz,b.hz)}}
+  /** Point on the roof; ox/oz are offsets for the ground floor's size and shrink with the top level. */
+  roof(b,ox=0,oz=0){const t=this._top(b),x=t.x+ox*t.kx,z=t.z+oz*t.kz;return{x,z,y:this.G.collision.floorAt(x,z),yaw:0,exact:true}}
   /** Camera anchor: metres above the roof of b (absolute y, for cam()). */
-  roof3(b,ox,oz,h){return{x:b.x+ox,z:b.z+oz,y:b.y+b.h+h,h:0}}
+  roof3(b,ox,oz,h){const t=this._top(b);return{x:t.x+ox*t.kx,z:t.z+oz*t.kz,y:b.y+b.h+h,h:0}}
   /** Up to n free spots inside the current interior, far ones first. */
   indoor(n){const c=this.G.interiors?.current,p=this.G.player.pos,L=[];const put=q=>{if(finite(q)&&q.x>2000&&!L.some(o=>flat(o,q)<1.2))L.push({x:q.x,z:q.z,y:q.y??p.y,yaw:q.yaw||0,exact:false})};for(const k in c?.points||{}){if(k==='exit')continue;const q=c.points[k];Array.isArray(q)?q.forEach(put):put(q)}
+    {const F=flood(this.G,p);for(let i=L.length;i--;){const c=F.near(L[i],1.4);if(c){L[i].x=c.x;L[i].z=c.z}else L.splice(i,1)}} // never put anybody into a room without a way in
     L.sort((a,b)=>flat(b,p)-flat(a,p));const o=L.filter(q=>flat(q,p)>3.5).slice(0,n);for(let i=0;o.length<n&&i<40;i++){const a=i*2.4,r=3.5+(i%4),q={x:p.x+Math.sin(a)*r,y:p.y+.1,z:p.z+Math.cos(a)*r};if(this.G.collision.clear(p,q))o.push({x:q.x,z:q.z,y:p.y,yaw:a+Math.PI})}return o}
   /** No police interest (remote places, bribed precinct) for the rest of the phase. */
   quiet(){this.loop(()=>{const q=this.G.police;if(q&&(q.stars>0||q.heat>0))q.clear?.()})}
@@ -179,9 +185,9 @@ export class Run{
   /** Get into a specific vehicle. */
   async getIn(v,text,o={}){const G=this.G;if(text)this.obj(text);if(o.force)v._force=true;this._board(v);const m=this.mark(v.pos,{color:BLUE,label:o.label||'Einsteigen',r:2.2,world:o.world??true});const end=this._step({type:'getIn',v});let last=0;await this.until(()=>{if(this.t-last>.25){last=this.t;this.move(m,v.pos)}return G.player.vehicle===v});this.unmark(m);end()}
   /** Fail when the vehicle is destroyed / the actor dies / is lost. */
-  protect(e,why){return this.guard(()=>{if(e._isVeh)return(e.wrecked||e.health<=0||!this.G.vehicles.list.includes(e))&&why;return(e.dead||!this.G.actors.list.includes(e))&&why})}
+  protect(e,why){e.guarded=true;return this.guard(()=>{if(e._isVeh)return(e.wrecked||e.health<=0||!this.G.vehicles.list.includes(e))&&why;return(e.dead||!this.G.actors.list.includes(e))&&why})}
   /** Fail if vehicle condition drops below pct. Shows the condition as a bar. */
-  fragile(v,pct,label='Zustand'){let s=-1;const max=v.maxHealth||1000;return this.guard(()=>{const h=clamp(v.health/max);const q=Math.round(clamp((h-pct)/(1-pct))*20);if(q!==s){s=q;this.G.ui.progress?.(label,q/20)}if(v.wrecked||h<=pct)return'Zu stark beschädigt'})}
+  fragile(v,pct,label='Zustand'){let s=-1;v.guarded=true;const max=v.maxHealth||1000;return this.guard(()=>{const h=clamp(v.health/max);const q=Math.round(clamp((h-pct)/(1-pct))*20);if(q!==s){s=q;this.G.ui.progress?.(label,q/20)}if(v.wrecked||h<=pct)return'Zu stark beschädigt'})}
   async enter(b,text){const G=this.G,I=G.interiors;const is=()=>{const c=I?.current;return c&&((c.building||c)===b||(c.building||c).id===b.id)};if(is())return I.current;const p=this.door(b,1);this.obj(text||b.name+' betreten.');const m=this.mark(p,{r:1.4});const end=this._step({type:'enter',b});let w=0,tried=0;
     await this.until(dt=>{if(is())return true;if(!G.player.vehicle&&this.dist(p)<2.2){w+=dt;if(w>7&&!tried){tried=1;try{Promise.resolve(I?.enter?.(b)).catch(()=>{})}catch{}}if(w>14)return true}else{w=0;tried=0}return false});this.unmark(m);end();await this.wait(.6);return I?.current}
   async leave(text='Geh wieder raus.'){const G=this.G;if(!G.interiors?.current)return;this.obj(text);const end=this._step({type:'leave'});await this.until(()=>!G.interiors.current);end();await this.wait(.3)}
@@ -193,7 +199,9 @@ export class Run{
     G.interact.remove(s.id);this.points.delete(s.id);if(o.hold)G.ui.progress?.(null,null);this.unmark(m);end()}
   /** Kill or knock out all targets. */
   async eliminate(list,text,o={}){const G=this.G;const all=[...list];const ms=new Map();for(const a of all)ms.set(a,this.mark(a.pos,{color:RED,world:false,label:'',route:false}));const end=this._step({type:'eliminate',list:all});let n=-1,lt=0,far=0;
-    await this.until(dt=>{let left=0,near=1e9;const upd=this.t-lt>.2;if(upd)lt=this.t;for(const a of all){const gone=a._isVeh?(a.wrecked||a.health<=0||!G.vehicles.list.includes(a)):(a.dead||!G.actors.list.includes(a)||a.pos.y<-25);if(gone){if(ms.has(a)){this.unmark(ms.get(a));ms.delete(a)}continue}left++;const d=this.dist(a.pos);if(d<near)near=d;if(upd)this.move(ms.get(a),a.pos)}
+    await this.until(dt=>{let left=0,near=1e9;const upd=this.t-lt>.2;if(upd)lt=this.t;for(const a of all){
+      if(upd&&!a._isVeh&&!a.dead&&!a.vehicle&&a.pos.x<2000&&a.pos.y<G.city.SEA+.2&&G.player.pos.x<2000){a._wet=(a._wet||0)+1;if(a._wet>15){a._wet=0;const s=G.city.sidewalkNear(G.player.pos.x,G.player.pos.z,14,30);if(s){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.groundAt(s.x,s.z)+.1}}} /* fell into the river: back ashore */
+      const gone=a._isVeh?(a.wrecked||a.health<=0||!G.vehicles.list.includes(a)):(a.dead||!G.actors.list.includes(a)||a.pos.y<-25);if(gone){if(ms.has(a)){this.unmark(ms.get(a));ms.delete(a)}continue}left++;const d=this.dist(a.pos);if(d<near)near=d;if(upd)this.move(ms.get(a),a.pos)}
       if(left!==n){n=left;far=0;if(text)this.obj(text+(all.length>1?' ('+(all.length-left)+'/'+all.length+')':''))}
       // nobody reachable for a long time -> bring the rest back into play
       if(near>95&&!o.noPull){far+=dt;if(far>45){far=0;for(const a of all)if(!a._isVeh&&!a.dead&&!a.vehicle){const s=G.city.sidewalkNear(G.player.pos.x,G.player.pos.z,22,38);if(s&&G.player.pos.x<2000){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.groundAt(s.x,s.z)+.2}}}}else far=0;
@@ -221,7 +229,8 @@ export class Run{
   async footChase(a,pts,text,o={}){const G=this.G;a.brain=new Runner(G,pts,o);const m=this.mark(a.pos,{color:RED,world:false,label:'Ziel'});this.obj(text);let last=0,lost=0;const end=this._step({type:'footChase',a});
     const r=await this.until(dt=>{const d=this.dist(a.pos);if(this.t-last>.2){last=this.t;this.move(m,a.pos)}if(a.dead||a.downUntil>G.time)return'down';if(d<1.9)return'caught';if(a.brain.arrived){this.fail('Entwischt');return false}if(d>75)lost+=dt;else lost=0;if(lost>8){this.fail('Entwischt');return false}return false});this.unmark(m);end();a.brain=null;a.move?.(0,0);return r}
   /** Escape the police. */
-  async loseCops(text='Häng die Polizei ab.',o={}){const G=this.G;if(o.stars)G.police.setStars?.(Math.max(G.police.stars||0,o.stars));if(!(G.police.stars>0))return;this.obj(text);const end=this._step({type:'cops'});const e=this.t+300;await this.until(()=>!(G.police.stars>0)||this.t>e);if(G.police.stars>0)G.police.clear?.();end()}
+  async loseCops(text='Häng die Polizei ab.',o={}){const G=this.G;if(o.stars)G.police.setStars?.(Math.max(G.police.stars||0,o.stars));if(!(G.police.stars>0))return;this.obj(text);const end=this._step({type:'cops'});// a long chase wears the police down: no endless hunt because every stolen car adds stars
+    let next=this.t+110-20*(G.missions?.ease||0);const e=this.t+300;await this.until(()=>{if(this.t>next&&G.police.stars>0){next=this.t+28;const n=G.police.stars-1;if(n)G.police.setStars(n,{reason:'evade'});else G.police.clear?.();this.toast(n?'Der Funk verliert deine Spur.':'Abgehängt!',{kind:'good'})}return!(G.police.stars>0)||this.t>e});if(G.police.stars>0)G.police.clear?.();end()}
   /** Outrun mission pursuers (crewCar units): dead, wrecked or left behind. */
   async shake(units,text='Schüttle die Verfolger ab.',o={}){const G=this.G;const L=units.map(u=>({u,m:this.mark(u.v.pos,{color:RED,world:false,route:false}),far:0}));let n=-1,last=0;const t0=this.t;const end=this._step({type:'shake',units});
     await this.until(dt=>{let left=0;const up=this.t-last>.2;if(up)last=this.t;for(const l of L){if(l.done)continue;const u=l.u;const dead=u.v.wrecked||u.v.health<250||u.crew.every(c=>c.dead);if(this.dist(u.v.pos)>(o.dist||85))l.far+=dt;else l.far=0;if(dead||l.far>5||this.t-t0>(o.max||110)){l.done=true;u.d.stop=true;u.lost=true;this.drivers.delete(u.d);u.v.controls&&(u.v.controls.throttle=0);this.unmark(l.m);continue}left++;if(up)this.move(l.m,u.v.pos)}if(left!==n){n=left;this.obj(text+(L.length>1?' ('+(L.length-left)+'/'+L.length+')':''))}return!left});end()}
@@ -240,7 +249,9 @@ export class Run{
   burst(p,size=3){this.G.fx.explosion?.(this.p3(p,.8),size);this.sfx('explosion',{pos:this.p3(p)});this.G.camera.shake?.(.5)}
   /** Hand over to the heist module and wait for its result. Falls back to a compact robbery when it is unavailable. */
   async heist(id,text){const G=this.G,H=G.heists;const b=G.city.buildings[id];this.obj(text||'Zieh das Ding durch.');let ok=null;const n0=G.state.d.stats.heists;const yes=()=>{ok=true},no=e=>{ok=ok||(e&&e.reason?String(e.reason):'Der Überfall ist gescheitert')};for(const e of ['heistPass','heistDone','heistComplete','heistSuccess'])this.on(e,yes);for(const e of ['heistFail','heistFailed','heistAbort'])this.on(e,no);
-    this.inHeist=true;let r;try{r=H?.start?.(id,{mission:this.def.id})}catch(e){console.warn(e)}const end=this._step({type:'heist',b});await this.wait(1.5);
+    this.inHeist=true;let r;try{r=H?.start?.(id,{mission:this.def.id})}catch(e){console.warn(e)}
+    this.offs.push(()=>{if(this.inHeist&&H?.active){this.inHeist=false;try{H.abort()}catch(e){console.warn(e)}}}); /* mission over: the raid must not stay open and block everything else */
+    const end=this._step({type:'heist',b});await this.wait(1.5);
     if(!H?.active&&ok===null&&!(r&&r.then)){ // no heist module: simple stand-alone version
       this.inHeist=false;await this.enter(b,b.name+' überfallen.');G.police.crime?.('bank_robbery',{pos:G.player.pos});await this.use(this.point('vault')||this.point('counter')||{...G.player.pos},'Geld einpacken',{hold:12,text:'Pack ein, was reinpasst.'});await this.leave('Raus hier!');await this.loseCops(undefined,{stars:3});ok=true}
     else{let idle=0;await this.until(dt=>{if(G.state.d.stats.heists>n0)ok=ok||true;if(ok!==null)return true;if(!H.active){idle+=dt;if(idle>4){ok='Der Überfall ist gescheitert';return true}}else idle=0;return false})}

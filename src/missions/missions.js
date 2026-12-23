@@ -67,7 +67,7 @@ export default function create(G){
 
   /* ---------- contact markers in the world ---------- */
   const spot=m=>{const r=spot.r||(spot.r=new Run(G,M,STORY[0]));return m.at?m.at(r):r.home(m.giver)};
-  function addContact(m){const p=spot(m),c=CAST[m.giver];const lab=()=>(G.police?.stars>0?'Erst die Polizei abhängen':'Mit '+c.name+' reden');const use=()=>{if(G.police?.stars>0){G.ui.toast?.('Mit Blaulicht im Rücken redet hier keiner mit dir.');G.audio?.play?.('ui_error');return}M.start(m.id)};const base={x:p.x,z:p.z,r:2.6,fn:use,label:lab,when:()=>!run&&!failWait};
+  function addContact(m){const p=spot(m),c=CAST[m.giver];const lab=()=>(G.police?.stars>0?'Erst die Polizei abhängen':'Mit '+c.name+' reden');const use=()=>{if(G.police?.stars>0){G.ui.toast?.('Mit Blaulicht im Rücken redet hier keiner mit dir.');G.audio?.play?.('ui_error');return}M.start(m.id)};const base={prio:true,x:p.x,z:p.z,r:2.6,fn:use,label:lab,when:()=>!run&&!failWait};
     contacts.set(m.id,{m,p,actor:null,mark:G.ui.marker?.({x:p.x,y:G.collision.groundAt(p.x,p.z),z:p.z,color:c.color,label:c.name+': '+m.title,mission:m.id,blip:c.blip||'flag',edge:true,world:true,r:1.5}),ids:[G.interact.add({...base}),G.interact.add({...base,r:6,vehicle:true})]})}
   function dropContact(id){const c=contacts.get(id);if(!c)return;contacts.delete(id);G.ui.removeMarker?.(c.mark);for(const i of c.ids)G.interact.remove(i);if(c.actor)G.actors.remove(c.actor)}
   function sweep(){const p=G.player?.pos;if(!p)return;

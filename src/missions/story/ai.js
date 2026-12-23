@@ -115,6 +115,6 @@ export class Follower{
 export class Runner{
   constructor(G,pts,o={}){this.G=G;this.pts=pts;this.i=0;this.o=o;this.f=new Fighter(G);this.arrived=false;this.wind=1}
   update(a,dt){if(a.dead||a.downUntil>this.G.time)return;const q=this.pts[this.i];if(!q){this.arrived=true;a.move(0,0);return}
-    const d=flat(a.pos,this.G.player.pos);this.wind=Math.max(.72,this.wind-dt*.006);const sp=(d>26?3.4:this.o.speed||5)*this.wind;if(this.f.walk(a,q.x,q.z,sp,dt)<1.6||this.f.stuck>6){this.f.stuck=0;this.i++}}
+    const d=flat(a.pos,this.G.player.pos);this.wind=Math.max(.55,this.wind-dt*.013);const sp=(d>26?3.4:this.o.speed||5)*this.wind*(1-.09*(this.ease||0));if(this.f.walk(a,q.x,q.z,sp,dt)<1.6||this.f.stuck>6){this.f.stuck=0;this.i++}}
 }
 export {flat,A3,TAU};

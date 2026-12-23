@@ -212,21 +212,21 @@ export class Run{
   async collect(pts,text,o={}){const L=pts.map(p=>({p,mesh:this._case(p,o.color),m:this.mark(p,{r:o.r||1.2,color:o.color||GREEN,route:pts.length===1,world:o.world??false}),got:false}));const s={type:'collect',pts:L};const end=this._step(s);let n=-1;const G=this.G;
     await this.until(()=>{let left=0;const q=G.player.vehicle?G.player.vehicle.pos:G.player.pos;for(const l of L){if(l.got)continue;l.mesh.rotation.y=this.t*2;if(Math.hypot(q.x-l.p.x,q.z-l.p.z)<(o.r||1.6)&&Math.abs(q.y-(l.p.y??q.y))<4){l.got=true;this.dropMesh(l.mesh);this.unmark(l.m);this.sfx('pickup');o.on?.(l.p)}else left++}if(left!==n){n=left;this.obj(text+(L.length>1?' ('+(L.length-left)+'/'+L.length+')':''));if(L.length>1){const nx=L.filter(l=>!l.got).sort((a,b)=>this.dist(a.p)-this.dist(b.p))[0];G.ui.setRoute?.(nx?{x:nx.p.x,z:nx.p.z}:null)}}return!left});end()}
   /** Follow a driving vehicle unnoticed. unit from crewCar. */
-  async tail(u,text,o={}){const G=this.G,min=o.min||13,max=o.max||85;const m=this.mark(u.v.pos,{color:GOLD,world:false,route:false,label:'Ziel'});let heat=0,lost=0,last=0,warn=0;this.obj(text);const end=this._step({type:'tail',u,min,max});
+  async tail(u,text,o={}){const G=this.G,ez=G.missions?.ease||0,min=(o.min||13)-ez,max=(o.max||85)*(1+.25*ez);const m=this.mark(u.v.pos,{color:GOLD,world:false,route:false,label:'Ziel'});let heat=0,lost=0,last=0,warn=0;this.obj(text);const end=this._step({type:'tail',u,min,max});
     await this.until(dt=>{const d=this.dist(u.v.pos);if(this.t-last>.2){last=this.t;this.move(m,u.v.pos)}
-      u.d.mult=d>max*.7?.65:d>max*.45?.85:1;                       // the target dawdles when the player falls behind
+      u.d.mult=(d>max*.8?.4:d>max*.6?.65:d>max*.45?.85:1)*(1-.07*ez);                       // the target dawdles when the player falls behind
       if(d<min)heat+=dt*(G.input.is?.('horn')?3:1);else heat=Math.max(0,heat-dt*.5);if(d>max)lost+=dt;else lost=Math.max(0,lost-dt*2);
       if(d<min&&this.t-warn>4){warn=this.t;this.toast('Zu nah! Lass dich zurückfallen.',{kind:'warn'})}else if(d>max&&this.t-warn>4){warn=this.t;this.toast('Du verlierst den Wagen!',{kind:'warn'})}
-      G.ui.progress?.('Verdacht',clamp(heat/6));if(heat>6){this.fail('Du wurdest bemerkt');return false}if(lost>14){this.fail('Zielfahrzeug verloren');return false}if(u.v.wrecked){this.fail('Das Zielfahrzeug ist zerstört');return false}
+      G.ui.progress?.('Verdacht',clamp(heat/(6+2*ez)));if(heat>6+2*ez){this.fail('Du wurdest bemerkt');return false}if(lost>18){this.fail('Zielfahrzeug verloren');return false}if(u.v.wrecked){this.fail('Das Zielfahrzeug ist zerstört');return false}
       return u.d.done});G.ui.progress?.(null,null);this.unmark(m);end()}
   /** Chase and stop a vehicle: wreck it below pct or kill the driver. */
   async hunt(u,text,o={}){const G=this.G,m=this.mark(u.v.pos,{color:RED,world:false,label:'Ziel'}),max=u.v.maxHealth||1000;let lost=0,last=0,slow=0;this.obj(text);const end=this._step({type:'hunt',u});
     await this.until(dt=>{const d=this.dist(u.v.pos);if(this.t-last>.2){last=this.t;this.move(m,u.v.pos)}u.d.mult=d>130?.45:d>70?.7:d<18?1.12:1;if(u.d.done&&!u.d.o.target){const n=G.city.nodes[Math.floor(Math.random()*G.city.nodes.length)];u.d.to(n.x,n.z)}
-      if(d>(o.max||230))lost+=dt;else lost=0;if(lost>9){this.fail('Ziel verloren');return false}const h=clamp((u.v.health/max-(o.pct??.45))/(1-(o.pct??.45)));G.ui.progress?.(o.label||'Fluchtwagen',h);
+      if(d>(o.max||230)*(1+.25*(G.missions?.ease||0)))lost+=dt;else lost=0;if(lost>9){this.fail('Ziel verloren');return false}const h=clamp((u.v.health/max-(o.pct??.45))/(1-(o.pct??.45)));G.ui.progress?.(o.label||'Fluchtwagen',h);
       if(Math.abs(u.v.speed)<1.5&&d<9)slow+=dt;else slow=0;return h<=0||u.v.wrecked||u.crew[0]&&u.crew[0].dead||slow>2.5});
     G.ui.progress?.(null,null);u.d.stop=true;this.unmark(m);end()}
   /** Run after someone on foot. */
-  async footChase(a,pts,text,o={}){const G=this.G;a.brain=new Runner(G,pts,o);const m=this.mark(a.pos,{color:RED,world:false,label:'Ziel'});this.obj(text);let last=0,lost=0;const end=this._step({type:'footChase',a});
+  async footChase(a,pts,text,o={}){const G=this.G;a.brain=new Runner(G,pts,o);a.brain.ease=G.missions?.ease||0;const m=this.mark(a.pos,{color:RED,world:false,label:'Ziel'});this.obj(text);let last=0,lost=0;const end=this._step({type:'footChase',a});
     const r=await this.until(dt=>{const d=this.dist(a.pos);if(this.t-last>.2){last=this.t;this.move(m,a.pos)}if(a.dead||a.downUntil>G.time)return'down';if(d<1.9)return'caught';if(a.brain.arrived){this.fail('Entwischt');return false}if(d>75)lost+=dt;else lost=0;if(lost>8){this.fail('Entwischt');return false}return false});this.unmark(m);end();a.brain=null;a.move?.(0,0);return r}
   /** Escape the police. */
   async loseCops(text='Häng die Polizei ab.',o={}){const G=this.G;if(o.stars)G.police.setStars?.(Math.max(G.police.stars||0,o.stars));if(!(G.police.stars>0))return;this.obj(text);const end=this._step({type:'cops'});// a long chase wears the police down: no endless hunt because every stolen car adds stars

@@ -117,8 +117,12 @@ if(bL.x>.5&&!cut){
   if(dist<uNear*1.6&&rt<3.5){vec2 sz=bI.zw;float D=shop?3.2:office?4.5:3.4;vec2 pf=fract(guv);vec3 o=vec3(pf*sz,0.),d=vec3(-vt,vn);
    vec3 iv=1./(abs(d)+1e-4);float tx=shop?1e3:(d.x>0.?sz.x-o.x:o.x)*iv.x,tyy=(d.y>0.?sz.y-o.y:o.y)*iv.y,tz=D*iv.z,tm=min(min(tx,tyy),tz);vec3 h=o+d*tm;float dep=h.z/D;
 #ifdef WDET
-   if(pic){D=sz.x;tm=min(min((d.x>0.?sz.x-o.x:o.x)*iv.x,tyy),D*iv.z);h=o+d*tm;vec2 q=vec2(h.x/sz.x,h.y/sz.y)-.5;if(fract(cell.x*.5+floor(cell.y)*.5+sd*.5)>.4)q.x=-q.x;
-    float rm=shop||bL.x>36.5&&bL.x<37.5?(bRm>.5?bRm-1.:floor(fract(sd*.171)*6.)):office?10.+step(.72,h2):6.+floor(h1*3.99);room=textureGrad(uRoom,vec3(.5+q/(1.+h.z/D),rm),dx*.8,dy*.8).rgb*mix(1.05,.8,uNight);}
+   if(pic){D=sz.x;float v1=bh(cell*1.3+sd*2.7+4.),v2=bh(cell.yx*3.1+sd*1.9+17.);if(shop)D*=mix(.72,1.3,v1);   // neighbouring shop windows: other depth, crop and goods
+    tm=min(min((d.x>0.?sz.x-o.x:o.x)*iv.x,tyy),D*iv.z);h=o+d*tm;vec2 q=vec2(h.x/sz.x,h.y/sz.y)-.5;if(fract(cell.x*.5+floor(cell.y)*.5+sd*.5)>.4)q.x=-q.x;if(shop){float zm=mix(.8,1.,v2);q=q*zm+vec2((v1-.5)*(1.-zm),(zm-1.)*.35);}
+    float rm=shop||bL.x>36.5&&bL.x<37.5?(bRm>.5?bRm-1.:floor(fract(sd*.171)*6.)):office?10.+step(.72,h2):6.+floor(h1*3.99);float bl=rm>.5&&rm<1.5&&h.z<D-.01&&h.y>1.?18.:.8;room=textureGrad(uRoom,vec3(.5+q/(1.+h.z/D),rm),dx*bl,dy*bl).rgb*mix(1.05,.8,uNight);
+    if(shop){float mx=max(room.r,max(room.g,room.b)),mn=min(room.r,min(room.g,room.b)),sat=smoothstep(.25,.6,(mx-mn)/(mx+.02));float hue=(room.g-mn)/(mx-mn+.01);sat*=1.-step(room.g,room.r)*step(room.b,room.g)*smoothstep(.2,.32,hue)*(1.-smoothstep(.78,.9,hue));if(d.y<0.&&tyy<=tm+.001)sat=0.;   // wood and floors keep their colour
+     bool goods=rm<.5||rm>1.5&&rm<2.5||rm>4.5;
+     float an=(v2-.5)*(goods?4.4:.35)*sat,cs=cos(an),sn=sin(an);vec3 k=vec3(.57735);room=max(room*cs+cross(k,room)*sn+k*dot(k,room)*(1.-cs),0.);room*=mix(vec3(1.),mix(vec3(1.05,.96,.84),vec3(.86,.96,1.04),v1),.55*(1.-sat));}}
    else{
 #endif
    vec3 wc=shop?vec3(.78,.74,.68):mix(vec3(.8,.72,.6),mix(vec3(.55,.65,.6),vec3(.8,.55,.45),h1),h2*.7);

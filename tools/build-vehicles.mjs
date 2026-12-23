@@ -134,6 +134,22 @@ function screen(S,c,w,h,tilt,slot,tile){const cs=Math.cos(tilt),sn=Math.sin(tilt
  const B=[];for(let t=0;t<S.i.length;t+=3)B.push({T:[0,1,2].map(k=>({p:S.p.slice(S.i[t+k]*3,S.i[t+k]*3+3)}))});const vw=views(B.filter((t,i)=>S.s[S.i[i*3]]!==19),()=>false,9.6,.6),H=vw.ao(weld(S),0),[a,b]=H.bb(),L=thin(H,1800,.25);
  const wb=C.bb(),wc=[0,1,2].map(k=>f3((wb[0][k]+wb[1][k])/2));wc[2]=f3(wb[0][2]+.05);emit('car_boat',H);emit('car_boat_lo',L);emit('cab_boat',weld(C));
  meta.boat={min:a.map(f3),max:b.map(f3),wheelR:0,wheels:[],head:[.07,f3(lb[1]),f3(lb[2])],tail:[.03,...X([0,.2,-4.15]).slice(1).map(f3)],tris:H.i.length/3,lo:L.i.length/3,cab:{open:1,wheel:wc,axis:[0,0,-1],r:.3,eye:[wc[0],f3(wc[1]+.5),f3(wc[2]-.62)],look:.8,tris:C.i.length/3}}}
+/* bus and fire engine: their source has no interior. Dashboard, wheel, pedals and seats of the truck cabin, own floor, benches, grab poles and bulkhead */
+{const inBox=(id,a,b,slot=0)=>{const pr=cabDoc.getRoot().listNodes().find(n=>n.getName()==='cab_'+id).getMesh().listPrimitives()[0],A=k=>pr.getAttribute(k),I=pr.getIndices().getArray(),o=[];for(let t=0;t<I.length;t+=3){const T=[0,1,2].map(k=>{const j=I[t+k];return{p:A('POSITION').getElement(j,[]),n:A('NORMAL').getElement(j,[]),uv:A('TEXCOORD_0').getElement(j,[]),c:A('COLOR_0').getElement(j,[]).map(x=>Math.round(x*255)),s:A('_SLOT').getScalar(j)}});if(T.every(v=>(slot<0?v.s>0:v.s===slot)&&v.p.every((x,k)=>x>=a[k]&&x<=b[k])))o.push(T)}return o};
+ const ALL=[[-9,-9,-9],[9,9,9]],CM=JSON.parse(fs.readFileSync('assets/cabins.json')).truck,dash=[...inBox('truck',[-1.02,1.05,2.09],[1.0,1.72,2.95]),...inBox('truck',[-.37,.77,2.08],[.36,1.4,2.84])].filter((T,i,L)=>i===L.findIndex(q=>q.every((v,k)=>v.p.every((x,a)=>x===T[k].p[a])))),live=inBox('truck',...ALL,-1),seat=inBox('truck',[.25,.94,1.2],[.9,2.08,2.3]);
+ const sm=new Soup();for(const T of seat)sm.i.push(...T.map(v=>sm.v(v.p,v.n,v.uv,v.c,0)));const seatLo=thin(weld(sm),110,.12),SX=.575;console.log('truck parts',dash.length,live.length,seat.length,seatLo.i.length/3);
+ const put=(C,L,f,s)=>{for(const T of L)C.i.push(...T.map(v=>C.v(f(v.p),v.n,v.uv,v.c,s??v.s)))},putLo=(C,f)=>{const b=C.count;for(let i=0;i<seatLo.count;i++)C.v(f(seatLo.p.slice(i*3,i*3+3)),seatLo.n.slice(i*3,i*3+3),seatLo.uv.slice(i*2,i*2+2),seatLo.c.slice(i*4,i*4+4),0);C.i.push(...seatLo.i.map(i=>i+b))};
+ const base=(C,dz,kx)=>{const f=p=>[p[0]*kx,p[1],p[2]+dz];put(C,dash,f);put(C,live,f);put(C,seat,f,0);put(C,seat.map(T=>T.map(v=>({...v,p:[v.p[0]-2*SX,...v.p.slice(1)]}))),f,0);const cab={wheel:[CM.wheel[0]*kx,CM.wheel[1],CM.wheel[2]+dz].map(f3),axis:CM.axis,r:CM.r,eye:[CM.eye[0]*kx,CM.eye[1],CM.eye[2]+dz].map(f3),look:CM.look};return cab};
+ const G=C=>(a,b,k=190)=>C.box(a,b,DARK,[k,k,k,255],0);
+ {const C=new Soup(),dz=.84,kx=.93,cab=base(C,dz,kx),g=G(C),z=dz-.92; // crew bench behind the driver, wall to the pump room
+  for(const x of [SX,-SX])put(C,seat.map(T=>T.map(v=>({...v,p:[v.p[0]-SX+x,...v.p.slice(1)]}))),p=>[p[0]*kx,p[1],p[2]+z],0);
+  g([-1.06,.74,.98],[1.06,.78,3.7],150);g([-1.06,.78,.94],[1.06,2.42,.99],170);g([-.16,.78,2.2],[.16,1.32,3.1],200);for(const x of [.98,-.98])g([x-.015,1,1.72],[x+.015,2.35,1.75],255);
+  const W=weld(C);emit('cab_firetruck',W);meta.firetruck={cab:{...cab,tris:W.i.length/3}}}
+ {const C=new Soup(),dz=2.12,kx=.95,cab=base(C,dz,kx),g=G(C);
+  for(let k=1;k<=10;k++)for(const x of [.62,-.62]){const z=dz-k*.85;putLo(C,p=>[(p[0]-SX)*1.4+x,p[1],p[2]+z]);if(k%2){const px=Math.sign(x)*.2;g([px-.016,.79,z+1.3],[px+.016,2.56,z+1.332],255)}}
+  g([-1.04,.74,-5.3],[1.04,.79,5],150);for(const x of [.62,-.62]){g([x-.4,.79,-5.2],[x+.4,.95,3.0],120);g([x*1.05-.014,2.3,-5],[x*1.05+.014,2.328,3.4],255)}   // plinth under the benches, hand rails
+  g([.12,.79,3.3],[1.02,1.62,3.33],180);g([-1.02,.79,3.3],[-.5,1.5,3.33],180);
+  const W=weld(C);emit('cab_bus',W);meta.bus={cab:{...cab,tris:W.i.length/3}}}}
 await sharp({create:{width:AW,height:AH,channels:3,background:'#888'}}).composite(tiles).webp({quality:88,smartSubsample:true}).toFile('assets/vehicles.webp');
 fs.writeFileSync('assets/vehicles.glb',await io.writeBinary(doc));fs.writeFileSync('assets/vehicles.json',JSON.stringify(meta));
 for(const f of ['glb','json','webp'])console.log('vehicles.'+f,fs.statSync('assets/vehicles.'+f).size);console.log(JSON.stringify(meta,null,0));

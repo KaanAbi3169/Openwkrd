@@ -25,6 +25,11 @@ function tris(node,cb){const M=node.getWorldMatrix(),mm=(v,w)=>[0,1,2].map(k=>M[
 const push=(S,T,uvf,c,s)=>S.i.push(...T.map(v=>S.v(v.p,v.n,uvf(v.uv),c,s)));
 function finish(id,S,{wheels,wheelR,ratio=.35,err=.03,extra={}}){S=weld(S);const [a,b]=S.bb();emit('car_'+id,S);const L=weld(lo(S,ratio,err));emit('car_'+id+'_lo',L);meta[id]={min:a.map(f3),max:b.map(f3),wheelR:f3(wheelR||0),wheels:(wheels||[]).map(w=>w.map(f3)),tris:S.i.length/3,lo:L.i.length/3,...extra}}
 
+/* front end that turns: rotation about the steering axis (point P, unit vector A) */
+const turn=(P,A,w)=>{const c=Math.cos(w),s=Math.sin(w),q=v=>{const d=A[0]*v[0]+A[1]*v[1]+A[2]*v[2],x=[A[1]*v[2]-A[2]*v[1],A[2]*v[0]-A[0]*v[2],A[0]*v[1]-A[1]*v[0]];return v.map((e,k)=>e*c+x[k]*s+A[k]*d*(1-c))};return{p:p=>q(p.map((x,k)=>x-P[k])).map((x,k)=>x+P[k]),n:q}};
+/** split one soup by a predicate on the welded index of a triangle: body, fork (relative to the pivot) */
+const centred=(S,P)=>{const R=new Soup();for(const k of ['p','n','uv','c','s','i'])R[k]=S[k].slice();return R.map(p=>p.map((x,k)=>x-P[k]))};
+
 /* ---- textured: bikes, heli, boat -> own 2048 x 1280 atlas ---- */
 const AW=2048,AH=1280,tiles=[];const tile=(x,y,n=512)=>([u,v])=>{u-=Math.floor(u);v-=Math.floor(v);return[(x+1.5+u*(n-3))/AW,(y+1.5+v*(n-3))/AH]};
 async function img(tex,fn){const {data}=await sharp(tex.getImage()).resize(512,512,{kernel:'lanczos3'}).removeAlpha().raw().toBuffer({resolveWithObject:true});const o=Buffer.alloc(data.length);for(let i=0;i<data.length;i+=3){const q=fn(data[i],data[i+1],data[i+2],(i/3)%512,(i/3/512)|0);o[i]=Math.min(255,q[0]);o[i+1]=Math.min(255,q[1]);o[i+2]=Math.min(255,q[2])}return{png:await sharp(o,{raw:{width:512,height:512,channels:3}}).png().toBuffer(),px:data}}
@@ -46,13 +51,13 @@ const thin=(S,n,err)=>{const nv=S.count,at=new Float32Array(nv*5);for(let i=0;i<
  const sx=1792,sy=1024;for(let i=0;i<names.length;i++)tiles.push({left:sx+(i%8)*32,top:sy+(i>>3)*32,input:{create:{width:32,height:32,channels:3,background:{r:SW[names[i]][0],g:SW[names[i]][1],b:SW[names[i]][2]}}}});
  const PIC={'Material.003':[1792,1152],diskl:[1920,1152]};for(const m of d.getRoot().listMaterials()){const t=PIC[m.getName()];if(t)tiles.push({left:t[0],top:t[1],input:await sharp(m.getBaseColorTexture().getImage()).resize(128,128).removeAlpha().modulate({saturation:.25}).png().toBuffer()})}
  const uvOf=m=>{if(PIC[m])return tile(...PIC[m],128);const i=names.indexOf(m);if(i<0)throw Error('material '+m);const u=[(sx+(i%8)*32+16)/AW,(sy+(i>>3)*32+16)/AH];return()=>u};
- const X=p=>[p[2]*K,p[1]*K,-(p[0]-CX)*K],XN=n=>[n[2],n[1],-n[0]],WH={f:['001','090','092','099','113','108','100'],r:['011','089','102','093','112','052','010','098']},wf=X([-.74,.31,0]),wr=X([.62,.31,0]);const B=[],F=[],R=[];
- for(const n of d.getRoot().listNodes()){if(!n.getMesh())continue;const nm=n.getName(),L=WH.f.some(k=>nm.startsWith('Cylinder.'+k+'_'))?F:WH.r.some(k=>nm.startsWith('Cylinder.'+k+'_'))?R:B;tris(n,(t,mat)=>{const k=mat.getName();if(k==='hild')return;L.push({T:t.map(v=>({p:X(v.p),n:XN(v.n),uv:v.uv||[0,0]})),k})})}
+ const X=p=>[p[2]*K,p[1]*K,-(p[0]-CX)*K],XN=n=>[n[2],n[1],-n[0]],WH={f:['001','090','092','099','113','108','100'],r:['011','089','102','093','112','052','010','098']},wf=X([-.74,.31,0]),wr=X([.62,.31,0]);const B=[],F=[],R=[],FP=[0,.93,.405],FA=nrm([0,.919,-.395]);
+ for(const n of d.getRoot().listNodes()){if(!n.getMesh())continue;const nm=n.getName();let y0=9,z0=9,z1=-9;tris(n,t=>t.forEach(v=>{const q=X(v.p);y0=Math.min(y0,q[1]);z0=Math.min(z0,q[2]);z1=Math.max(z1,q[2])}));const fork=z0>.28&&(z0+z1)/2>.39||y0>1&&z0>.15,L=WH.f.some(k=>nm.startsWith('Cylinder.'+k+'_'))?F:WH.r.some(k=>nm.startsWith('Cylinder.'+k+'_'))?R:B;tris(n,(t,mat)=>{const k=mat.getName();if(k==='hild')return;L.push({fork,T:t.map(v=>({p:X(v.p),n:XN(v.n),uv:v.uv||[0,0]})),k})})}
  const vw=views(B,()=>false),lampOf={fara:[.95,.93,.85],'hild.001':[.6,.02,.02]};
  const soup=(L,o=[0,0,0])=>{const S=new Soup();for(const t of L){const l=lampOf[t.k];push(S,t.T.map(v=>({...v,p:v.p.map((x,k)=>x-o[k])})),l?()=>WHITE:uvOf(t.k),l?col(l):[255,255,255,255],l?8:10)}return weld(S)};
  const SF=soup(F,wf),SR=soup(R,wr),SB=soup(B.filter((t,i)=>vw.seen[i]));
  emit('wheel_bike1_f',thin(SF,3400,.01));emit('wheel_bike1_r',thin(SR,3400,.01));emit('wheel_bike1_f_lo',thin(SF,260,.2));emit('wheel_bike1_r_lo',thin(SR,260,.2));
- const H=vw.ao(thin(SB,20000,.01)),L=thin(SB,1700,.3),[a,b]=H.bb();emit('car_bike1',H);emit('car_bike1_lo',L);meta.bike1={min:a.map(f3),max:b.map(f3),wheelR:.341,wheels:[wf.map(f3),wr.map(f3)],head:lampAt(H,1),tail:lampAt(H,-1),tris:H.i.length/3,lo:L.i.length/3}}
+ const vis=B.filter((t,i)=>vw.seen[i]),SN=soup(vis.filter(t=>!t.fork)),SG=soup(vis.filter(t=>t.fork));console.log('chopper fork',SG.i.length/3,'frame',SN.i.length/3);const kf=SG.i.length/(SG.i.length+SN.i.length),H=vw.ao(thin(SN,Math.round(20000*(1-kf)),.01)),FK=vw.ao(thin(SG,Math.round(20000*kf),.01)),L=thin(SB,1700,.3),[a,b]=SB.bb();emit('car_bike1',H);emit('fork_bike1',centred(FK,FP));emit('car_bike1_lo',L);meta.bike1={min:a.map(f3),max:b.map(f3),fork:{at:FP,axis:FA.map(f3)},wheelR:.341,wheels:[wf.map(f3),wr.map(f3)],head:lampAt(FK,1),tail:lampAt(H,-1),tris:H.i.length/3,lo:L.i.length/3}}
 { // sport bike: 260 k triangles -> what can be seen from outside, simplified with normals and UVs kept
  const d=await io.read('raw/sfdl/hyper.glb'),LEAN=5.46*Math.PI/180,up=(p,q=Math.cos(LEAN),w=Math.sin(LEAN))=>[p[0]*q-p[1]*w,p[0]*w+p[1]*q,p[2]],M={};   // the original leans on its side stand
 
@@ -67,6 +72,11 @@ const thin=(S,n,err)=>{const nv=S.count,at=new Float32Array(nv*5);for(let i=0;i<
    const f=oc?.45+.55*oc[i*3]/255:1;for(let c=0;c<3;c++)o[i*3+c]=Math.min(255,q[c]*f)}
   tiles.push({left:x,top:y,input:await sharp(o,{raw:{width:W,height:W,channels:3}}).resize(n,n,{kernel:'lanczos3'}).png().toBuffer()});M[k]={a,W,uv:tile(x,y,n)}}
  const B=[],F=[],R=[];for(const n of d.getRoot().listNodes()){if(!n.getMesh())continue;tris(n,(t,mat)=>{const k=nm(mat.getName());(k==='10'?R:k==='9'?F:B).push({T:t.map(v=>({p:up(v.p),n:up(v.n),uv:v.uv})),k})})}
+ // connected parts -> front end: everything of the running gear in front, without fairing, lamps, dash and head stock. The source is parked on full lock: straighten it
+ const FP=[0,.75,.62],FA=nrm([0,.914,-.407]),LOCK=.22;{const id=new Map(),par=[],f=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x},key=p=>{const q=p.map(x=>x.toFixed(4)).join();let i=id.get(q);if(i===undefined){i=par.length;par.push(i);id.set(q,i)}return i};const I=B.map(t=>{const q=t.T.map(v=>key(v.p));par[f(q[1])]=f(q[0]);par[f(q[2])]=f(q[0]);return q[0]}),C=new Map();
+  B.forEach((t,i)=>{const r=f(I[i]);let c=C.get(r);if(!c)C.set(r,c={k:t.k,a:[9,9,9],b:[-9,-9,-9]});for(const v of t.T)for(let q=0;q<3;q++){c.a[q]=Math.min(c.a[q],v.p[q]);c.b[q]=Math.max(c.b[q],v.p[q])}});
+  for(const c of C.values()){const m=[0,1,2].map(q=>(c.a[q]+c.b[q])/2);c.fork=c.k==='12'&&c.a[2]>.4&&c.b[2]<1.02&&m[2]>.46&&(c.b[1]<.68||!(Math.abs(m[0])<.006||Math.abs(m[0])<.085&&(m[2]>.77||c.a[1]>.995)||c.a[1]>1.03))}
+  const T=turn(FP,FA,-LOCK),fix=t=>t.T.forEach(v=>{v.p=T.p(v.p);v.n=T.n(v.n)});let k=0;B.forEach((t,i)=>{if(C.get(f(I[i])).fork){t.fork=true;fix(t);k++}});F.forEach(fix);console.log('sport fork',k)}
  const vw=views(B,t=>{const m=[0,1].map(i=>(t.T[0].uv[i]+t.T[1].uv[i]+t.T[2].uv[i])/3);return alpha(t.k,...m)<90}),seen=vw.seen;
  function alpha(k,u,v){const m=M[k],x=Math.floor((u-Math.floor(u))*m.W),y=Math.floor((v-Math.floor(v))*m.W);return m.a.data[(y*m.W+x)*4+3]}
  function rgb(k,u,v){const m=M[k],x=Math.floor((u-Math.floor(u))*m.W),y=Math.floor((v-Math.floor(v))*m.W);return m.a.data.subarray((y*m.W+x)*4,(y*m.W+x)*4+3)}
@@ -74,9 +84,10 @@ const thin=(S,n,err)=>{const nv=S.count,at=new Float32Array(nv*5);for(let i=0;i<
  const LAMP=(k,[r,g,b],p,uv)=>k==='6'&&p[2]>.5&&p[1]>.7&&Math.min(r,g,b)>95&&Math.max(r,g,b)-Math.min(r,g,b)<24&&alpha(k,...uv)>200?[.95,.93,.85]:k==='11'&&p[2]<-.55&&p[1]>.6&&r>150&&b>70&&g<r*.5?[.6,.02,.02]:null;
  const soup=(L,o=[0,0,0])=>{const S=new Soup();for(const t of L){const m=[0,1].map(i=>(t.T[0].uv[i]+t.T[1].uv[i]+t.T[2].uv[i])/3),c=[0,1,2].map(i=>(t.T[0].p[i]+t.T[1].p[i]+t.T[2].p[i])/3),lc=LAMP(t.k,rgb(t.k,...m),c,m),gl=alpha(t.k,...m)<90;push(S,t.T.map(v=>({...v,p:v.p.map((x,k)=>x-o[k])})),lc||gl?()=>WHITE:M[t.k].uv,lc?col(lc):gl?col([.05,.06,.07]):[255,255,255,255],lc?8:gl?1:10)}return weld(S)};
  const V=B.filter((t,i)=>seen[i]);console.log('hyper seen',V.length,'of',B.length);
+ {const a=[9,9,9],b=[-9,-9,-9];for(const t of F)for(const v of t.T)for(let q=0;q<3;q++){a[q]=Math.min(a[q],v.p[q]);b[q]=Math.max(b[q],v.p[q])}console.log('front wheel box',a.map(f3),b.map(f3))}
  const wf=[0,.316,.827],wr=[0,.337,-.827],SF=soup(F,wf),SR=soup(R,wr),SB=soup(V);
  emit('wheel_bike2_f',thin(SF,2600,.02));emit('wheel_bike2_r',thin(SR,2600,.02));emit('wheel_bike2_f_lo',thin(SF,260,.2));emit('wheel_bike2_r_lo',thin(SR,260,.2));
- const H=vw.ao(thin(SB,24000,.02)),L=thin(SB,1700,.3),[a,b]=H.bb();emit('car_bike2',H);emit('car_bike2_lo',L);meta.bike2={min:a.map(f3),max:b.map(f3),wheelR:.316,wheels:[wf,wr],head:lampAt(H,1),tail:lampAt(H,-1),tris:H.i.length/3,lo:L.i.length/3}}
+ const SN=soup(V.filter(t=>!t.fork)),SG=soup(V.filter(t=>t.fork)),kf=SG.i.length/(SG.i.length+SN.i.length);console.log('fork share',f3(kf));const H=vw.ao(thin(SN,Math.round(24000*(1-kf)),.02)),FK=vw.ao(thin(SG,Math.round(24000*kf),.02)),L=thin(SB,1700,.3),[a,b]=SB.bb();emit('car_bike2',H);emit('fork_bike2',centred(FK,FP));emit('car_bike2_lo',L);meta.bike2={min:a.map(f3),max:b.map(f3),fork:{at:FP,axis:FA.map(f3)},wheelR:.316,wheels:[wf,wr],head:lampAt(H,1),tail:lampAt(H,-1),tris:H.i.length/3,lo:L.i.length/3}}
 // generic pieces for heli and boat
 function ball(S,c,r,cl,slot,uv=WHITE,n=10){const o=S.count;for(let a=0;a<=n;a++)for(let b=0;b<=n;b++){const t=a/n*Math.PI,f=b/n*2*Math.PI,q=[Math.sin(t)*Math.cos(f),Math.cos(t),Math.sin(t)*Math.sin(f)];S.v(q.map((x,k)=>c[k]+x*r),q,uv,cl,slot)}const w=n+1;for(let a=0;a<n;a++)for(let b=0;b<n;b++){const i=o+a*w+b;S.i.push(i,i+1,i+w+1,i,i+w+1,i+w)}}
 // vertex AO from the depth pictures of views(): v = open share of the sky, 0.3 .. 1

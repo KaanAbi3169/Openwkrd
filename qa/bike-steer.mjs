@@ -1,0 +1,5 @@
+// Motorbike front end at several steering angles with a rider: node qa/bike-steer.mjs bike1 -> qa/out/steer_<model>_{0,1,2,3}.png
+import {launch} from './lib.mjs';const m=process.argv[2]||'bike1',g=await launch({q:'tier=3',w:844,h:390,dpr:1});
+await g.ev(m=>{const G=__G,P=G.player.pos;G.state.d.time=14;G.sky.setWeather('clear',.1,50);const v=window.VS=G.vehicles.spawn(m,P.x+13,P.z+3,0,{persistent:true});const a=G.actors.spawn({kind:'civ',x:P.x+3,z:P.z});a.sitIn(v,0);window.ST=0;Object.defineProperty(v,'steerA',{get:()=>ST,set(){}})},m);await g.sim(1);
+let k=0;for(const [s,p,l] of [[0,[.5,1.5,2.6],[0,.8,.4]],[.45,[.5,1.5,2.6],[0,.8,.4]],[-.45,[1.9,1.1,.9],[0,.75,.3]],[.45,[.35,2.1,-.7],[0,.9,.6]]]){await g.ev(([s,p,l])=>{ST=s;VS.dirty=true;const q=VS.pos;__G.camera.cut({pos:[q.x+p[0],q.y+p[1],q.z+p[2]],look:[q.x+l[0],q.y+l[1],q.z+l[2]],fov:45})},[s,p,l]);await g.sim(.5);await g.ev(()=>{VS.dirty=true;__G.vehicles.view.update(VS,3,99);for(let i=0;i<5;i++)__G.render.draw(1/20)});await g.shot(`qa/out/steer_${m}_${k++}.png`)}
+console.log(m,await g.errors());await g.close();

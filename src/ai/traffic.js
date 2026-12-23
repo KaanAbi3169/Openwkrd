@@ -44,10 +44,16 @@ export default function create(G){
   function ensureDriver(c){ if(c.driver&&!c.driver.dead)return c.driver;if(!c.hasDriver)return null;const v=c.v,d=city.districtAt(v.pos.x,v.pos.z);
     const sex=Math.random()<.6?'m':'f',role=v.model==='ambulance'?'medic':v.model==='truck'||v.model==='bus'?'worker':d==='downtown'&&Math.random()<.5?'business':'civ';
     let a=null;try{a=G.actors.spawn({kind:'ped',role,faction:'civ',look:G.characters.randomLook(d,sex,role),x:v.pos.x,z:v.pos.z,y:v.pos.y,yaw:v.yaw,health:role==='worker'?120:90})}catch(e){console.error('[traffic driver]',e)}
-    if(!a)return null;a.ambient=true;a.district=d;a.sex=sex;c.driver=a;try{a.sitIn?.(v,0)}catch(e){console.error('[traffic sit]',e)}if(!v.driver)v.driver=a;seatBrain(c);return a}
-  function dropDriver(c){const a=c.driver;c.driver=null;if(!a)return;if(c.v.driver===a)c.v.driver=null;if(a.vehicle===c.v||!a.vehicle)try{a.leaveVehicle?.();G.actors.remove(a)}catch(e){console.error(e)}}
+    if(!a)return null;a.ambient=true;a.district=d;a.sex=sex;c.driver=a;try{a.sitIn?.(v,0)}catch(e){console.error('[traffic sit]',e)}if(!v.driver)v.driver=a;seatBrain(c);board(c);return a}
+  // passengers of the city bus: seen through the clear glass, get off in a hurry when the bus is taken
+  const RIDERS=[0,1,2,3];
+  function board(c){if(c.riders||c.v.model!=='bus'||!c.driver)return;const v=c.v,d=city.districtAt(v.pos.x,v.pos.z),n=RIDERS[tier()];c.riders=[];const free=[2,3,4,5,6,7];
+    for(let i=0;i<n;i++){const s=free.splice(Math.floor(Math.random()*free.length),1)[0],sex=Math.random()<.5?'m':'f';let a=null;try{a=G.actors.spawn({kind:'ped',role:'civ',faction:'civ',look:G.characters.randomLook(d,sex,'civ'),x:v.pos.x,z:v.pos.z,y:v.pos.y,yaw:v.yaw,health:90})}catch(e){console.error('[bus rider]',e)}if(!a)break;a.ambient=true;a.district=d;a.sex=sex;a.sitIn(v,s);c.riders.push(a)}}
+  function unboard(c){const L=c.riders;c.riders=null;if(L)for(const a of L)if(!a.removed&&!a.dead&&(a.vehicle===c.v||!a.vehicle)){a.leaveVehicle?.({silent:true});G.actors.remove(a)}}
+  function alight(c){const L=c.riders;c.riders=null;if(L)for(const a of L)if(!a.removed&&!a.dead&&a.vehicle===c.v){a.leaveVehicle?.();G.peds?.adopt?.(a,'flee',G.player,null)}}
+  function dropDriver(c){unboard(c);const a=c.driver;c.driver=null;if(!a)return;if(c.v.driver===a)c.v.driver=null;if(a.vehicle===c.v||!a.vehicle)try{a.leaveVehicle?.();G.actors.remove(a)}catch(e){console.error(e)}}
   // driver steps out; returns the actor (placed beside the door) and hands him to the ped AI
-  function exitDriver(c,state,target){const a=ensureDriver(c);c.hasDriver=false;c.driver=null;if(!a)return null;const v=c.v;
+  function exitDriver(c,state,target){const a=ensureDriver(c);alight(c);c.hasDriver=false;c.driver=null;if(!a)return null;const v=c.v;
     try{a.leaveVehicle?.()}catch(e){console.error(e)}if(a.vehicle)a.vehicle=null;if(v.driver===a)v.driver=null;
     SP.x=v.pos.x+Math.cos(v.yaw)*(v.hx+.75);SP.z=v.pos.z-Math.sin(v.yaw)*(v.hx+.75);SP.y=gy(SP.x,SP.z);try{const q=v.doorPos?.(0,SP);if(q&&q.x!==undefined&&q!==SP){SP.x=q.x;SP.z=q.z}}catch{}
     if(Math.hypot(a.pos.x-SP.x,a.pos.z-SP.z)>2.5||Math.hypot(a.pos.x-v.pos.x,a.pos.z-v.pos.z)<v.hx+.2){a.pos.x=SP.x;a.pos.z=SP.z;a.pos.y=G.collision.floorAt(SP.x,SP.z,v.pos.y+1.5)}
@@ -250,7 +256,7 @@ export default function create(G){
 
   /* ---------- events ---------- */
   const offPlayer=e=>{const v=e&&e.vehicle;if(!v)return;const c=v._tr;if(c){ // carjacked
-      const a=c.driver;c.hasDriver=false;if(a){c.driver=null;a.traffic=null;if(!a.vehicle||a.vehicle!==v)G.peds?.adopt?.(a,!a.dead&&c.temper>.82?'fight':'flee',G.player,null);else{const cc=c;cc.hasDriver=true;cc.driver=a;exitDriver(cc,'flee',G.player)}}
+      const a=c.driver;c.hasDriver=false;alight(c);if(a){c.driver=null;a.traffic=null;if(!a.vehicle||a.vehicle!==v)G.peds?.adopt?.(a,!a.dead&&c.temper>.82?'fight':'flee',G.player,null);else{const cc=c;cc.hasDriver=true;cc.driver=a;exitDriver(cc,'flee',G.player)}}
       else{c.hasDriver=true;exitDriver(c,c.temper>.82?'fight':'flee',G.player)}
       forget(c);v._tr=null;v.kinematic=false;if(!loose.some(l=>l.v===v))loose.push({v,t:0});}
     else if(v._park!==undefined){const i=parked.findIndex(q=>q.v===v);if(i>=0)unpark(i,false,240);if(v.alarm){v.alarm=false;T.alarm(v)}}
@@ -258,7 +264,7 @@ export default function create(G){
   T.init=()=>{G.bus.on('enterVehicle',offPlayer);
     G.bus.on('vehicleHit',e=>{const v=e&&e.vehicle;if(!v)return;const imp=e.impulse||0;const kick=(x,o)=>{if(!x)return;const c=x._tr;if(c&&imp>1.2&&!(o&&o._tr&&o._tr.mode==='rail'&&imp<3))shock(c,o,imp,e.actor);if(x._park!==undefined&&x.alarm&&imp>2.5)T.alarm(x)};kick(v,e.other);if(e.other&&e.other.pos)kick(e.other,v)});
     G.bus.on('vehicleDestroyed',e=>{const c=e&&e.vehicle&&e.vehicle._tr;if(c){dropDriver(c);release(c)}});
-    G.bus.on('actorDied',e=>{const c=e&&e.actor&&e.actor.traffic;if(c&&!c.gone){c.driver=null;c.hasDriver=false;release(c)}})};
+    G.bus.on('actorDied',e=>{const c=e&&e.actor&&e.actor.traffic;if(c&&!c.gone){alight(c);c.driver=null;c.hasDriver=false;release(c)}})};
   T.onStart=()=>{for(let i=cars.length-1;i>=0;i--)kill(cars[i]);for(let i=parked.length-1;i>=0;i--)unpark(i,true);for(let i=loose.length-1;i>=0;i--){const v=loose[i].v;if(!v.persistent&&v!==G.player.vehicle)G.vehicles.remove(v)}loose.length=0;fill=1.2;burst=3};
 
   T.update=dt=>{const p=G.player&&G.player.pos;if(!p||!T.enabled||!G.vehicles.spawn)return;hornGap-=dt;
@@ -276,7 +282,7 @@ export default function create(G){
         if((d>(recent?260:120)||l.t>(recent?1e9:40)&&d>45||l.t>25&&onLane(v)&&d>28&&!recent)&&!eye.seen(v.pos.x,v.pos.z)){if(l.a&&l.a.homeCar)l.a.homeCar=null;loose.splice(i,1);G.vehicles.remove(v)}}}
     // drivers
     for(let i=cars.length-1;i>=0;i--){const c=cars[i];if(!c||c.gone)continue;const v=c.v;c.hornT-=dt;if(c.panic>0)c.panic=Math.max(0,c.panic-dt);if(v.wrecked){dropDriver(c);release(c);continue}
-      if(c.driver&&c.driver.dead){c.driver=null;c.hasDriver=false;release(c);continue}
+      if(c.driver&&c.driver.dead){alight(c);c.driver=null;c.hasDriver=false;release(c);continue}
       if(c.mode==='rail'){if(shoved(c)){shock(c,G.player.vehicle&&near2(c,9)?G.player.vehicle:null,3);continue}
         c.think-=dt;if(c.think<=0){const e=.13+(near2(c,70)?0:.12);thinkCar(c,e-Math.min(0,c.think));c.think=e;if(c.gone||c.mode!=='rail')continue}stepRail(c,dt)}
       else if(c.mode==='uturn'){if(shoved(c))shock(c,null,3);else stepU(c,dt)}

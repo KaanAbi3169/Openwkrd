@@ -17,7 +17,7 @@ const PAIN=['Au!','Ah!','Hey!','Lass das!'],BUMP=['Ey, pass auf!','Augen auf!','
 export default function create(G){
   const list=[];let nid=1,t=0,frame=0;
   const V=new THREE.Vector3(),V2=new THREE.Vector3(),camF=new THREE.Vector3(),camP=new THREE.Vector3();
-  const LOCO={speed:0,strafe:0,aiming:false,aimYaw:0,aimPitch:0,crouch:false,air:false,swim:false,drive:false,sit:false,seatY:null,pose:null,combat:false,panic:false,injured:0,look:null,idle:null,steer:0};
+  const LOCO={speed:0,strafe:0,aiming:false,aimYaw:0,aimPitch:0,crouch:false,air:false,swim:false,drive:false,sit:false,seatY:null,grips:null,seat:null,pose:null,combat:false,panic:false,injured:0,look:null,idle:null,steer:0};
   const say=(f,...a)=>{try{return f(...a)}catch(e){if(!say.w){say.w=1;console.warn('[actors]',e)}}};
 
   /* ---------------- spatial hash (rebuilt lazily once per frame) ---------------- */
@@ -209,7 +209,7 @@ export default function create(G){
       let rz=0,rx=0;if((a.isDown||a.dead)&&!a.grounded&&a.airT>.08&&a.model.down!=='rag')rx=clamp(-a.vel.y*.12,-.9,.9);o.z=damp(o.z,rz,8,dt);o.x=damp(o.x,rx,8,dt)}
     a.acc+=dt;const every=pl||d<22?1:d<50?2:vis?3:8;if((frame+a.id)%every)return;const adt=a.acc;a.acc=0;if(!vis&&d>far)return;
     const s=Math.sin(a.yaw),c=Math.cos(a.yaw);LOCO.speed=a.vel.x*s+a.vel.z*c;LOCO.strafe=-a.vel.x*c+a.vel.z*s;LOCO.aiming=a.aiming;LOCO.crouch=a.crouch;LOCO.air=!a.grounded&&!a.swimming&&(a.airT>.12||a.jumpT>t-.2)&&!a.isDown&&!a.dead&&!a.motion||!!a.motion?.air;LOCO.swim=a.swimming&&!a.dead;
-    const v=a.vehicle,bk=!!v&&isBike(v);LOCO.drive=!!v&&!a.dead?(a.seat===0?(bk?'bike':'drive'):(bk?'bike_passenger':'passenger')):false;LOCO.sit=v?false:a.sitting||false;LOCO.seatY=v?(v.seatY??0):(a.seatY??null);LOCO.steer=v?.controls?.steer||0;LOCO.pose=a.pose||null;LOCO.combat=!!a.combatStance;LOCO.panic=!!a.panic;LOCO.injured=!a.dead&&a.health<a.maxHealth*.3&&a.speed<4?.8:0;LOCO.look=a.lookDir||null;LOCO.idle=a.idleClip||null;
+    const v=a.vehicle,bk=!!v&&isBike(v);LOCO.drive=!!v&&!a.dead?(a.seat===0?(bk?'bike':'drive'):(bk?'bike_passenger':'passenger')):false;LOCO.sit=v?false:a.sitting||false;LOCO.seatY=v?(v.seatY??0):(a.seatY??null);LOCO.grips=bk&&a.seat===0?v.M?.grips||null:null;LOCO.seat=v?.M?.seat||null;LOCO.upright=v?.M?.upright||0;LOCO.steer=v?.controls?.steer||0;LOCO.pose=a.pose||null;LOCO.combat=!!a.combatStance;LOCO.panic=!!a.panic;LOCO.injured=!a.dead&&a.health<a.maxHealth*.3&&a.speed<4?.8:0;LOCO.look=a.lookDir||null;LOCO.idle=a.idleClip||null;
     if(a.aiming){let ty=a.yaw,tp=0;const tg=a.aimAt;if(a.kind==='player'){const p=a.aimPoint;ty=Math.atan2(p.x-a.pos.x,p.z-a.pos.z);tp=Math.atan2(p.y-(a.pos.y+(a.crouch?1:1.42)),Math.max(.6,Math.hypot(p.x-a.pos.x,p.z-a.pos.z)))}else if(tg){const p=tg.pos||tg;ty=Math.atan2(p.x-a.pos.x,p.z-a.pos.z);tp=Math.atan2(p.y-a.pos.y,Math.max(1,Math.hypot(p.x-a.pos.x,p.z-a.pos.z)))}LOCO.aimYaw=clamp(wrap(ty-a.yaw),-1.2,1.2);LOCO.aimPitch=clamp(tp,-1.1,1.1)}else LOCO.aimYaw=LOCO.aimPitch=0;
     if(v){LOCO.speed=bk?v.speed||0:0;LOCO.strafe=0}
     say(()=>{a.model.setLoco?.(LOCO);a.model.update?.(adt)})}

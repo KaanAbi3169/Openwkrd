@@ -77,7 +77,7 @@ const FM=/*glsl*/`
  else if(s<6.5){float c=vd(10).z;vec2 o=vec2(mod(c,8.),floor(c*.125));alb=texture2D(uDecal,(o*vec2(128.,32.)+vec2(1.)+vTx*vec2(126.,30.))/1024.+vec2(0.,.5)).rgb;bdRefl=.1;}
  else if(s<7.5){alb=vCol*.6;totalEmissiveRadiance+=vCol*(.12+uNight*1.3)*(1.-vT4.y);bdRefl=.2;}
  else if(s<9.5){if(decal(1.,vTx).a<.5)discard;alb=vec3(.01);}
- else if(s<10.5){vec3 t=texture2D(uAtlas2,vTx).rgb;float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b));float sat=(mx-mn)/max(mx,.02);float k=smoothstep(.35,.6,sat)*smoothstep(.02,.06,mx);vec3 pc=t.r>t.b?vd(1).rgb:vT0.rgb;alb=mix(t,pc*min(mx*1.7,1.1),k);isP=k;bdPaint=pc;bdRefl=.25*(1.-k);bdMetal=(1.-k)*smoothstep(.12,.4,mx)*.4;if(vRK.y>.5&&vRK.y<1.5)alb=mix(t*.6,vec3(mx)*vd(2).rgb*2.,smoothstep(.08,.2,mx));}
+ else if(s<10.5){vec3 t=texture2D(uAtlas2,vTx).rgb*vCol;float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b));float sat=(mx-mn)/max(mx,.02);float k=smoothstep(.35,.6,sat)*smoothstep(.02,.06,mx);vec3 pc=t.r>t.b?vd(1).rgb:vT0.rgb;alb=mix(t,pc*min(mx*1.7,1.1),k);isP=k;bdPaint=pc;bdRefl=.25*(1.-k);bdMetal=(1.-k)*smoothstep(.12,.4,mx)*.4;if(vRK.y>.5&&vRK.y<1.5)alb=mix(t*.6,vec3(mx)*vd(2).rgb*2.,smoothstep(.08,.2,mx));}
  else if(s<11.5){vec3 pc=vd(1).rgb;float L=vd(1).a;if(L>3.5&&L<4.5)livery(pc,p,ln,L);alb=pc*vCol;isP=1.;bdPaint=pc;}
  else if(s>12.5&&s<13.5){alb=vec3(.012);bdRefl=.12;bdShin=40.;}
  else if(s>13.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;bdAO=ao;float mt=k.b;if(s>23.5){float mx=max(t.r,max(t.g,t.b)),mn=min(t.r,min(t.g,t.b)),q=smoothstep(.45,.75,(mx-mn)/max(mx,.02))*smoothstep(.02,.07,mx);vec3 pc=t.b>t.r?vd(1).rgb:vT0.rgb;t=mix(t,pc*min(mx*(vTx.y<.5?1.65:1.1),1.05),q);isP=q;bdPaint=mix(t,pc,q);mt*=1.-q;}else bdPaint=t;

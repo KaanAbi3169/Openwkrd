@@ -47,6 +47,7 @@ export class Anim{
     else if(key==='air'){if(L.air!=='fall'&&this.keyT<.5&&L.air!=='dive')sample(B,rig.clip('jump'),.12+this.keyT,false);else{sample(B,rig.clip('fall'),this.time,true);if(L.air!=='fall'){sample(F2,rig.clip('jump'),.5,false);mix(B,F2,B,ease((this.keyT-.5)/.35))}}}
     else if(key==='swim'){this.v+=(Math.hypot(L.speed,L.strafe)-this.v)*kd(6);const w=ease((this.v-.3)/.9);this.sw=(this.sw||0)+dt*clamp(this.v/1.6,.6,1.6);if(w<1)sample(B,rig.clip('tread'),this.time,true);if(w>0){sample(w<1?F2:B,rig.clip('swim'),this.sw,true);if(w<1)mix(B,B,F2,w)}}
     else if(key==='drive'||key==='bike'){this.steer+=(clamp(L.steer||0,-1,1)-this.steer)*kd(10);sample(B,rig.clip(key),(this.steer+1)/2,false);if(key==='bike'&&Math.abs(L.speed)<.6&&this.keyT>.4){B[PL]+=.16;B[PL+1]+=.0;}
+      if(key==='bike'&&L.upright){const u=L.upright;qeuler(Q,0,-u,0,0);qmul(B,0,Q,0,B,0);qeuler(Q,0,u*.8,0,0);qmul(B,24,Q,0,B,24)} // chopper: sits up straight, eyes stay on the road
       // motorbike seat anchors (vehicles seatPos) lie .36 below the saddle surface
       if(L.seatY!=null)this.yOff=L.seatY-(key==='drive'?.26:.40)}
     else{const n=key.startsWith('pose:')?key.slice(5):key,c=rig.clip(n)||rig.clip('idle');sample(B,c,c.dur<=1&&c.n===2?0:this.time,true);if(L.seatY!=null&&L.sit)this.yOff=L.seatY-.45;if(L.seatY!=null&&L.drive)this.yOff=L.seatY-(n==='bike_passenger'?.40:.26)}
@@ -134,6 +135,8 @@ export class Anim{
     else if(aw>0){ // bare hands / melee: pointing the fist guard
       const c=this.rig.clip('guard');sample(F2,c,this.time,true);const keep=S.D[16];for(let i=7;i<15;i++){qlerp(F2,i*4,B,i*4,F2,i*4,aw)}S.arms(F2);gl=gr=Math.max(gl,.9)}
     if(this.yOff){for(let j=0;j<15;j++)P[j*3+1]+=this.yOff;B[PL+1]+=this.yOff;B[PR+1]+=this.yOff}
+    if(key==='bike'&&L.grips&&aw<1){const g=L.grips,s=L.seat,y=L.seatY||0,w=ease(this.keyT/.3)*(1-aw); // hands on the real handlebar (points in vehicle space)
+      S.arm(0,g[0]-s[0],g[1]-s[1]+y,g[2]-s[2],-.2,-.12,1,-.1,-1,-.05,1,-.1,-.5,w);S.arm(1,g[3]-s[0],g[4]-s[1]+y,g[5]-s[2],.2,-.12,1,.1,-1,-.05,-1,-.1,-.5,w)}
     if(key==='bike'&&Math.abs(L.speed)<.6&&this.keyT>.35){const y=this.yOff;B[PL]=.33;B[PL+1]=.05-Math.min(0,-y*0);B[PL+2]=.1;Q[0]=Q[1]=Q[2]=0;Q[3]=1;qlerp(B,68,B,68,Q,0,1)}
     S.legs(B);this.gl=gl;this.gr=gr}
   write(M){this.S.write(M,GM(this.gl||0),GM(this.gr||0),(this.gk&&!this.gk.melee&&!this.prop)?.45-this.trig:0);

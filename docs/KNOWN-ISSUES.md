@@ -6,4 +6,6 @@
 - Collar of the hoodie: a chain can be cut by the neck.
 - Hair does not move. Stand-in head for a moment when a story person appears for the first time.
 - Lost graphics context: three.js reports INVALID_OPERATION while deleting old handles; harmless, the picture returns.
-- Sport bike is angular; bus and fire engine have no brake details.
+- Bus and fire engine have no brake details.
+- Motorbikes: the handlebar does not turn with the front wheel; tyres of the chopper have no tread.
+- Helicopter and boat are still low-poly near models.

@@ -10,3 +10,7 @@
 - `src/render/sky.js`: dawn and dusk ambient light neutral instead of purple, more of it in shaded streets.
 - `src/world/building-mat.js`: brick less saturated. `terrain-mat.js`: wet asphalt reflects more, larger puddles. `rooms.webp`: dark old brick in the cafe room.
 - The old "rain" comparison picture showed no rain: the view script asked for a hold time the weather system rejects. Script fixed; the old rain picture is therefore not a fair comparison.
+## Phase 4 - vehicles (started)
+- Both motorbikes replaced: Viperon 900 RS (1,622 -> 23,976 triangles near, 1,470 far), Donnerbock 1200 (3,704 -> 19,997 near, 1,593 far), wheels about 2,600 to 3,400 each.
+- `tools/build-vehicles.mjs`: drops triangles nobody can see from outside, simplifies with normals and UVs kept, bakes ambient occlusion into vertex colours, cuts lamps out by colour. Atlas now 2048 x 1280.
+- Riders hold the real handlebar (`grips` in `models.js`, inverse kinematics in `anim-ctl.js`); the chopper rider sits upright. Light sprites sit on the lamps.

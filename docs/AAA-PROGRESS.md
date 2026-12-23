@@ -1,4 +1,12 @@
 # Progress
+## Phase 4 - cabins, forks, passengers
+- Files: `tools/build-cars.mjs`, `tools/build-vehicles.mjs`, `src/vehicles/view.js`, `models.js`, `src/actors/actors.js`, `src/ai/traffic.js`, `qa/test-bus.mjs`, `qa/cabin-heavy.mjs`, `qa/bike-steer.mjs`.
+- Bus (4,049 triangles) and fire engine (2,589) have an interior behind clear glass and a cockpit view; shown for the 1 to 3 nearest vehicles like all cabins.
+- Fixed: both bodies stood 1.2 degrees askew on their axles since the first import (the narrowest bounding box was taken as straight ahead). The sport bike was modelled on 12 degrees of lock.
+- Motorbikes: fork, bars and front wheel turn about the raked steering axis, the hands of the rider follow.
+- City buses carry up to 3 passengers depending on quality; they get off and run when the bus is stolen.
+- Assets: no new sources; `vehicles.glb` grew by 0.28 MB.
+- Limits: frame rate on phones not measured.
 ## Phase 2 - faces
 - Files: `tools/heads.py` (who looks how), `tools/head.blend.py`, `tools/head_export.py`, `tools/build-people.mjs`, `src/actors/people.js`, `characters.js`, `face.js`, `src/missions/story/*`.
 - Installed and really used: Blender 5.3 (bpy) and MPFB/MakeHuman as offline tools. Nothing of them ships with the game.

@@ -6,6 +6,6 @@
 - Collar of the hoodie: a chain can be cut by the neck.
 - Hair does not move. Stand-in head for a moment when a story person appears for the first time.
 - Lost graphics context: three.js reports INVALID_OPERATION while deleting old handles; harmless, the picture returns.
-- Bus and fire engine have no brake details.
-- Motorbikes: the handlebar does not turn with the front wheel; tyres of the chopper have no tread.
-- Boat: passengers on the rear bench touch the bulkhead behind them. Wheel arches of bus and fire engine are still visibly polygonal.
+- Bus and fire engine have no brake details. Their cabins reuse dashboard and seats of the lorry; the fire engine has a mirror on one side only.
+- Motorbikes: tyres of the chopper have no tread; the side stand of the sport bike is always folded out and painted in the body colour; from far away the front end does not turn.
+- Boat: passengers on the rear bench touch the bulkhead behind them. Wheel arches of bus and fire engine have visible corners from very close up.

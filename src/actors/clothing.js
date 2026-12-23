@@ -3,7 +3,8 @@
 const SLOTS_OF={Body:[8,9,10,11,12],Legs:[13,14,15,16],Feet:[17,18,19],Bag:[20,21,22,23],Hat:[24,25],Glasses:[26,27],Chain:[28],Mask:[29],Watch:[30,31],Gloves:[32],Badge:[34],Vest:[35,36]};
 const MAIN={Body:8,Legs:13,Feet:17,Bag:20,Hat:24,Glasses:26,Chain:28,Mask:29,Watch:30,Gloves:32,Vest:35};
 /** garments whose visible main colour is not the first slot of the part */
-const MAINOF={m_Legs_adventurer:14,m_Legs_worker:14,m_Feet_casual:18,m_Feet_adventurer:18,m_Feet_worker:18,m_Feet_hoodie:18,m_Feet_farmer:18,f_Feet_adventurer:18,f_Feet_punk:18,f_Feet_soldier:18,f_Legs_soldier:14};
+export const MAINOF={m_Legs_adventurer:14,m_Legs_worker:14,m_Feet_casual:18,m_Feet_adventurer:18,m_Feet_worker:18,m_Feet_hoodie:18,m_Feet_farmer:18,f_Feet_adventurer:18,f_Feet_punk:18,f_Feet_soldier:18,f_Legs_soldier:14};
+import {castRandom} from './people.js';
 const ITEMS=[];
 const add=(sex,part,list)=>{for(const [val,name,tier,price,set,alts,slot] of list){const s=slot??MAINOF[`${sex}_${part}_${val}`]??MAIN[part],color=set[s]||null;const base=`${sex||'x'}_${part}_${val}`;let id=base,n=2;while(ITEMS.some(i=>i.id===id))id=base+n++;ITEMS.push({id,part,val,sex,name,tier,price,slot:s,color,set,colors:color?[color,...(alts||[])]:alts||[]})}};
 const DARK=['#22252b','#3a2a22','#1d2a44'],BASIC=['#e8e6df','#22252b','#8c1f22','#2c5a8c','#4d6b3c'],COUT=['#14151a','#e9e3d6','#5a1420','#1b2b4a','#2c4a3a'];
@@ -199,7 +200,7 @@ export function randomLook(district,sex,role,faction){
       if(ch(a[0])){const o=d==='sonnenberg'?['fedora']:d==='strand'?['bucket','cap','capback']:d==='altstadt'?['beanie','bucket','headphones','cap']:['cap','beanie','capback','cap'];if(l.Body!=='suit'&&l.Body!=='dress'||d==='sonnenberg')hat(l,pick(o),pick(d==='sonnenberg'?ELEG:DULL),pick(DULL))}
       if(m&&l.Head==='hoodie'&&l.Body==='suit')l.Head='suit';if(l.Body==='punk'&&!l.Hat&&ch(.4)){l.Head='punk';c[1]=pick(['#b3161d','#2f7d3b','#d8488f','#17110d'])}if(k==='work'&&ch(.4)&&!l.Hat){l.Head='worker';delete l.Beard}if(k==='overall'&&m&&ch(.3)&&!l.Hat)l.Head='farmer';
       if(ch(a[1])){l.Glasses=pick(['square','aviator','sport']);if(l.Glasses==='sport')c[26]='#1f4f9a'}if(ch(a[2]))l.Chain='chain';if(ch(d==='sonnenberg'||d==='downtown'?.4:.12))l.Watch=true;if(m&&ch(.05))l.Bag='adventurer'}}
-  if(m&&['adventurer','farmer','worker','swat'].includes(l.Head)||l.Mask)delete l.Beard;return l}
+  if(l.Mask)delete l.Beard;return castRandom(l,role,faction)}
 /** fixed presets */
 const S=(sex,Head,Body,Legs,Feet,colors,o)=>({sex,Head,Body,Legs,Feet,colors,...o});
 export const LOOKS={

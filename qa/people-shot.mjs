@@ -1,0 +1,7 @@
+// People in the street: node qa/people-shot.mjs out.png hour district role,role,... [tier] [dist]
+import {launch} from './lib.mjs';const [out,hour='14',d='downtown',roles='civ,civ,business,cop,gang,worker',tier='2',dist='4.2']=process.argv.slice(2);const g=await launch({q:'tier='+tier,w:960,h:540,dpr:1.5});
+console.log(await g.ev(async({hour,d,roles,dist})=>{const G=__G;G.state.d.time=hour;const E=G.city.edges.filter(e=>!e.bridge&&e.axis==='z'&&G.city.districtAt(G.city.nodes[e.a].x,G.city.nodes[e.a].z)===d);const e=E[E.length>>1]||G.city.edges[20],c=G.city.nodes[e.a],k=G.city.nodes[e.b],x=c.x+8,z=(c.z+k.z)/2;
+ G.player.pos.x=x+3;G.player.pos.z=z-9;for(let i=0;i<12;i++){G.sim(.5);await new Promise(r=>setTimeout(r,3))}
+ const L=roles.split(',').map((r,i)=>{const a=G.actors.spawn({kind:'npc',role:r,look:G.characters.randomLook(d,i%2?'f':'m',r,'kralle'),x:x+(i-(roles.split(',').length-1)/2)*.95,z:z+(i%2)*.7,yaw:Math.PI+(i%3-1)*.4});a.invulnerable=true;return a});G.sim(.6);G.step(1/60);
+ const y=L[0].pos.y,C=G.camera3;C.position.set(x+.6,y+1.65,z-dist);C.lookAt(x,y+1.05,z);C.fov=52;C.updateProjectionMatrix();C.updateMatrixWorld();G.render.draw(1/60);document.querySelectorAll('body>*:not(canvas)').forEach(q=>{if(!q.querySelector('canvas'))q.style.opacity=0});return L.map(a=>a.look.who).join(' ')},{hour:+hour,d,roles,dist:+dist}));
+await g.page.screenshot({path:out});console.log(await g.stats(),(await g.errors()).slice(0,3),g.logs.slice(0,2).map(x=>String(x).slice(0,500)));await g.close();

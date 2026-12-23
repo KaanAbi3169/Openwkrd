@@ -47,7 +47,7 @@ export function createClothes(G,H){
   const wornItems=()=>Object.values(worn()).map(find).filter(Boolean);
   const off=part=>{const d=D();let l={...d.look,colors:{...d.look.colors}};if(C().ITEMS?.length&&C().remove)l=C().remove(l,part);else delete l[part];delete worn()[part];commit(l)};
   const cur=(i,l)=>l.colors?.[i.main]||i.color||partCol(l,i);
-  function partCol(l,i){const c=parts()[`${l.sex==='f'?'f':'m'}_${l[i.part]}_${i.part}`]?.cols?.[i.main];if(!c)return'#8d9096';return'#'+new G.THREE.Color(c[0],c[1],c[2]).getHexString()}
+  function partCol(l,i){const p=C().people,c=p?.cast({...l,_c:null}),m=c&&p.meta[c[{Body:'T',Legs:'L',Feet:'F',Head:'H'}[i.part]]]?.mean,v=m&&(m[i.main]||m[{Body:8,Legs:13,Feet:17,Head:1}[i.part]]);return v?'#'+new G.THREE.Color(...v.map(x=>Math.min(1,x))).getHexString():'#8d9096'}
   const swatch=(i,col)=>{const l=put(D().look,i,col);return[cur(i,l)]};
   const frame=i=>H.stage.focus(FRAME[i.part]||FRAME[i.cat]||'body',i.part==='Bag');
 

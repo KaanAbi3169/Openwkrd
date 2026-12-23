@@ -1,5 +1,21 @@
 # Credits
-- Characters, guns, furniture, street props: **Quaternius** (quaternius.com), CC0 1.0
+- People (assets/people*, tools/build-people.mjs), CC BY 4.0, modified (re-rigged, simplified, split into garments, clothes recoloured):
+  - "Carla Rigged 001 - Rigged 3D Business Women" by **Renderpeople** (sketchfab.com/3d-models/acf520f450d14dd799f98a6fede3edf5)
+  - "Eric Rigged 001 - Rigged 3D Business Man" by **Renderpeople** (sketchfab.com/3d-models/a46bc9f67aaa415bb4f3241eef900e7f)
+  - "Claudia Rigged 002 - 3D Rigged Business Women" by **Renderpeople** (sketchfab.com/3d-models/c659bd0accab47c6bbe390cf822a2b92)
+  - "Nathan Animated 003 - Walking 3D Man" by **Renderpeople** (sketchfab.com/3d-models/143a2b1ea5eb4385ae90a73657aca3bc)
+  - "Sophia Animated 003 - Animated 3D Woman" by **Renderpeople** (sketchfab.com/3d-models/dc448c3be0e74f96a55fb475a13433cf)
+  - "Manuel Animated 001 - 3D Dancing Man" by **Renderpeople** (sketchfab.com/3d-models/e65e0fef4e0743868c8d5bff36d61116)
+  - "Joe | Realistic Human 3D Model" by **Arjun P Krishna** (sketchfab.com/3d-models/2a108401fe5547409a3ad666b9b7d6b3)
+  - "Just man" by **vrimen** (sketchfab.com/3d-models/e77a26778dc14b3c8f4838fe6a827dc3)
+  - "Business man" by **PropShop™** (sketchfab.com/3d-models/3cff4eb8fe204564aea0c1d1ebef92b6)
+  - "Gangster Rigged" by **PropShop™** (sketchfab.com/3d-models/50c36a68a24f49b9bf5b85a4b4015fbf)
+  - "Gangster Rigged" by **PropShop™** (sketchfab.com/3d-models/9c0d5d363ed54602b2b8138dc163bd95)
+  - "Realistic Police Officer 3D Character Model" by **SKP_GAMES** (sketchfab.com/3d-models/ff8f117a58714977ad0b1df7f112b361)
+  - "Realistic Swat police officer 3d model" by **Blender Studio™** (sketchfab.com/3d-models/1d942be40a0d431789387524e8d62272)
+  - "male clothed in work suit" by **edu** (sketchfab.com/3d-models/626fa2746c4a40b1b3c48f8e7fc511b5)
+  - "Rigged Female Character: Leather Jacket & Boots" by **Massimo Javer** (sketchfab.com/3d-models/05c240d89fb34089ad6491ba9499ad0c)
+- Animation rigs, backpack, guns, furniture, street props: **Quaternius** (quaternius.com), CC0 1.0
 - Cars, by **Daniel Zhabotinsky** (sketchfab.com/DanielZhabotinsky), CC BY 4.0, modified (own atlas, simplified, repainted, ambient occlusion baked):
   - "Compact '07 - Low poly model" (sketchfab.com/3d-models/25c6874d173a4f6ca63e150bbd505686)
   - "Ace '11 - Low poly model" (sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd)

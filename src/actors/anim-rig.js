@@ -28,15 +28,22 @@ export function qframe(o,k,dx,dy,dz,px,py,pz){let l=1/(Math.sqrt(dx*dx+dy*dy+dz*
   o[k]=x;o[k+1]=y;o[k+2]=z;o[k+3]=w}
 const T=new Float32Array(32),clampN=(v,a,b)=>v<a?a:v>b?b:v;
 
+const HUMAN={ua:.162,la:.455,wr:.705,finger:.76}; // same numbers as tools/build-people.mjs
+/** palm centre from the wrist */
+export const PALM=[.09,-.024,.01];
 /** One rig per sex: bind data, baked clips, finger presets. */
 export class Rig{
-  constructor(sex,gltf){
+  constructor(sex,gltf,ref){
     this.sex=sex;this.gltf=gltf;this.clips={};const scene=gltf.scene;scene.updateMatrixWorld(true);let sk=null;scene.traverse(o=>{if(o.isSkinnedMesh&&!sk)sk=o});
     this.bones=sk.skeleton.bones;this.inv=sk.skeleton.boneInverses;
     // raw (z-up, 1/100) -> canonical metres
     this.C=new THREE.Matrix4().makeRotationX(-Math.PI/2).multiply(new THREE.Matrix4().makeScale(100,100,100));this.Ci=this.C.clone().invert();
     this.ibC=this.inv.map(m=>m.clone().multiply(this.Ci));
     this.bindAll=this.inv.map(m=>new THREE.Vector3().setFromMatrixPosition(this.C.clone().multiply(m.clone().invert())));
+    // the skin is built on human proportions: longer arms, smaller hands, one skeleton for everyone. Clips keep their rotations; positions are rescaled.
+    this.raw=this.bindAll.map(v=>v.clone());const w=[11,34].map(i=>this.raw[i].clone());
+    if(ref)this.bindAll=ref.bindAll.map(v=>v.clone());else for(const [o,s] of [[0,1],[23,-1]]){const B=this.bindAll,w0=B[11+o].clone();B[9+o].x=s*HUMAN.ua;B[10+o].x=s*HUMAN.la;B[11+o].x=s*HUMAN.wr;for(let k=12;k<31;k++)B[k+o].sub(w0).multiplyScalar(HUMAN.finger).add(B[11+o])}
+    this.clipK=(this.bindAll[54].y-.023)/(this.raw[54].y-.023);this.wrist0=w;
     const b=this.b=new Float32Array(NJ*3);RIG.forEach((r,i)=>this.bindAll[r].toArray(b,i*3));
     this.off=new Float32Array(NJ*3);for(let i=0;i<NJ;i++){const p=PAR[i];for(let k=0;k<3;k++)this.off[i*3+k]=b[i*3+k]-(p<0?0:b[p*3+k])}
     const len=(a,c)=>Math.hypot(b[a*3]-b[c*3],b[a*3+1]-b[c*3+1],b[a*3+2]-b[c*3+2]);
@@ -61,14 +68,17 @@ export class Rig{
     const id=new Float32Array(19*12);for(let i=0;i<19;i++){id[i*12]=id[i*12+4]=id[i*12+8]=1}
     const rel=grab('Idle',0),fist=grab('Punch_Right',.4);const same=a=>a; // the left fist of the clips is the mirrored right one if open
     const mir=s=>{const o=new Float32Array(s);for(let i=0;i<19;i++){const k=i*12;o[k+1]*=-1;o[k+2]*=-1;o[k+3]*=-1;o[k+6]*=-1;o[k+9]*=-1}return o};
-    this.fing=[[id,rel[0],mir(fist[1])],[id,mir(rel[0]),fist[1]]].map(x=>x.map(same));
+    // from the original hand to the smaller one at the new wrist
+    const f=HUMAN.finger,fitH=(s,h)=>{const o=new Float32Array(s),a=this.wrist0[h],n=this.bindAll[h?34:11],p=new THREE.Vector3();for(let i=0;i<19;i++){const k=i*12;p.set(a.x-n.x/f,a.y-n.y/f,a.z-n.z/f);const x=s[k]*p.x+s[k+3]*p.y+s[k+6]*p.z+s[k+9]-a.x,y=s[k+1]*p.x+s[k+4]*p.y+s[k+7]*p.z+s[k+10]-a.y,z=s[k+2]*p.x+s[k+5]*p.y+s[k+8]*p.z+s[k+11]-a.z;o[k+9]=n.x+f*x;o[k+10]=n.y+f*y;o[k+11]=n.z+f*z}return o};
+    this.fing=[[id,rel[0],mir(fist[1])],[id,mir(rel[0]),fist[1]]].map((x,h)=>x.map(q=>fitH(q,h)));
   }
   /** Clip frames: {n,fps,dur,data}. src = raw clip name or authored def (anim-poses.js) */
   clip(name){let c=this.clips[name];if(c!==undefined)return c;const def=Rig.defs[name];c=null;if(def)c=def(this);else{const raw=this.gltf.animations.find(a=>a.name===name);if(raw)c=this._bake(raw)}
     if(c)c.name=name;return this.clips[name]=c}
-  _bake(raw){const fps=24,n=Math.max(2,Math.round(raw.duration*fps)+1),d=new Float32Array(n*FS),A=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),s=new THREE.Vector3(),D=new Float32Array(NJ*4),v=new THREE.Vector3();
+  _bake(raw){const fps=24,n=Math.max(2,Math.round(raw.duration*fps)+1),d=new Float32Array(n*FS),A=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),s=new THREE.Vector3(),D=new Float32Array(NJ*4),v=new THREE.Vector3(),h=/^(Walk|Run|Idle)/.test(raw.name)?.085:0,near=h?[0,0,-Math.sin(h),Math.cos(h),0,0,Math.sin(h),Math.cos(h)]:null; // everyday clips were made for broad shoulders: arms closer to the body
+   
     for(let f=0;f<n;f++){this._pose(raw,Math.min(raw.duration,f/(n-1)*raw.duration));const o=f*FS;
-      for(let i=0;i<NJ;i++){this._mat(RIG[i],A).decompose(p,q,s);q.normalize().toArray(D,i*4);if(i===0||i===17||i===20){v.fromArray(this.b,i*3).applyMatrix4(A);v.toArray(d,o+(i===0?PB:i===17?PL:PR))}
+      for(let i=0;i<NJ;i++){this._mat(RIG[i],A).decompose(p,q,s);q.normalize().toArray(D,i*4);if(near&&(i>7&&i<11||i>11&&i<15))qmul(D,i*4,near,i<11?0:4,D.slice(i*4,i*4+4),0);if(i===0||i===17||i===20){const R=this.raw[RIG[i]],N=this.bindAll[RIG[i]],k=this.clipK;v.copy(R).applyMatrix4(A).sub(R).multiplyScalar(k).add(N);v.toArray(d,o+(i===0?PB:i===17?PL:PR))}
         if(PAR[i]<0)d.set(D.subarray(i*4,i*4+4),o+i*4);else qmulc(d,o+i*4,D,PAR[i]*4,D,i*4)}
       d[o+GL]=d[o+GR]=/Punch|Kick|Run|Roll/.test(raw.name)?1:/Gun|Sword/.test(raw.name)?.9:0}
     return{n,dur:raw.duration,data:d,fps}}
@@ -103,13 +113,13 @@ export class Solver{
   /** arm s(0 left,1 right): palm centre target, finger dir f, palm normal n, elbow pole e. Blend weight w against the current pose. */
   arm(s,x,y,z,fx,fy,fz,nx,ny,nz,ex,ey,ez,w=1){const D=this.D,P=this.P,i=s?12:8,h=i+2;qframe(T,4,fx,fy,fz,nx,ny,nz);qmul(T,8,T,4,this.rig.F,h*4);this.armQ(s,x,y,z,T[8],T[9],T[10],T[11],ex,ey,ez,w)}
   armQ(s,x,y,z,qx,qy,qz,qw,ex,ey,ez,w=1){const D=this.D,P=this.P,i=s?12:8,l=i+1,h=i+2;T[12]=qx;T[13]=qy;T[14]=qz;T[15]=qw;if(w<1)for(let k=0;k<12;k++)SAVE[k]=D[i*4+k];
-    qrot(T,16,T,12,s?-.115:.115,-.022,.012);this.limb(i,x-T[16],y-T[17],z-T[18],ex,ey,ez,this.rig.arm);
+    qrot(T,16,T,12,s?-PALM[0]:PALM[0],PALM[1],PALM[2]);this.limb(i,x-T[16],y-T[17],z-T[18],ex,ey,ez,this.rig.arm);
     // share the forearm twist so the wrist never candy-wraps
     const a=this.rig.fax[s];qmulc(T,20,D,l*4,T,12);let d=T[20]*a[0]+T[21]*a[1]+T[22]*a[2],c=T[23];if(c<0){c=-c;d=-d}const h2=Math.atan2(d,c)*.55,sn=Math.sin(h2);T[24]=a[0]*sn;T[25]=a[1]*sn;T[26]=a[2]*sn;T[27]=Math.cos(h2);qmul(D,l*4,D,l*4,T,24);
     for(let k=0;k<4;k++)D[h*4+k]=T[12+k];
     if(w<1){for(let j=0;j<3;j++)qlerp(D,(i+j)*4,SAVE,j*4,D,(i+j)*4,w);for(const j of s?RA:LA){const p=PAR[j],o=this.rig.off;qrot(P,j*3,D,p*4,o[j*3],o[j*3+1],o[j*3+2]);P[j*3]+=P[p*3];P[j*3+1]+=P[p*3+1];P[j*3+2]+=P[p*3+2]}}}
   /** palm centre in model space */
-  palm(s,out,k=0){const h=s?14:10;qrot(out,k,this.D,h*4,s?-.115:.115,-.022,.012);out[k]+=this.P[h*3];out[k+1]+=this.P[h*3+1];out[k+2]+=this.P[h*3+2]}
+  palm(s,out,k=0){const h=s?14:10;qrot(out,k,this.D,h*4,s?-PALM[0]:PALM[0],PALM[1],PALM[2]);out[k]+=this.P[h*3];out[k+1]+=this.P[h*3+1];out[k+2]+=this.P[h*3+2]}
   solve(F){this.torso(F);this.neck(F);this.arms(F);this.legs(F)}
   /** globals back to local frame data */
   store(F){const D=this.D;for(let i=0;i<NJ;i++)if(PAR[i]<0)for(let k=0;k<4;k++)F[i*4+k]=D[i*4+k];else qmulc(F,i*4,D,PAR[i]*4,D,i*4);for(let k=0;k<3;k++){F[PB+k]=this.P[k];F[PL+k]=this.P[51+k];F[PR+k]=this.P[60+k]}}

@@ -42,13 +42,13 @@ export default function bank(G,H){const K=kit(G),M=mini(G),T=G.THREE;let run=nul
    return true}
  const cops=[];
  const foes=()=>{if(!run)return null;const L=[];for(const g of run.guards)if(g.hostile)L.push(g);for(const c of run.cops)L.push(c);if(K.stars()&&!K.indoor())for(const c of G.actors.near(G.player.pos.x,G.player.pos.z,30,q=>q.kind==='cop',cops)||[])L.push(c);return L};
- const crewLook=c=>({sex:c.sex,...c.look,colors:{}});
+ const crewLook=c=>({sex:c.sex,...c.look,colors:{...c.look.colors}});
  const phase=(n,obj)=>{run.phase=n;run.pt=0;H.active.phase=n;if(obj)K.objective(obj);G.bus.emit('heistPhase',{id:run.id,phase:n})};
  const alive=role=>run.crew.find(q=>q.c.role===role&&!q.a.dead);
 
  /* ---------------- masks */
  const pick=(o,ks)=>{const r={};for(const k of ks)if(o&&o[k]!==undefined)r[k]=o[k];return r};
- const balaclava=(L,m)=>{for(const k of [0,1,3])L.colors[k]=m.id==='black'?m.c:'#17191d'};
+ const balaclava=(L,m)=>{L.Mask='ski';delete L.Hat;delete L.Glasses;L.colors[29]='#17191d'};
  function mask(on){const p=G.player,m=MASKS.find(q=>q.id===run.plan.mask)||MASKS[0];
    if(on&&!run.masked){run.masked=true;run.look=JSON.parse(JSON.stringify(G.state.d.look));dress()}
    else if(!on&&run.masked){run.masked=false;for(const w of run.worn||[])w.removeFromParent();run.worn=[];K.safe(()=>p.model.setLook(run.look));K.safe(()=>p.showWeapon?.());for(const q of run.crew)if(!q.a.dead)K.safe(()=>q.a.model.setLook(crewLook(q.c)))}}

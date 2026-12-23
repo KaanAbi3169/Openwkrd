@@ -26,6 +26,25 @@ export function probe(geo,axis,a,b){const p=geo.attributes.position.array,ix=geo
 export function wheelRig(g,R){const p=g.attributes.position.array,c=g.attributes.vcol.array;for(let i=0;i<p.length/3;i++)c[i*4+1]=Math.min(255,Math.hypot(p[i*3+1],p[i*3+2])/R*255);return g}
 export function brakeDisc(R){const b=new Build(),r=R*.57,n=36,x=.016;const at=(k,q,X,nx,g)=>{const a=k/n*Math.PI*2;return b.v(X,Math.cos(a)*q,Math.sin(a)*q,nx,nx?0:Math.cos(a),nx?0:Math.sin(a),W[0],W[1],255,g,255,16)};
   for(let k=0;k<n;k++){const a=at(k,r*.3,x,1,77),q=at(k+1,r*.3,x,1,77),d=at(k,r,x,1,255),e=at(k+1,r,x,1,255);b.i.push(a,e,q,a,d,e);const f=at(k,r,x,0,255),h=at(k+1,r,x,0,255),i=at(k,r,x-.024,0,255),j=at(k+1,r,x-.024,0,255);b.i.push(f,j,h,f,i,j)}return b}
+/** heavy-duty wheel for bus, fire engine and lorry: turned steel rim with open hand holes, nuts, hub and the brake drum behind. R tyre radius, h half width; +x is outside */
+export function heavyWheel(R,h){const b=new Build(),N=50,TAU=Math.PI*2,RIM=17,cs=k=>[Math.cos(k*TAU),Math.sin(k*TAU)];
+  // surface of revolution; profile = [radius/R, x/h, new smoothing group?]; green carries the radius for the tyre shader
+  const lathe=(pf,col,slot,n=N)=>{for(let i=0;i+1<pf.length;i++){const [r0,x0]=pf[i],[r1,x1]=pf[i+1],nr=(a,c)=>{let y=-(c[1]-a[1])*h,x=(c[0]-a[0])*R;const l=Math.hypot(x,y)||1;return[-x/l,-y/l]};let n0=nr(pf[i],pf[i+1]),n1=n0;const av=(a,c)=>{const x=a[0]+c[0],y=a[1]+c[1],l=Math.hypot(x,y)||1;return[x/l,y/l]};if(i&&!pf[i][2])n0=av(n0,nr(pf[i-1],pf[i]));if(i+2<pf.length&&!pf[i+1][2])n1=av(n1,nr(pf[i+1],pf[i+2]));
+    const row=(r,x,m)=>{const o=[];for(let k=0;k<=n;k++){const [c,s]=cs(k/n);o.push(b.v(x*h,c*r*R,s*r*R,m[0],m[1]*c,m[1]*s,W[0],W[1],slot===3?255:col[0],slot===3?Math.round(r*255):col[1],slot===3?255:col[2],slot))}return o};const A=row(r0,x0,n0),B=row(r1,x1,n1);for(let k=0;k<n;k++){b.i.push(A[k],B[k+1],B[k],A[k],A[k+1],B[k+1])}}};
+  const steel=[206,208,211],dark=[24,23,22],drum=[58,44,36];
+  lathe([[.6,.8],[.66,.9],[.74,.98],[.84,1],[.915,.97],[.962,.9],[.99,.8],[1,.7],[1,0],[1,-.7],[.99,-.8],[.94,-.94],[.8,-1],[.6,-.8]].reverse(),dark,3);
+  lathe([[.63,.8],[.628,.86],[.618,.885],[.606,.87],[.6,.8],[.585,.72],[.572,.5],[.568,.24],[.55,.2],[.525,.24],[.51,.29]],steel,RIM);
+  // ring with ten oval hand holes
+  const H=10,M=16,r0=.51,r1=.385,xa=.29,xb=.56,X=r=>xa+(xb-xa)*(r0-r)/(r0-r1),nl=Math.hypot((xb-xa)*h,(r0-r1)*R),nx=(r0-r1)*R/nl,ny=(xb-xa)*h/nl;
+  const put=(r,a,x,s=1)=>{const [c,q]=cs(a);return b.v(x*h,c*r*R,q*r*R,nx*s,ny*c*s,ny*q*s,W[0],W[1],...steel,RIM)};
+  for(let k=0;k<H;k++){const out=[],inn=[],back=[];for(let m=0;m<=M;m++){const t=m/M*TAU,c=Math.cos(t),s=Math.sin(t),q=1/Math.max(Math.abs(c),Math.abs(s)),rm=(r0+r1)/2,ro=rm+(r0-r1)/2*c*q,ri=rm+.036*c,ao=(k+.5+.5*s*q)/H,ai=(k+.5+.29*s)/H;out.push(put(ro,ao,X(ro)));inn.push(put(ri,ai,X(ri)));const [e,f]=cs(ai);back.push([b.v(X(ri)*h,e*ri*R,f*ri*R,0,-c*e,-c*f,W[0],W[1],120,121,123,RIM),b.v((X(ri)-.1)*h,e*ri*R,f*ri*R,0,-c*e,-c*f,W[0],W[1],60,60,62,RIM)])}
+    for(let m=0;m<M;m++){b.i.push(out[m],inn[m+1],inn[m],out[m],out[m+1],inn[m+1]);b.i.push(back[m][0],back[m+1][0],back[m+1][1],back[m][0],back[m+1][1],back[m][1])}}
+  lathe([[.385,.56],[.37,.6],[.355,.615],[.22,.615,1],[.215,.62,1],[.205,.86],[.19,.92],[.165,.95],[.08,.97],[.0001,.975]],steel,RIM,40);
+  // ten nuts on studs
+  for(let k=0;k<10;k++){const [c,s]=cs((k+.5)/10),y=c*.285*R,z=s*.285*R,q=R*.034,L0=.61*h,L1=.61*h+R*.05,P=(j,x,f=1)=>{const [e,g]=cs(j/6);return[x,y+e*q*f,z+g*q*f]};for(let j=0;j<6;j++){b.quad([P(j,L0),P(j+1,L0),P(j+1,L1),P(j,L1)],steel,RIM);b.quad([P(j,L1),P(j+1,L1),P(j+1,L1+R*.03,.5),P(j,L1+R*.03,.5)],[150,151,153],RIM);const e=P(j,L1+R*.03,.5),f=P(j+1,L1+R*.03,.5),m=[L1+R*.03,y,z];b.quad([e,f,m,m],[120,121,123],RIM)}}
+  // brake drum with cooling ribs, axle side closed
+  lathe([[.6,-.55],[.465,-.5,1],[.465,-.16,1],[.48,-.16,1],[.48,-.1,1],[.465,-.1,1],[.465,0],[.44,.05],[.0001,.05]],drum,12,32);
+  return b}
 /** brake caliper: a rounded block that grips the disc behind the axle, does not turn with the wheel */
 export function caliper(R,col){const b=new Build(),r0=R*.36,r1=R*.62,n=8,a0=Math.PI*.5+.45,a1=Math.PI*.5+1.25,X=.04,Y=-.045;const s=(a,q,x)=>[x,Math.cos(a)*q,Math.sin(a)*-q];
   const pf=[[r0,X*.45],[r0+.012,X],[r1-.02,X],[r1,X*.4],[r1,Y]];for(let k=0;k<n;k++){const a=a0+(a1-a0)*k/n,c=a0+(a1-a0)*(k+1)/n;for(let i=0;i+1<pf.length;i++){const [q,x]=pf[i],[t,y]=pf[i+1];b.quad([s(a,q,x),s(c,q,x),s(c,t,y),s(a,t,y)],col,12)}}

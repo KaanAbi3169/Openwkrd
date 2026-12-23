@@ -1,7 +1,7 @@
 // Draws every vehicle in ~4 draw calls: one BatchedMesh (bodies, wheels, add-ons, doors), one shadow-only BatchedMesh of low-poly proxies, one instanced quad mesh for contact shadows and all light effects.
 import * as THREE from 'three';
 import {clamp} from '../core/util.js';
-import {convert,plates,cutDoor,addons,probe,wheelRig,brakeDisc,caliper,mergeParts} from './parts.js';
+import {convert,plates,cutDoor,addons,probe,wheelRig,brakeDisc,caliper,heavyWheel,mergeParts} from './parts.js';
 import {makeMaterial,makeDecals,makeData,W,PREVIEW0,FINISH,LIV} from './material.js';
 import {MODELS} from './models.js';
 import {createCabins} from './cabin.js';import {probeUniforms} from '../render/probe.js';
@@ -41,7 +41,7 @@ export function createView(G){
   /* ---- geometry library ---- */
   const add=addons();for(const k in add)geos.set(k,add[k]);
   const src=(n)=>A.packs.cars[n]||A.packs.vehicles?.[n];
-  const wheelR={},designs=Object.keys(mc);for(const id of designs){const R=wheelR[id]=mc[id].wheelR,base=wheelRig(convert([src('wheel_'+id)]),R),D0=brakeDisc(R);geos.set('wheel_'+id,mergeParts(base,D0.geo()))}
+  const wheelR={},designs=Object.keys(mc);for(const id of designs){const R=wheelR[id]=mc[id].wheelR,base=wheelRig(convert([src('wheel_'+id)]),R),D0=brakeDisc(R);geos.set('wheel_'+id,['bus','firetruck','truck'].includes(id)?heavyWheel(R,mc[id].wheelW/2).geo():mergeParts(base,D0.geo()))}
   geos.set('caliper',caliper(1,[58,59,62]));geos.set('caliper_s',caliper(1,[190,14,12]));
   for(const b of ['bike1','bike2'])for(const e of ['f','r'])geos.set(`wheel_${b}_${e}`,convert([src(`wheel_${b}_${e}`)]));for(const r of ['heli_rotor','heli_tailrotor'])geos.set(r,convert([src(r)]));
   // where the wheel shows its tread width: used to fit wide tyres

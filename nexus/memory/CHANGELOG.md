@@ -1,6 +1,8 @@
 # Änderungen
 Aus dem Git-Verlauf erzeugt, neueste zuerst.
 
+- 2026-12-23 062210b Plan the larger map, record the latest full test run
+- 2026-12-23 1a38c1c NEXUS: phone chat layout, change log from the repository
 - 2026-12-23 cb28f20 Add NEXUS, the studio platform for planning and tracking the game
 - 2026-12-23 aa6c675 Fix car doors, sneaking, open side walls and people run over while stepping out
 - 2026-12-23 5af0764 Survive weak laptop graphics: gentle start, pixel limits, crash memory, one frame in flight

@@ -17,7 +17,7 @@ export function createHud(G,ui,map){
   let diT=0,dsum=0,dt0=0,stT=0,lastSt='',lastDi='',subT=0,tEnd=null,tVal=0,tShown=-1,slow=0,wid='',ammoK='',clk='',objT='',prompt=null,actK='',dmg=[],lastHp=null,radioN='',spread=9;
   G.bus.on('money',e=>{if(!e||!e.delta)return;dsum=dt0>0?dsum+e.delta:e.delta;dt0=2.2;T(delta,(dsum>0?'+':'')+money(dsum));K(delta,'neg',dsum<0);K(delta,'on',true)});
   G.bus.on('hitmarker',e=>{hit.classList.remove('on');K(hit,'kill',!!(e&&e.kill));void 0;requestAnimationFrame(()=>hit.classList.add('on'))});
-  G.bus.on('playerHurt',e=>{const f=e&&e.from;S(vig,'opacity','1');vig._t=.18;if(!f)return;const d=dm.reduce((a,b)=>(a._l||0)<(b._l||0)?a:b);d._l=1.1;d._x=f.x;d._z=f.z});
+  G.bus.on('playerRespawn',()=>{vig._t=0;S(vig,'opacity','0')});G.bus.on('playerHurt',e=>{const f=e&&e.from;S(vig,'opacity','1');vig._t=.18;if(!f)return;const d=dm.reduce((a,b)=>(a._l||0)<(b._l||0)?a:b);d._l=1.1;d._x=f.x;d._z=f.z});
   /* API */
   ui.toast=(text,o={})=>{if(typeof o==='string')o={kind:o};text=String(text??'');if(!text)return;const last=toasts.lastChild;if(last&&last._x===text&&!last._o){last._l=3.2;return}const kc={ok:'var(--green)',good:'var(--green)',success:'var(--green)',bad:'var(--red)',error:'var(--red)',warn:'var(--gold)',money:'var(--green)'}[o.kind]||'var(--gold)',ic=iconId(o.icon)||(o.kind==='bad'||o.kind==='error'?'warn':o.kind==='ok'||o.kind==='good'?'check':'info');
     const t=el('div.toast',{style:'--tc:'+kc,html:icon(ic)+'<span>'+esc(text)+'</span>'});t._x=text;t._l=Math.min(7,2.6+text.length*.035);toasts.append(t);while(toasts.children.length>4)toasts.firstChild.remove()};

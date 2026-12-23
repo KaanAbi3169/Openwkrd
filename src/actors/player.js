@@ -49,6 +49,11 @@ export default function create(G){
       a.path([[bx,p.y,bz],[bx,p.y,bz]],dur+.25,end);a.camRise={t:now(),dur,h:l.y-p.y,s,c};a.play('climb',{loop:false,fade:.08,speed:sp,rise:l.h,onEnd:end})}
     G.audio?.play?.('jump',{pos:a.pos,vol:.6})}
 
+  // Swimming against a quay wall: pull yourself out over the coping and the railing onto the first free dry spot.
+  let shoreT=0;function shore(dt,yaw){shoreT=a.speed<.9?shoreT+dt:0;if(shoreT<.35)return;shoreT=0;const p=a.pos;
+    for(const o of [0,.45,-.45,.9,-.9])for(let d=.6;d<=4.4;d+=.25){const s=Math.sin(yaw+o),c=Math.cos(yaw+o),x=p.x+s*d,z=p.z+c*d,y=G.collision.floorAt(x,z,p.y+4.4);if(y<-.4||y-p.y<.9||!room(x,y,z,1.6))continue;
+      a.yaw=yaw+o;a.targetYaw=null;const n=Math.max(0,d-.5);a.path([[p.x,y+.25,p.z],[p.x+s*n,y+.75,p.z+c*n],[x,y,z]],1.15,()=>{a.vel.set(0,0,0);a.swimming=false;a.grounded=true},{air:true});a.swimming=false;G.audio?.play?.('jump',{pos:p,vol:.6});return}}
+
   /* ---------------- aim assist ---------------- */
   const hostile=o=>o.faction==='police'?(G.police?.stars||0)>0:o.hostile||o.target===a||o.lastAttack===a||o.kind==='gang'&&(o.brain?.target===a);
   const ally=o=>o.faction==='player'||o.ally||o.kind==='clerk'&&!o.hostile&&!a.aiming;
@@ -160,6 +165,7 @@ export default function create(G){
     // catch a ledge in mid-air / hop low obstacles while sprinting (touch friendly)
     else if(mag>.4&&!a.busy&&(a.blocked||a.speed<2.5||sprint)&&((!a.grounded&&!a.swimming&&a.airT>.12&&a.vel.y<3)||(sprint&&a.grounded))&&(G.frame&1)===0){const l=ledge(Math.atan2(wx,wz),a.grounded?1.25:1.7);if(l&&(a.grounded?l.kind==='vault':l.h>.5))traverse(l)}
     if(!a.grounded&&sprint)a.softLand=t+.1;
+    if(a.swimming&&!a.busy&&mag>.3)shore(dt,Math.atan2(wx,wz));else if(!a.swimming)shoreT=0;
   }
   function meleeTarget(){let b=null,bs=1e9;for(const o of G.actors.near(a.pos.x,a.pos.z,7,null,cand)){if(o===a||o.dead||o.vehicle||ally(o))continue;const d=Math.hypot(o.pos.x-a.pos.x,o.pos.z-a.pos.z),q=Math.abs(wrap(Math.atan2(o.pos.x-a.pos.x,o.pos.z-a.pos.z)-(I.move.x||I.move.y?a.yaw:G.camera?.yaw??a.yaw)));const s=d+q*1.6-(hostile(o)?2:0)-(o===a.lock?1.5:0);if(s<bs){bs=s;b=o}}return b}
 

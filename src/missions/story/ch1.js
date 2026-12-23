@@ -29,9 +29,9 @@ export const CH1=[
     {do:()=>m.sfx('phone')},{wait:.5},
     ['hilde','Kind, warum bist du wach? Egal. Ich hab Kaffee. Und zwei Herren vor der Tür, die keinen kriegen.'],
     ['mika','Was für Herren, Oma?'],['hilde','Die Sorte, die mit dem Fuß klopft. Beeil dich, der Kaffee wird kalt.'],
-   ]);await m.fade(false,.1);G.camera.yaw=b.door.yaw;m.data.start={x:p.pos.x,z:p.pos.z}}},
- {id:'lauf',async run(m){const b=home(m),d=m.door(b,2);m.quiet();m.toast('Linker Daumen: laufen. Rechter Daumen: umsehen.',{kind:'hint'});
-   let far=m.dist(d),h=0;m.loop(()=>{const q=m.dist(d);if(!h&&q<far-14){h=1;m.toast('Halte SPRINT gedrückt, um zu rennen.',{kind:'hint'})}else if(h===1&&q<far*.5){h=2;m.chat(['mika','Oma Hilde. Achtundsiebzig, eins fünfundfünfzig, und zwei Geldeintreiber. Hoffentlich komm ich rechtzeitig. Für die Geldeintreiber.'])}});
+   ]);for(const t of [t1,t2]){G.actors.remove(t);m.ents.delete(t)}await m.fade(false,.1);G.camera.yaw=b.door.yaw;m.data.start={x:p.pos.x,z:p.pos.z}}},
+ {id:'lauf',async run(m){const b=home(m),d=m.door(b,2);m.quiet();
+   let far=m.dist(d),h=0;m.loop(()=>{const q=m.dist(d);if(!h&&q<far-14)h=1;else if(h===1&&q<far*.5){h=2;m.chat(['mika','Oma Hilde. Achtundsiebzig, eins fünfundfünfzig, und zwei Geldeintreiber. Hoffentlich komm ich rechtzeitig. Für die Geldeintreiber.'])}});
    await m.goto(d,{r:15,text:'Lauf zu Oma Hilde.',label:'Oma'})}},
  {id:'faust',async run(m){const b=home(m),G=m.G,p=G.player;m.quiet();const oma=m.npc('hilde',{...m.door(b,.7,.2),yaw:b.door.yaw});const a=m.foe(m.door(b,2.6,1.1),{hostile:false,health:42}),c=m.foe(m.door(b,2.7,-1),{hostile:false,health:42});a.yaw=c.yaw=b.door.yaw+Math.PI;
    await m.talk([{cam:[{...m.door(b,7,3.5),h:1.7},{...m.door(b,1.5,0),h:1.2},{fov:40}]},['thug','Achthundert Dollar, Oma. Oder wir nehmen den Fernseher.'],['hilde','Den Fernseher? Junger Mann, der hat mehr Röhren als du Zähne. Und das wird gleich noch deutlicher.'],

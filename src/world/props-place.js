@@ -21,7 +21,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
   const put=(t,x,z,yaw,r,o={})=>{if(!o.force){if(onRoad(x,z,Math.min(r,.12))||onBridge(x,z)||taken(x,z,r)||(!o.y&&inB(x,z,Math.min(r,o.wall??r)))||(!o.y&&nearDoor(x,z,o.dr||3)))return null;const g=ground(x,z);if(g<-.9&&!o.y)return null}
     if(r>0&&!o.y)occ(x,z,r);return add(t,x,z,yaw,o)};
   const lampCol=d=>d==='downtown'||d==='neon'?[1,.86,.66]:d==='gosse'||d==='hafen'?[1,.56,.2]:[1,.66,.32];
-  const CONT=['#b4432f','#2d5d8c','#3c7a55','#c98a2b','#7d868c','#8c3a56','#d9d4c6','#285866'],CLO=['#e2452f','#2f7fc4','#f2b21c','#2fa37a','#e8e4da','#e06aa0'],NEWS=['#c8372b','#2b6cb0','#f2b21c','#e6e4de','#2f855a'],BIKE=['#c8372b','#2b6cb0','#e8e4da','#2f855a','#1f2227','#d9a21b'],DUMP=['#2f6b45','#4a5a63','#3d5f8a','#7a4a2c'];
+  const CONT=['#b4432f','#2d5d8c','#3c7a55','#c98a2b','#7d868c','#8c3a56','#d9d4c6','#285866'],CLO=['#e2452f','#2f7fc4','#f2b21c','#2fa37a','#e8e4da','#e06aa0'],NEWS=['#a8463a','#46698f','#c79a3e','#c9c6bd','#4b7560'],BIKE=['#c8372b','#2b6cb0','#e8e4da','#2f855a','#1f2227','#d9a21b'],DUMP=['#2f6b45','#4a5a63','#3d5f8a','#7a4a2c'];
   const blockAt=(x,z)=>city.blocks.find(b=>x>=b.x0-.1&&x<=b.x1+.1&&z>=b.z0-.1&&z<=b.z1+.1);
   const pick=w=>{let s=0;for(const [,v] of w)s+=v;let r=R()*s;for(const [t,v] of w)if((r-=v)<0)return t;return w[0][0]};
   /* ---- traffic lights, signs, name blades ---- */

@@ -15,6 +15,6 @@ export async function launch({w=844,h=390,q='',dist=false,touch=false,auto=true,
     ev:(f,a)=>p.evaluate(f,a),                                   // run code in the page, use window.__G
     sim:(sec,dt=1/30)=>p.evaluate(([a,b])=>__G.sim(a,b),[sec,dt]),  // advance game time without rendering
     shot:async(file)=>{await p.evaluate(()=>{__G.step(1/60);__G.render.draw(1/60)});await p.screenshot({path:file})},
-    errors:async()=>[...await p.evaluate(()=>__G.errors),...logs.filter(l=>/THREE\.WebGLProgram|Shader Error/.test(l))],   // a shader that does not compile only shows up on the console
+    errors:async()=>[...await p.evaluate(()=>__G.errors),...logs.filter(l=>!/off=[^&]*render/.test(q)&&/THREE\.WebGLProgram|Shader Error/.test(l))],   // a shader that does not compile only shows up on the console; without the renderer module the shared chunks are missing
     stats:()=>p.evaluate(()=>{const i=__G.render.r&&__G.render.r.info;if(!i)return null;return{calls:i.render.calls,tris:i.render.triangles,geos:i.memory.geometries,tex:i.memory.textures,progs:i.programs.length}}),
     close:async()=>{await b.close();s.close()}}}

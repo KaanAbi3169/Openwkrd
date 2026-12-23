@@ -1,6 +1,11 @@
 # Änderungen
 Aus dem Git-Verlauf erzeugt, neueste zuerst.
 
+- 2026-12-23 9a055b6 Record the full test run and sources of the visual rework
+- 2026-12-23 8520fca Close shutter gaps and corner shops, weather street furniture, steady police test
+- 2026-12-23 03ef0c6 Furnished 3D shops, real car doors, moulded and weathered facades
+- 2026-12-23 5adb961 Fix burnt-out nights and dawn, lift daytime shade, dustier grade, sit on the ground
+- 2026-12-23 09d169f NEXUS: refresh the change log
 - 2026-12-23 062210b Plan the larger map, record the latest full test run
 - 2026-12-23 1a38c1c NEXUS: phone chat layout, change log from the repository
 - 2026-12-23 cb28f20 Add NEXUS, the studio platform for planning and tracking the game

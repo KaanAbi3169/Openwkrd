@@ -1,22 +1,22 @@
 // Street furniture, vegetation, signs, lamps, traffic lights: everything small that dresses the city. Placement: props-place.js, geometry: props-geo.js.
 // API: streetName(x,z) hitTest(x,z,r)->id|null knock(id,{x,y,z}) blast(pos,r,by) benches[] atms[]
 import * as THREE from 'three';
-import {V_NAMES,H_NAMES} from './props-names.js';import {GEO,HEADS,glowGeo,lensGeo,jetGeo} from './props-geo.js';import {TYPES} from './props-types.js';
+import {V_NAMES,H_NAMES} from './props-names.js';import {GEO,MIXED,scanGeo,HEADS,glowGeo,lensGeo,jetGeo} from './props-geo.js';import {TYPES} from './props-types.js';
 import {materials} from './props-mat.js';import {place} from './props-place.js';import {Instancer} from './props-inst.js';import {Bodies} from './props-phys.js';
 import {height,CURB,SEA} from './city.js';import {pathD,lakeE,plazaD,fieldD,lawnFree,PLAZA} from './terrain-park.js';
 const V3=THREE.Vector3,UP=new V3(0,1,0);
 export default function create(G){
   const city=G.city,A=G.assets,root=new THREE.Group();root.name='props';root.matrixAutoUpdate=false;G.scene.add(root);
-  const mat=materials(G),I=new Instancer(G,root),nat=A.meta.nature,RC=A.meta.signs;
+  const mat=materials(G),I=new Instancer(G,root),nat={_imp:{...A.meta.nature._imp,...A.meta.trees._imp}},RC=A.meta.signs;
   /* ---- targets ---- */
   const T={};let tid=0;
-  for(const [id,d] of Object.entries(TYPES)){const [pk,nm]=d.src.split(':');const geo=pk==='geo'?GEO[nm]():A.geo(pk,nm);if(!geo)continue;const t=T[id]={...d,id,geo,i:tid++};
-    if(!geo.boundingBox)geo.computeBoundingBox();t.bb=geo.boundingBox;t.target=I.target(id,geo,d.veg?mat.veg:mat.solid,{ex:d.tint?{instanceColor:3}:{},shadow:!!d.shadow});t.g=I.group(t.target,d.dist,0,!!d.far);}
+  for(const [id,d] of Object.entries(TYPES)){const [pk,nm]=d.src.split(':');const raw=pk==='geo'?GEO[nm]():A.geo(pk,nm),pack=n=>A.geo('scan',n);if(!raw)continue;const geo=d.scan?(d.scan[0]==='*'?MIXED[d.scan.slice(1)](pack):scanGeo(pack(d.scan))):pk==='scan'?scanGeo(raw):raw,sm=d.scan||pk==='scan';const t=T[id]={...d,id,geo,i:tid++};
+    if(!geo.boundingBox)geo.computeBoundingBox();t.bb=geo.boundingBox;t.target=I.target(id,geo,d.veg===2?mat.veg2:d.veg?mat.veg:sm?mat.scan:mat.solid,{ex:d.tint?{instanceColor:3}:{},shadow:!!d.shadow});t.g=I.group(t.target,d.scan?d.lod:d.dist,0,!!d.far||!!d.scan);if(d.scan)t.g2=I.group(I.target(id+'~',raw,mat.solid,{ex:d.tint?{instanceColor:3}:{}}),d.dist,d.lod);}
   const plane=new THREE.PlaneGeometry(1,1),card=new THREE.PlaneGeometry(1,1);card.translate(0,.5,0);
-  const qx={aRect:4,aGlow:1},signs=I.target('signs',plane,mat.signs,{ex:qx,order:2}),boards=I.target('boards',plane,mat.boards,{ex:qx,order:2}),imp=I.target('imp',card,mat.imp,{ex:{aRect:4}});
+  const qx={aRect:4,aGlow:1},signs=I.target('signs',plane,mat.signs,{ex:qx,order:2}),boards=I.target('boards',plane,mat.boards,{ex:qx,order:2}),imp=I.target('imp',card,mat.imp,{ex:{aRect:4}}),imp2=I.target('imp2',card,mat.imp2,{ex:{aRect:4}});
   const gDecal=I.group(signs,46),gSign=I.group(signs,88),gBoard=I.group(boards,360),gGraf=I.group(signs,105);
   const glow=I.target('glow',glowGeo(),mat.glow,{ex:{aG:4,aC:4},order:6}),lens=I.target('lens',lensGeo(),mat.lens,{ex:{aS:2},order:6});const gGlow=I.group(glow,300),gLens=I.group(lens,210),gBeacon=I.group(glow,950);
-  const impG={};for(const id in T)if(T[id].far)impG[id]=I.group(imp,id==='bush'?120:id==='palm3'?100:270,T[id].dist);
+  const impG={};for(const id in T)if(T[id].far)impG[id]=I.group(T[id].veg===2?imp2:imp,id==='bush'?120:id==='palm3'?100:270,T[id].dist);
   /* ---- items ---- */
   const items=[],hash=new Map(),HC=8,hk=(x,z)=>Math.floor(x/HC)*4096+Math.floor(z/HC);
   const own=G.collision.ground!==height;                       // the terrain module replaced the ground function (then it knows the kerbs)
@@ -29,7 +29,7 @@ export default function create(G){
   function add(type,x,z,yaw,o={}){
     if(type==='_glow'){addGlow(null,gBeacon,30,x,z,9,[1,.8,.45],0,ground(x,z));return null}
     const t=T[type];if(!t)return null;const y=(o.y??ground(x,z))+(o.lift||0),sc=o.sc||1;const it={id:items.length,t,x,y,z,yaw,sc,syy:o.syy||1,h:[],kids:[],box:null,state:0,hp:t.id==='barrel'?25:t.id==='hydrant'?60:80};items.push(it);
-    const d=[compose(x,y,z,yaw,sc,sc*it.syy,sc).toArray()];if(t.tint){C.set(o.tint||'#e8e4da');d.push([C.r,C.g,C.b])}it.tint=d[1];it.h.push(I.add(t.g,x,z,d));
+    const d=[compose(x,y,z,yaw,sc,sc*it.syy,sc).toArray()];if(t.tint){C.set(o.tint||'#e8e4da');d.push([C.r,C.g,C.b])}it.tint=d[1];it.h.push(I.add(t.g,x,z,d));if(t.g2)it.h.push(I.add(t.g2,x,z,d));
     if(t.far){const q=nat._imp[type],s2=sc;it.h.push(I.add(impG[type],x,z,[compose(x,y-.05,z,0,q.w*s2,q.h*s2,q.w*s2).toArray(),q.rect]))}
     if(t.box){const [hx,hz,h]=t.box,of=t.off||0;it.boxDef={x:x+Math.sin(yaw)*of,z:z+Math.cos(yaw)*of,hx:hx*sc,hz:hz*sc,y0:y-.5,y1:y+h*sc,yaw,tag:'prop',data:{prop:it.id,breakable:t.knock}};it.box=G.collision.add(it.boxDef)}
     if(t.knock){const k=hk(x,z);let l=hash.get(k);if(!l)hash.set(k,l=[]);l.push(it)}
@@ -90,7 +90,7 @@ export default function create(G){
   let sx=1e9,sz=0,sn='';const areaAt=(x,z)=>city.blocks.find(b=>b.open&&b.name&&x>b.x0+4&&x<b.x1-4&&z>b.z0+4&&z<b.z1-4);
   function streetName(x,z){if(Math.abs(x-sx)+Math.abs(z-sz)<2)return sn;sx=x;sz=z;const a=areaAt(x,z);if(a)return sn=a.name;if(Math.hypot(x-city.statue.x,z-city.statue.z)<40)return sn='Lotseninsel';const q=city.nearestEdge(x,z),e=q.edge;if(!e||q.dist>75)return sn=city.districtAt(x,z)?'Hafenbecken':'';if(e.bridge)return sn=e.bridge.name;const n=city.nodes[e.a];return sn=e.axis==='x'?H_NAMES[n.j]:V_NAMES[n.i]}
   const quality=()=>{const t=G.render?.quality?.tier??2;I.scale=[.6,.8,1,1.2][t]??1;I.nearK=[.5,.72,1,1.25][t]??1;I.shadowR=[0,60,75,95][t]??75;mat.u.far.value=300*I.scale;I.dirty=true};G.bus.on('quality',quality);quality();
-  const api={cells:()=>I.list,lamps,streetName,hitTest,knock,blast,benches,atms,items,info,root,
+  const api={cells:()=>I.list,lamps,streetName,hitTest,knock,blast,benches,atms,items,info,sheds:info.sheds,root,
     counts(){const o={calls:0,tris:0,by:{}};root.traverse(m=>{if(m.isInstancedMesh&&m.visible&&m.count){o.calls++;const g=m.geometry,n=(g.index?g.index.count:g.attributes.position.count)/3*m.count;o.tris+=n;o.by[m.name.slice(6)||'jets']=[m.count,Math.round(n)]}});return o},
     init(){quality()},
     update(dt){if(G.interiors?.current)return;vehicles(dt);for(let i=queue.length-1;i>=0;i--){const q=queue[i];if(G.time<q.t)continue;queue.splice(i,1);const it=q.it;if(it.state===0){it.state=2;it.time=G.time;gone.push(it);for(const h of it.h)I.hide(h);unbox(it)}G.combat?.explode?.({x:it.x,y:it.y+.5,z:it.z},5.5,130,q.by)}

@@ -64,3 +64,8 @@ The user wants the open world to look like New York. Names stay fictional (Port 
 - `building.floors` now reaches 58 (Varro Tower); midtown and the financial district form two skyline peaks. Tall buildings must stay cheap.
 - Look: brownstone stoops, brick tenements with zig-zag iron fire escapes, cast-iron facades, setback art-deco towers and glass towers, rooftop wooden water tanks, big LED billboards at Neonplatz, yellow taxis, steam from manholes, hydrants, overhead-arm yellow traffic lights, green street signs, subway entrances, newspaper boxes, black bin bags on kerbs.
 
+
+## Rendering additions (city stage)
+- `src/render/post.js`: tiers 2/3 (`fx` in quality.js) run screen-space AO + contact shadows, sun shafts and wet-ground reflections from the depth buffer. The ground writes reflectivity as `1-alpha`. `?fx=0` switches them off. If a driver rejects a shader the effects turn themselves off.
+- `FOG.lm/lb/lk` in `src/render/shading.js`: the terrain's baked night-light map lights every fogged Lambert/Phong material. A material that adds the map itself defines `BD_NOLAMP`.
+- Props: `scan:'<mesh>',lod:<m>` in props-types.js draws the scanned mesh up to `lod` metres and the simple one beyond.

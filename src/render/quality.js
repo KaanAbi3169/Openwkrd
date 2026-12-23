@@ -2,8 +2,8 @@
 export const TIERS=[
  {tier:0,pixelRatio:1,   shadow:false,shadowSize:0,   shadowRadius:0, shadowEvery:0,pcf:1,drawDist:230,post:false,msaa:0,fxaa:false,bloom:0,rain:350, minScale:.7},
  {tier:1,pixelRatio:1.25,shadow:true, shadowSize:1024,shadowRadius:42,shadowEvery:2,pcf:1,drawDist:330,post:true, msaa:0,fxaa:true, bloom:3,rain:700, minScale:.65},
- {tier:2,pixelRatio:1.6, shadow:true, shadowSize:1536,shadowRadius:55,shadowEvery:1,pcf:2,drawDist:480,post:true, msaa:4,fxaa:false,bloom:4,rain:1200,minScale:.65},
- {tier:3,pixelRatio:2,   shadow:true, shadowSize:2048,shadowRadius:75,shadowEvery:1,pcf:2,drawDist:720,post:true, msaa:4,fxaa:false,bloom:5,rain:2000,minScale:.7}];
+ {tier:2,pixelRatio:1.6, shadow:true, shadowSize:1536,shadowRadius:55,shadowEvery:1,pcf:2,drawDist:480,post:true, msaa:4,fxaa:false,bloom:4,fx:1,rain:1200,minScale:.65},
+ {tier:3,pixelRatio:2,   shadow:true, shadowSize:2048,shadowRadius:75,shadowEvery:1,pcf:2,drawDist:720,post:true, msaa:4,fxaa:false,bloom:5,fx:2,rain:2000,minScale:.7}];
 export function guessTier(gl){
   let n='';try{const e=gl.getExtension('WEBGL_debug_renderer_info');n=String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER))}catch{}
   if(/swiftshader|llvmpipe|software/i.test(n))return 1;

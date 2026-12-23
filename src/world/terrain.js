@@ -1,6 +1,7 @@
 // All ground of Port Varro (New York layout): avenues, cross streets, kerbs, yards, Volkspark, squares, quays, piers, bridges, beach, rocks, ocean.
 // API: surface(x,z) · surfaceY(x,z) visual height incl. kerb · waterHeight(x,z,t?) · addLight(x,z,r,'#hex',strength) baked night light pool ·
 //      park{lawnFree(x,z,pad),pathD,lakeE,plazaD,LAKE,PLAZA,FIELD} · manholes[{x,y,z}] · pier · piers · rocks · tris · group · water
+import {FOG} from '../render/shading.js';
 import * as THREE from 'three';
 import {CURB,SIDEWALK,SEA,ISLAND,EAST,STATUE} from './city.js';
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
@@ -162,10 +163,11 @@ export default function create(G){
 
   /* ---- materials ---- */
   const LS=.8,LWd=1024,LHt=1152,lc=document.createElement('canvas');lc.width=LWd;lc.height=LHt;const lx=lc.getContext('2d');lx.fillStyle='#000';lx.fillRect(0,0,LWd,LHt);lx.globalCompositeOperation='lighter';
-  const lm=new THREE.CanvasTexture(lc);lm.flipY=false;lm.colorSpace=THREE.NoColorSpace;lm.generateMipmaps=false;lm.minFilter=THREE.LinearFilter;
+  const lm=FOG.lm;lm.image=lc;lm.flipY=false;lm.colorSpace=THREE.NoColorSpace;lm.generateMipmaps=false;lm.minFilter=THREE.LinearFilter;
   const SU=(G.sky&&G.sky.uniforms)||{},own=!SU.uNight;
   const U={uLay:{value:layerArray(G.assets.tex('ground').image)},uNoi:{value:noiseTex()},uLM:{value:lm},uLB:{value:new THREE.Vector4(BD.x0,BD.z0,LS/LWd,LS/LHt)},
     uNightT:SU.uNight||{value:0},uLampT:SU.uLamp||{value:0},uWetT:SU.uWet||{value:0},uTimeT:SU.uTime||{value:0},uSkyC:SU.uFogColor||{value:new THREE.Color(.5,.62,.75)},uSkyT:SU.uSkyTop||{value:new THREE.Color(.2,.38,.65)},uSunD:SU.uSunDir||{value:new THREE.Vector3(.4,.7,.3).normalize()},uSunC:SU.uSunColor||{value:new THREE.Color(3,2.7,2.2)}};
+  FOG.lb.copy(U.uLB.value);
   const mat=groundMaterial(U),group=B.build(mat);G.scene.add(group);
   // one dark mesh below everything: sea floor + bed under both land masses (closes sub-pixel T-junction gaps)
   {const p=[],ix=[],r=(x0,x1,z0,z1,y)=>{const v=p.length/3;p.push(x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0);ix.push(v,v+1,v+2,v,v+2,v+3)};r(FI.x0,FI.x1,FI.z0,FI.z1,-.5);r(FE.x0,FE.x1,FE.z0+280,FE.z1,-.5);r(BD.x0-100,BD.x1+100,BD.z0-100,BD.z1+100,-8.25);
@@ -211,5 +213,5 @@ export default function create(G){
     quality(q){const h=q&&q.tier===0?0:1;if(h!==hq){hq=h;if(h)mat.defines.HQ=1;else delete mat.defines.HQ;mat.needsUpdate=true}},
     always(dt){if(own){const S=G.sky||{};U.uTimeT.value=G.time;U.uNightT.value=U.uLampT.value=S.night||0;U.uWetT.value=S.wet||0}
       if(T.dirty){T.dirty=false;lm.needsUpdate=true}
-      const out=!(G.interiors&&G.interiors.current);if(group.visible!==out)group.visible=water.visible=out;lights.visible=out&&U.uLampT.value>.15}};
+      const out=!(G.interiors&&G.interiors.current);if(group.visible!==out)group.visible=water.visible=out;lights.visible=out&&U.uLampT.value>.15;FOG.lk.x=out?U.uLampT.value*8.5:0}};
   return T}

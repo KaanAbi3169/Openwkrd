@@ -7,6 +7,7 @@ import * as THREE from 'three';
 // Shared vectors survive UniformsUtils.clone(): every material points at the same instance, so one write updates the world.
 const shared=v=>{v.clone=function(){return this};return v};
 export const FOG={sun:shared(new THREE.Vector4(0,1,0,0)),      // xyz direction to the sun/moon glow, w = haze density (1/m)
+  lm:shared(new THREE.Texture()),lb:shared(new THREE.Vector4(0,0,0,0)),lk:shared(new THREE.Vector3()),   // street light map of the terrain (night): texture, world xz -> uv, x = strength
   col:shared(new THREE.Vector3())};                            // glow colour added to the fog in the sun's direction
 export const FOG_GLSL=/*glsl*/`
 uniform vec4 bdFogSun;uniform vec3 bdFogCol;
@@ -20,7 +21,13 @@ export function patchShading(){
   const rep=(k,a,b)=>{if(!C[k].includes(a)){console.error('[shading] three chunk changed: '+k);return}C[k]=C[k].replace(a,b)};
   C.fog_pars_vertex=`#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogW;\n#endif\n`;
   C.fog_vertex=`#ifdef USE_FOG\nvFogDepth=-mvPosition.z;vFogW=mvPosition.xyz*mat3(viewMatrix);\n#endif\n`;   // v*M = transpose(M)*v : view -> world rotation
-  C.fog_pars_fragment=`#ifdef USE_FOG\nuniform vec3 fogColor;varying float vFogDepth;varying vec3 vFogW;${FOG_GLSL}\n#ifdef FOG_EXP2\nuniform float fogDensity;\n#else\nuniform float fogNear;uniform float fogFar;\n#endif\n#endif\n`;
+  C.fog_pars_fragment=`#ifdef USE_FOG\nuniform vec3 fogColor;uniform sampler2D bdLm;uniform vec4 bdLb;uniform vec3 bdLk;varying float vFogDepth;varying vec3 vFogW;${FOG_GLSL}\n#ifdef FOG_EXP2\nuniform float fogDensity;\n#else\nuniform float fogNear;uniform float fogFar;\n#endif\n#endif\n`;
+  // street lamps, shop windows and neon also light people, cars, trees and facades, not only the ground
+  C.lights_fragment_begin+=`
+#if defined(USE_FOG) && defined(RE_IndirectDiffuse) && !defined(BD_NOLAMP)
+if(bdLk.x>.01){vec3 lw=vFogW+cameraPosition,ln=inverseTransformDirection(geometryNormal,viewMatrix);vec3 ll=texture2D(bdLm,(lw.xz+ln.xz*1.6-bdLb.xy)*bdLb.zw).rgb;irradiance+=ll*ll*bdLk.x*(.62+.38*ln.y)*(1.-smoothstep(7.,17.,lw.y));}
+#endif
+`;
   C.fog_fragment=`#ifdef USE_FOG
 {float fd=length(vFogW);
 #ifdef FOG_EXP2
@@ -31,7 +38,7 @@ float fogFactor=1.-(1.-smoothstep(fogNear,fogFar,fd))*exp(-fd*bdFogSun.w);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,bdFogColor(fogColor,vFogW/max(fd,1e-3)),fogFactor);}
 #endif
 `;
-  const add=u=>{if(u&&!u.bdFogSun){u.bdFogSun={value:FOG.sun};u.bdFogCol={value:FOG.col}}};
+  const add=u=>{if(u&&!u.bdFogSun){u.bdFogSun={value:FOG.sun};u.bdFogCol={value:FOG.col};u.bdLm={value:FOG.lm};u.bdLb={value:FOG.lb};u.bdLk={value:FOG.lk}}};
   add(THREE.UniformsLib.fog);for(const k in THREE.ShaderLib)if(THREE.ShaderLib[k].uniforms&&THREE.ShaderLib[k].uniforms.fogColor)add(THREE.ShaderLib[k].uniforms);
   rep('tonemapping_pars_fragment','vec3 CustomToneMapping( vec3 color ) { return color; }',TONE_GLSL+'\nvec3 CustomToneMapping(vec3 color){return bdTone(color*toneMappingExposure);}');
   const s=C.shadowmap_pars_fragment,a=s.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'),b=s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');

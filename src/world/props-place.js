@@ -37,18 +37,23 @@ export function place(G,{add,quad,ground,rects:RC,park}){
   /* ---- subway entrances on wide sidewalk-side corners of the island ---- */
   const subs=[];
   /* ---- along every kerb ---- */
-  const KERB={gosse:[['hydrant',2],['newsbox',1.2],['bin',2],['trashbags',7],['meter',2],['phonebox',.9],['bicycle',1],['postbox',.6]],altstadt:[['bicycle',4],['trashbags',3.5],['bin',2],['hydrant',2],['newsbox',2],['postbox',1],['meter',3],['bollard',1]],downtown:[['newsbox',3.5],['hydrant',2.5],['bin',2.5],['planter',3],['trashbags',2.5],['postbox',1.2],['phonebox',1],['bicycle',1.4],['bollard',2]],neon:[['newsbox',4],['hydrant',2],['bin',3],['trashbags',2.5],['planter',2],['phonebox',1.4],['bollard',3]],
+  const KERB={gosse:[['hydrant',2],['newsbox',1.2],['ashcan',2.5],['ashcan2',2.5],['utilbox',.8],['trashbags',7],['meter',2],['phonebox',.9],['bicycle',1],['postbox',.6]],altstadt:[['bicycle',4],['trashbags',3.5],['bin',2],['hydrant',2],['newsbox',2],['postbox',1],['meter',3],['bollard',1]],downtown:[['newsbox',3.5],['hydrant',2.5],['bin',2.5],['planter',3],['trashbags',2.5],['postbox',1.2],['phonebox',1],['bicycle',1.4],['bollard',2]],neon:[['newsbox',4],['hydrant',2],['bin',3],['trashbags',2.5],['planter',2],['phonebox',1.4],['bollard',3]],
     gartenstadt:[['trashbags',3],['hydrant',2],['bin',1],['bicycle',3],['postbox',1],['meter',1]],sonnenberg:[['hydrant',2],['postbox',1.4]],hafen:[['barrier',2],['cone',2],['pallet',2.5],['trashbags',2],['hydrant',1.4],['tires',2],['bollard',1.5]],suedpier:[['barrier',1.4],['trashbags',2.5],['hydrant',2],['bollard',2.5],['bicycle',1.5],['newsbox',1]],strand:[['bin',2.5],['bicycle',3.5],['hydrant',1.6],['newsbox',1.4],['planter',2],['phonebox',1]]};
   const DENS={gosse:.62,altstadt:.62,downtown:.6,neon:.7,gartenstadt:.42,sonnenberg:.16,hafen:.4,suedpier:.45,strand:.5};
-  const TREE={gosse:[24,['tree2']],altstadt:[13,['tree1','tree2','tree2']],downtown:[25,['tree2']],neon:[40,['tree2']],gartenstadt:[9.5,['tree1','tree1','tree2']],sonnenberg:[13,['tree1','tree2']],suedpier:[30,['tree2']],strand:[17,['palm1','palm2']]};
-  const RAD={bin:.36,hydrant:.3,trashbags:.75,newsbox:.42,postbox:.42,phonebox:.62,bicycle:.8,meter:.2,planter:.6,bollard:.2,barrier:.9,cone:.3,pallet:.8,tires:.7};
-  const quay=[];let stopN=0;
+  const TREE={gosse:[20,['tree1']],altstadt:[13,['tree1','tree1','tree2']],downtown:[25,['tree1']],neon:[40,['tree1']],gartenstadt:[9.5,['tree1','tree1','tree2']],sonnenberg:[13,['tree1','tree2']],suedpier:[30,['tree2']],strand:[17,['palm1','palm2']]};
+  const RAD={bin:.36,ashcan:.36,ashcan2:.36,utilbox:.42,hydrant:.3,trashbags:.75,newsbox:.42,postbox:.42,phonebox:.62,bicycle:.8,meter:.2,planter:.6,bollard:.2,barrier:.9,cone:.3,pallet:.8,tires:.7};
+  const sheds=[],quay=[];let stopN=0;
   for(const e of city.edges){const A=city.nodes[e.a],N=city.nodes[e.b],ax=e.axis==='x';
     if(e.bridge){for(let t=26;t<e.len-24;t+=26)for(const s of[-1,1]){const x=A.x+t,z=A.z+s*(e.w/2+SW-.35);add('lamp',x,z,s>0?PI:0,{glow:{c:[1,.7,.38],R:7}})}continue}
     const c0=(ax?A.hw:A.hd)+SW,c1=e.len-(ax?N.hw:N.hd)-SW;
     for(const s of[-1,1]){const at=(t,o)=>ax?[A.x+t,A.z+s*(e.w/2+o)]:[A.x+s*(e.w/2+o),A.z+t],road=ax?(s>0?PI:0):(s>0?-PI/2:PI/2),along=ax?0:PI/2;
       const mid=at((c0+c1)/2,1.8),bl=blockAt(...mid),open=bl&&bl.open,d=bl?bl.district:city.districtAt(...mid),outer=!bl;
       const parkS=open==='park'||open==='green';
+      // facades under repair: sidewalk shed with pipe scaffold on top; reserved first so that no lamp or tree grows through it
+      if(bl&&!open&&['gosse','altstadt','downtown','neon'].includes(d)&&c1-c0>30&&R.chance(d==='gosse'?.2:.13)){const n=R.int(4,6),t0=R.range(c0+6,c1-6-n*3),lv=R.int(2,4);let ok=true;for(let i=0;i<n;i++){const [x,z]=at(t0+i*3+1.5,1.95);if(taken(x,z,1.2)||onRoad(x,z,1)||!inB(...at(t0+i*3+1.5,SW+1),.1))ok=false}
+        if(ok){for(let i=0;i<n;i++){const [x,z]=at(t0+i*3+1.5,1.95),y=ground(x,z);const p=add('shed',x,z,road,{y});sheds.push([x,z,road]);if(i%2===0)quad('signs',RC['po'+R.int(0,3)],{parent:p,x:0,y:3.46,z:1.485,w:.62,h:.94,glow:.15});for(let l=0;l<lv;l++){const q=at(t0+i*3+1.5,SW-.62);add('scaff',q[0],q[1],road,{y:y+2.96+l*2})}
+          for(const o of[-.3,.7,1.7])occ(...at(t0+i*3+1.5+o,.7),.6)}
+          for(let i=0;i<=n;i++)for(const o of[.53,3.37]){const [x,z]=at(t0+i*3,o);add('shedpost',x,z,road)}}}
       // lamps: staggered on side streets, both sides on avenues
       const wide=e.w>=16,ornate=parkS||d==='altstadt'||d==='gartenstadt',lt=ornate?'lamp_old':'lamp',step=ornate?20:27;
       for(let t=c0+(wide?4:s>0?6:6+step/2);t<c1-1;t+=step){const [x,z]=at(t,.45);put(lt,x,z,road,.35,{dr:1.4,glow:{c:lampCol(d),R:ornate?5.2:8.5,fl:d==='gosse'&&R.chance(.16)?R.range(.1,1):0}})}
@@ -142,5 +147,5 @@ export function place(G,{add,quad,ground,rects:RC,park}){
   for(const [x,z,y,k] of[[EAST.x0+1.2+8,ZS[17]+14,PI,2],[XS[6]+90,(G.terrain?.beachZ||EAST.z1+14)+3.2,PI,5],[XS[9]+8.6,60,-PI/2,1],[XS[9]+8.6,-190,-PI/2,7]]){const p=put('billboard',x,z,y,3,{});if(p)quad('boards',[(k%2)*.5,Math.floor(k/2)*.25,.5,.25],{parent:p,x:0,y:5.4,z:.15,w:8.1,h:4.05,glow:1.15})}
   // quayside containers and cranes on the hafen shore
   {const S=city.statue;add('statue',S.x,S.z,1.15,{noGroundTilt:1});add('_glow',S.x+Math.cos(1.15)*11+Math.sin(1.15)*6.6,S.z-Math.sin(1.15)*11+Math.cos(1.15)*6.6,0,{})}
-  return{subs,atms};
+  return{subs,atms,sheds};
 }

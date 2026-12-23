@@ -1,0 +1,40 @@
+<body style="margin:0"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","meshopt":"/node_modules/meshoptimizer/meshopt_simplifier.module.js"}}</script><script type="module">
+// Scanned trees (Poly Haven, CC0) -> trunk mesh + leaf-cluster cards + far card. Atlas 1024: one 512 px row per tree: [4 clusters 256²][trunk 256²][far card 256x512]
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {MeshoptSimplifier as S} from 'meshopt';
+const W=1024,atlas=new Float32Array(W*W*4),geo={},imp={};let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const r=new T.WebGLRenderer({antialias:false,alpha:true});r.outputColorSpace=T.LinearSRGBColorSpace;r.setClearColor(0,0);
+const img=u=>new T.TextureLoader().loadAsync(u);
+// supersampled linear, premultiplied render into the atlas
+function bake(sc,cam,x,y,w,h,k=4){const rt=new T.WebGLRenderTarget(w*k,h*k,{type:T.FloatType});r.setRenderTarget(rt);r.clear();r.render(sc,cam);const px=new Float32Array(w*k*h*k*4);r.readRenderTargetPixels(rt,0,0,w*k,h*k,px);rt.dispose();r.setRenderTarget(null);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const o=((y+h-1-j)*W+x+i)*4;for(let b=0;b<k;b++)for(let a=0;a<k;a++){const q=((j*k+b)*w*k+i*k+a)*4;for(let c=0;c<4;c++)atlas[o+c]+=px[q+c]/k/k}}}
+const mat=(map,al,rot)=>new T.ShaderMaterial({side:T.DoubleSide,uniforms:{m:{value:map},al:{value:al},c:{value:new T.Vector3()},R:{value:1e9},cc:{value:new T.Vector3()},cr:{value:1},far:{value:0},rep:{value:rot||new T.Vector4(1,1,0,0)}},
+  vertexShader:'varying vec2 u;varying vec3 p,n;uniform vec4 rep;void main(){u=uv*rep.xy+rep.zw;p=position;n=normalize(normal);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 u;varying vec3 p,n;uniform sampler2D m,al;uniform vec3 c,cc;uniform float R,cr,far;void main(){vec4 t=texture2D(m,u);${al?'if(texture2D(al,u).r<.45)discard;':''}vec3 d=p-c;float e=length(d)/R;if(e>.8+.2*fract(sin(dot(floor(p*28.),vec3(12.9,78.2,37.7)))*43758.5))discard;
+   vec3 N=gl_FrontFacing?n:-n;float k=.72+.28*abs(N.y);float q=length(p-cc)/cr;k*=mix(1.,mix(.5,1.08,smoothstep(.35,1.,q))*mix(.72,1.05,smoothstep(-1.,1.,(p.y-cc.y)/cr)),far);gl_FragColor=vec4(t.rgb*k,1.);}`});
+async function tree(name,id,row,o){
+  const g=(await new GLTFLoader().loadAsync(`/raw/ph/${id}/${id}.gltf`)).scene,M={};g.updateMatrixWorld(true);g.traverse(m=>{if(m.isMesh){const k=/leaves/.test(m.material.name)?'leaves':/branch/.test(m.material.name)?'branch':'trunk';m.geometry.applyMatrix4(m.matrixWorld);M[k]=m}});
+  const al=await img(`/raw/ph/${id}/alpha.png`);al.flipY=false;for(const k in M){const t=M[k].material.map;t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8}
+  const tr=k=>{const t=M[k].material.map;return new T.Vector4(t.repeat.x,t.repeat.y,t.offset.x,t.offset.y)},ml={leaves:mat(M.leaves.material.map,al),branch:mat(M.branch.material.map,null,tr('branch')),trunk:mat(M.trunk.material.map,null)};
+  const sc=new T.Scene(),me={};for(const k in M)sc.add(me[k]=new T.Mesh(M[k].geometry,ml[k]));for(const k in me)me[k].frustumCulled=false;
+  const P=M.leaves.geometry.attributes.position,I=M.leaves.geometry.index,n=I.count/3,pts=[];for(let i=0;i<26000;i++){const t=Math.floor(rnd()*n)*3;pts.push(new T.Vector3().fromBufferAttribute(P,I.getX(t)))}
+  const cc=new T.Vector3();pts.forEach(p=>cc.addScaledVector(p,1/pts.length));let cr=0;pts.forEach(p=>cr=Math.max(cr,p.distanceTo(cc)));cr*=.92;
+  // k-means leaf clusters
+  let K=pts.slice(0,o.k).map(p=>p.clone()),own=new Int32Array(pts.length);for(let it=0;it<14;it++){const s=K.map(()=>[new T.Vector3(),0]);pts.forEach((p,i)=>{let b=0,d=1e9;K.forEach((c,j)=>{const e=c.distanceToSquared(p);if(e<d){d=e;b=j}});own[i]=b;s[b][0].add(p);s[b][1]++});K=K.map((c,j)=>s[j][1]?s[j][0].divideScalar(s[j][1]):c)}
+  const cnt=K.map(()=>0),rad=K.map(()=>0);pts.forEach((p,i)=>{cnt[own[i]]++;rad[own[i]]+=p.distanceTo(K[own[i]])});rad.forEach((v,j)=>rad[j]=v/Math.max(1,cnt[j]));const mean=rad.reduce((a,b)=>a+b)/K.length,R=mean*o.r;
+  const out=c=>c.clone().sub(cc).setY((c.y-cc.y)*.8+cr*.25).normalize();const order=K.map((c,j)=>j).sort((a,b)=>cnt[b]-cnt[a]),src=[order[0],order[3],order[7],order[12]];
+  me.trunk.visible=false;src.forEach((j,q)=>{const c=K[j],up=out(c),side=new T.Vector3().crossVectors(up,new T.Vector3(.3,.2,1)).normalize(),cam=new T.OrthographicCamera(-R,R,R,-R,.01,20);cam.position.copy(c).addScaledVector(side,8);cam.up.copy(up);cam.lookAt(c);cam.updateMatrixWorld();for(const k in ml){ml[k].uniforms.c.value.copy(c);ml[k].uniforms.R.value=R;ml[k].uniforms.far.value=0}bake(sc,cam,(q&1)*256,row*512+(q>>1)*256,256,256)});
+  me.trunk.visible=true;
+  // far card: whole tree
+  const bb=new T.Box3();for(const k in M){M[k].geometry.computeBoundingBox();bb.union(M[k].geometry.boundingBox)}const w=Math.max(-bb.min.x,bb.max.x)*1.02,h=bb.max.y*1.01,cam=new T.OrthographicCamera(-w,w,h,0,.01,60);cam.position.set(0,0,30);for(const k in ml){ml[k].uniforms.R.value=1e9;ml[k].uniforms.far.value=1;ml[k].uniforms.cc.value.copy(cc);ml[k].uniforms.cr.value=cr}bake(sc,cam,768,row*512,256,512);
+  imp[name]={rect:[.75,row*.5,.25,.5],w:w*2*o.sc,h:h*o.sc};
+  // trunk texture
+  {const s2=new T.Scene(),q=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{m:{value:M.trunk.material.map}},vertexShader:'varying vec2 u;void main(){u=vec2(uv.x,1.-uv.y);gl_Position=vec4(position,1.);}',fragmentShader:'varying vec2 u;uniform sampler2D m;void main(){gl_FragColor=vec4(texture2D(m,u).rgb,1.);}'}));q.frustumCulled=false;s2.add(q);bake(s2,cam,512,row*512,256,256)}
+  const G=geo[name]={p:[],n:[],uv:[],c:[],s:[],i:[]};
+  const B=M.trunk.geometry,bp=new Float32Array(B.attributes.position.array),bu=B.attributes.uv.array,[ix]=S.simplifyWithAttributes(new Uint32Array(B.index.array),bp,3,new Float32Array(bu),2,[.25,.25],null,o.trunk*3,1,['Prune']);const map=new Map();
+  for(const v of ix){if(!map.has(v)){map.set(v,G.p.length/3);const y=bp[v*3+1];G.p.push(bp[v*3]*o.sc,y*o.sc,bp[v*3+2]*o.sc);G.n.push(...['getX','getY','getZ'].map(f=>B.attributes.normal[f](v)));G.uv.push(.5+(.004+Math.min(1,Math.max(0,bu[v*2]))*.992)*.25,row*.5+(.004+Math.min(1,Math.max(0,bu[v*2+1]))*.992)*.25);const a=.7+.3*Math.min(1,y/.5),q=y>cc.y-cr*.6?.7:1;G.c.push(a*q,a*q,a*q);G.s.push(0)}G.i.push(map.get(v))}
+  K.forEach((c,j)=>{if(cnt[j]<6)return;const up=out(c),q=Math.floor(rnd()*4),s=R*(.86+.3*rnd())*(rad[j]/mean*.5+.5),a0=rnd()*3.14,d=c.distanceTo(cc)/cr,ao=Math.min(1.12,(.5+.62*d)*(.86+.2*(c.y-cc.y)/cr));const e=new T.Vector3().crossVectors(up,Math.abs(up.y)>.9?new T.Vector3(1,0,0):new T.Vector3(0,1,0)).normalize(),f=new T.Vector3().crossVectors(up,e);
+    for(let t=0;t<o.quads;t++){const a=a0+t*Math.PI/o.quads,x=e.clone().multiplyScalar(Math.cos(a)).addScaledVector(f,Math.sin(a)),b=G.p.length/3;for(const [u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const p=c.clone().addScaledVector(x,u*s).addScaledVector(up,v*s);G.p.push(p.x*o.sc,p.y*o.sc,p.z*o.sc);const N=p.clone().sub(cc).normalize().multiplyScalar(.8).add(new T.Vector3(0,.45,0)).normalize();G.n.push(N.x,N.y,N.z);G.uv.push(((q&1)+(u*.5+.5)*.98+.01)*.25,row*.5+((q>>1)+(.5-v*.5)*.98+.01)*.25);const k=ao*(v>0?1.08:.86);G.c.push(k,k,k);G.s.push(.35+.65*d)}G.i.push(b,b+1,b+2,b,b+2,b+3)}});
+  g.traverse(m=>m.isMesh&&m.geometry.dispose())}
+window.run=async()=>{await S.ready;await tree('tree1','tree_small_02',0,{k:120,r:2.1,quads:3,trunk:700,sc:1.75});await tree('tree2','island_tree_01',1,{k:130,r:2.1,quads:3,trunk:800,sc:1.55});
+  const o=new Uint8Array(W*W*4),e=x=>x<=.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-.055;for(let i=0;i<o.length;i++)o[i]=Math.round(255*Math.min(1,Math.max(0,i%4===3?atlas[i]:e(atlas[i]))));let s='';for(let i=0;i<o.length;i+=32768)s+=String.fromCharCode(...o.subarray(i,i+32768));return{rgba:btoa(s),geo,imp}};window.ready=1;
+</script>

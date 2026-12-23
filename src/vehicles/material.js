@@ -59,7 +59,7 @@ const FM=/*glsl*/`
  vec3 ln=cross(dFdx(p),dFdy(p));ln/=max(length(ln),1e-12);if(dot(ln,p-vec3(0.,.8,p.z*.8))<0.)ln=-ln;
  bdAO=1.;float ao=vCol.r;
  if(s<.5){vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);bdAO=ao;isP=1.;alb=pc*ao;bdPaint=pc;}
- else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=1.;bdShin=220.;}
+ else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=.22;bdShin=1400.;}
  else if(s>7.5&&s<8.5||s>19.5&&s<23.5){bool tx=s>19.;vec3 t=tx?texture2D(uAtlas,vTx).rgb:vCol;alb=t*(tx?1.1:.4);bdAO=tx?.35+.65*ao:1.;bdRefl=.55;bdF0=.07;bdSpec=.9;bdShin=140.;vec4 l=vd(3),b=vd(10);float lum=dot(t,vec3(.34));float bl=p.x>0.?b.x:b.y;vec3 e=vec3(0.);
   float warm=step(t.b*2.2,t.r)*step(.12,t.r),red=step(t.g*2.6,t.r)*step(.06,t.r)*step(p.z,0.),org=(1.-red)*warm,wh=(1.-red)*(1.-org);
   if(s>22.5)e=vec3(1.,.36,.02)*bl*(1.+lum*4.);else if(s>21.5)e=vec3(l.z*(.8+lum*3.));else if(s>19.5&&s<20.5)e=l.x*vec3(1.,.95,.85)*(.55+lum*5.);

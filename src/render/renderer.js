@@ -19,11 +19,11 @@ export default function create(G){
   const shR=r.shadowMap.render;r.shadowMap.render=function(...a){const i=r.info.render,c=i.calls,t=i.triangles;shR.apply(this,a);if(i.calls>c){stats.shadowCalls=i.calls-c;stats.shadowTris=i.triangles-t}};
 
   /* ---- size & tiers ---- */
-  let dirty=true,W=0,H=0,lost=false,T=TIERS[1];
+  const env={cam,dir:null,sun:0,rays:0,col:null,wet:0},fxOk=G.Q.get('fx')!=='0';let dirty=true,W=0,H=0,lost=false,T=TIERS[1];
   const mark=()=>{dirty=true};addEventListener('resize',mark);addEventListener('orientationchange',()=>{mark();setTimeout(mark,250);setTimeout(mark,700)});window.visualViewport&&visualViewport.addEventListener('resize',mark);
   function resize(){dirty=false;W=Math.max(2,innerWidth);H=Math.max(2,innerHeight);const pr=Math.min(devicePixelRatio||1,T.pixelRatio)*(T.post?1:quality.scale);
     r.setPixelRatio(pr);r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();quality.pixelRatio=pr;
-    if(T.post)post.size(W*pr*quality.scale,H*pr*quality.scale,Math.min(T.msaa,r.capabilities.maxSamples||0),T.bloom);else post.free()}
+    if(T.post)post.size(W*pr*quality.scale,H*pr*quality.scale,Math.min(T.msaa,r.capabilities.maxSamples||0),T.bloom,fxOk?T.fx||0:0);else post.free()}
   function apply(tier,scale){const ch=tier!==quality.tier||!apply.once;apply.once=true;T=TIERS[tier];quality.tier=tier;quality.scale=scale;quality.shadow=T.shadow;quality.drawDist=T.drawDist;quality.rain=T.rain;dirty=true;
     if(ch){sun.castShadow=T.shadow;cam.near=.2;cam.far=2200;   // the whole map (1260 x 1440 m) stays visible through the haze; modules cull detail at quality.drawDist
       const s=sun.shadow;if(T.shadow&&s.mapSize.x!==T.shadowSize){s.mapSize.set(T.shadowSize,T.shadowSize);if(s.map){s.map.dispose();s.map=null}}
@@ -74,7 +74,7 @@ export default function create(G){
     r.toneMappingExposure=post.U.exposure.value=L.exposure;post.U.bloom.value=L.bloom;stats.shadowCalls=stats.shadowTris=0;
     const sh=placeSun(L);if(sh)r.shadowMap.needsUpdate=true;
     if(T.post){r.setRenderTarget(post.target);r.render(scene,cam);const i=r.info.render,c=i.calls,t=i.triangles,p=i.points,l=i.lines;
-      post.render(T.fxaa,L.threshold);i.calls=c;i.triangles=t;i.points=p;i.lines=l}
+      {const u=G.sky&&G.sky.uniforms,inn=G.interiors&&G.interiors.current,day=u?1-u.uNight.value:1;env.dir=L.dir;env.col=L.color;env.sun=inn?0:L.shadow*day;env.rays=inn?0:L.shadow*day*(G.sky?.raysK??1);env.wet=inn?0:u?u.uWet.value:0;post.render(T.fxaa,L.threshold,env)};i.calls=c;i.triangles=t;i.points=p;i.lines=l}
     else{r.setRenderTarget(null);r.render(scene,cam)}}
 
   /* ---- thumbnails for menus ---- */

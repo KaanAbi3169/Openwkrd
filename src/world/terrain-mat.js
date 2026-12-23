@@ -20,7 +20,7 @@ uniform sampler2DArray uLay;uniform sampler2D uNoi;uniform sampler2D uLM;uniform
 in vec3 vWP;in vec3 vWN;flat in vec4 vM;in float vMix;in vec4 vTi;in vec4 vP;
 const float SC[12]=float[12](.22,.2,.278,.17,.3,.42,.3,.16,.13,.2,.4,.09);
 const float ORG[12]=float[12](1.,.3,0.,.8,0.,0.,0.,1.,1.,1.,0.,1.);
-float gFlat,gPud;
+float gFlat,gPud,gRef;vec2 gB;
 float ln(float d,float h){float f=fwidth(d)*.75+1e-4;return(1.-smoothstep(h-f*.5,h+f,abs(d)))*min(1.,h*2./f+.15);}
 float bx(vec2 p,vec2 b){vec2 q=abs(p)-b;return max(q.x,q.y);}
 float cov(float d){float f=fwidth(d)*.75+1e-4;return 1.-smoothstep(-f*.4,f,d);}
@@ -91,24 +91,26 @@ const FRAG=`
  c*=1.-.35*uWetT;c=mix(c,c*vec3(.5,.52,.55),gPud);
  diffuseColor.rgb=max(c,vec3(.004));
  gWet=uWetT*(1.-soft*.8);
+ float hgt=dot(diffuseColor.rgb,vec3(.33));gB=vec2(dFdx(hgt),dFdy(hgt))*(1.-gPud)*smoothstep(26.,5.,length(cameraPosition-vWP));
 }`;
 const OUT=`
 {
  vec3 V=normalize(cameraPosition-vWP);vec2 w=vWP.xz;
  vec2 luv=(w-uLB.xy)*uLB.zw;vec3 lm=texture2D(uLM,luv).rgb;lm*=lm;
- outgoingLight+=diffuseColor.rgb*lm*uLampT*5.5;
+ outgoingLight+=diffuseColor.rgb*lm*uLampT*5.5;gRef=0.;
+ {vec3 H=normalize(V+uSunD);float nh=max(dot(normalize(vWN),H),0.),fr=pow(1.-max(dot(V,H),0.),5.);outgoingLight+=uSunC*reflectedLight.directDiffuse*(.5*pow(nh,18.)+1.6*fr*pow(nh,40.))*(1.-gWet)*(1.-uNightT);}
  if(gWet>.01){vec4 rn=texture2D(uNoi,w*.21+vec2(uTimeT*.03,uTimeT*.021));vec2 rp=(rn.ba-.5)*mix(.35,.12,gPud);vec3 N=normalize(vWN+vec3(rp.x,0.,rp.y));float f=pow(1.-max(dot(N,V),0.),4.);float k=gWet*(.03+.5*f)*mix(.35,1.,gPud)+gPud*.05;
-  vec3 R=reflect(-V,N);outgoingLight=mix(outgoingLight,mix(uSkyC,uSkyT,clamp(R.y*1.3,0.,1.))*.9,clamp(k,0.,.8));
+  vec3 R=reflect(-V,N);outgoingLight=mix(outgoingLight,mix(uSkyC,uSkyT,clamp(R.y*1.3,0.,1.))*.9,clamp(k,0.,.8));gRef=clamp(k*1.5,0.,.85)*gFlat;
   vec2 dir=normalize(w-cameraPosition.xz+1e-3);vec3 g=vec3(0.);for(int i=1;i<4;i++){vec3 q=texture2D(uLM,luv+(dir*float(i)*4.5+rp*7.)*uLB.zw).rgb;g+=q*q;}
   outgoingLight+=g*uLampT*gWet*mix(.22,1.1,gPud)*(.12+f);
   outgoingLight+=uSunC*.35*pow(max(dot(R,uSunD),0.),mix(60.,500.,gPud))*mix(.25,2.,gPud)*gWet*(1.-uNightT);}
 }
 `;
-export function groundMaterial(U){const m=new THREE.MeshLambertMaterial({color:0xffffff});m.name='ground';m.defines={HQ:1};
+export function groundMaterial(U){const m=new THREE.MeshLambertMaterial({color:0xffffff});m.name='ground';m.defines={HQ:1,BD_NOLAMP:1};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nin vec4 aT;in vec4 aM;in vec4 aP;out vec3 vWP;out vec3 vWN;flat out vec4 vM;out float vMix;out vec4 vTi;out vec4 vP;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;vM=vec4(aM.x,aM.y,0.,aM.w);vMix=aM.z/255.;vTi=aT;vP=aP;`);
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+PARS+'float gWet;').replace('#include <map_fragment>',FRAG).replace('#include <opaque_fragment>',OUT+'#include <opaque_fragment>')};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+PARS+'float gWet;').replace('#include <map_fragment>',FRAG).replace('#include <normal_fragment_maps>','{vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition);vec3 r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 gd=sign(dt)*(gB.x*r1+gB.y*r2)*.1;vec3 nn=abs(dt)*normal-gd;float ll=length(nn);if(ll>1e-9)normal=nn/ll;}').replace('#include <opaque_fragment>',OUT+'#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;')};
   m.customProgramCacheKey=()=>'ground'+(m.defines.HQ||0);return m}
 
 /* ---------------------------------------------------------------- water */

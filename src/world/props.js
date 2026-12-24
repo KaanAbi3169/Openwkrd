@@ -1,13 +1,13 @@
 // Street furniture, vegetation, signs, lamps, traffic lights: everything small that dresses the city. Placement: props-place.js, geometry: props-geo.js.
 // API: streetName(x,z) hitTest(x,z,r)->id|null knock(id,{x,y,z}) blast(pos,r,by) benches[] atms[]
 import * as THREE from 'three';
-import {V_NAMES,H_NAMES} from './props-names.js';import {GEO,MIXED,scanGeo,HEADS,glowGeo,lensGeo,jetGeo} from './props-geo.js';import {TYPES} from './props-types.js';
+import {V_NAMES,H_NAMES} from './props-names.js';import {GEO,MIXED,scanGeo,HEADS,glowGeo,lensGeo,jetGeo} from './props-geo.js';import {TYPES,ROOM} from './props-types.js';
 import {materials} from './props-mat.js';import {place} from './props-place.js';import {Instancer} from './props-inst.js';import {Bodies} from './props-phys.js';
 import {height,CURB,SEA} from './city.js';import {pathD,lakeE,plazaD,fieldD,lawnFree,PLAZA} from './terrain-park.js';
 const V3=THREE.Vector3,UP=new V3(0,1,0);
 export default function create(G){
   const city=G.city,A=G.assets,root=new THREE.Group();root.name='props';root.matrixAutoUpdate=false;G.scene.add(root);
-  const mat=materials(G),I=new Instancer(G,root),nat={_imp:{...A.meta.nature._imp,...A.meta.trees._imp}},RC=A.meta.signs;
+  const mat=materials(G),I=new Instancer(G,root),NI=A.meta.nature._imp,nat={_imp:{...NI,...A.meta.trees._imp,oak:NI.tree1,beech:NI.tree2}},RC=A.meta.signs;
   /* ---- targets ---- */
   const T={};let tid=0;
   for(const [id,d] of Object.entries(TYPES)){const [pk,nm]=d.src.split(':');const raw=pk==='geo'?GEO[nm]():A.geo(pk,nm),pack=n=>A.geo('scan',n);if(!raw)continue;const geo=d.scan?(d.scan[0]==='*'?MIXED[d.scan.slice(1)](pack):scanGeo(pack(d.scan))):pk==='scan'?scanGeo(raw):raw,sm=d.scan||pk==='scan';const t=T[id]={...d,id,geo,i:tid++};
@@ -17,6 +17,8 @@ export default function create(G){
   const gDecal=I.group(signs,46),gSign=I.group(signs,88),gBoard=I.group(boards,360),gGraf=I.group(signs,105);
   const glow=I.target('glow',glowGeo(),mat.glow,{ex:{aG:4,aC:4},order:6}),lens=I.target('lens',lensGeo(),mat.lens,{ex:{aS:2},order:6});const gGlow=I.group(glow,300),gLens=I.group(lens,210),gBeacon=I.group(glow,950);
   const impG={};for(const id in T)if(T[id].far)impG[id]=I.group(T[id].veg===2?imp2:imp,id==='bush'?120:id==='palm3'?100:270,T[id].dist);
+  const impFar={};for(const id of['pine','oak','beech'])if(T[id])impFar[id]=I.group(imp,620,270);   // every third tree of a wood, larger, up to the end of the streamed tiles
+  for(const t of I.targets)t.room=ROOM[t.id.replace('~','')]||0;
   /* ---- items ---- */
   const items=[],hash=new Map(),HC=8,hk=(x,z)=>Math.floor(x/HC)*4096+Math.floor(z/HC);
   const own=G.collision.ground!==height;                       // the terrain module replaced the ground function (then it knows the kerbs)
@@ -25,18 +27,33 @@ export default function create(G){
   const M=new THREE.Matrix4(),L=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V3(),P=new V3(),E=new THREE.Euler(),C=new THREE.Color();
   const compose=(x,y,z,yaw,sx,sy,sz)=>M.compose(P.set(x,y,z),Q.setFromAxisAngle(UP,yaw),S.set(sx,sy,sz));
   const lamps=[],benches=[],atms=[],steam=[],water=[];
-  const addGlow=(it,g,h,x,z,R,c,fl,y0)=>{const e=1.5,sx=(ground(x+e,z)-ground(x-e,z))/(2*e),sz=(ground(x,z+e)-ground(x,z-e))/(2*e),ok=v=>Math.abs(v)<.3?v:0;M.makeTranslation(x,y0+h,z);const hd=I.add(g,x,z,[M.toArray(),[h,ok(sx),ok(sz),TR?.addLight?-R:R],[...c,fl||0]]);if(it)it.h.push(hd)};
+  let cur=null;const DEAD={id:-1,t:{id:''},state:9,h:[],kids:[]},spare=[];   // cur: tile that is being dressed (stream below)
+  const addGlow=(it,g,h,x,z,R,c,fl,y0)=>{const e=1.5,sx=(ground(x+e,z)-ground(x-e,z))/(2*e),sz=(ground(x,z+e)-ground(x,z-e))/(2*e),ok=v=>Math.abs(v)<.3?v:0;M.makeTranslation(x,y0+h,z);const hd=I.add(g,x,z,[M.toArray(),[h,ok(sx),ok(sz),TR?.addLight&&!cur?-R:R],[...c,fl||0]]);if(it)it.h.push(hd)};
   function add(type,x,z,yaw,o={}){
     if(type==='_glow'){addGlow(null,gBeacon,30,x,z,9,[1,.8,.45],0,ground(x,z));return null}
-    const t=T[type];if(!t)return null;const y=(o.y??ground(x,z))+(o.lift||0),sc=o.sc||1;const it={id:items.length,t,x,y,z,yaw,sc,syy:o.syy||1,h:[],kids:[],box:null,state:0,hp:t.id==='barrel'?25:t.id==='hydrant'?60:80};items.push(it);
+    const t=T[type];if(!t)return null;const y=(o.y??ground(x,z))+(o.lift||0),sc=o.sc||1;const it={id:cur&&spare.length?spare.pop():items.length,t,x,y,z,yaw,sc,syy:o.syy||1,h:[],kids:[],box:null,state:0,hp:t.id==='barrel'?25:t.id==='hydrant'?60:80};items[it.id]=it;if(cur)cur.items.push(it);
     const d=[compose(x,y,z,yaw,sc,sc*it.syy,sc).toArray()];if(t.tint){C.set(o.tint||'#e8e4da');d.push([C.r,C.g,C.b])}it.tint=d[1];it.h.push(I.add(t.g,x,z,d));if(t.g2)it.h.push(I.add(t.g2,x,z,d));
     if(t.far){const q=nat._imp[type],s2=sc;it.h.push(I.add(impG[type],x,z,[compose(x,y-.05,z,0,q.w*s2,q.h*s2,q.w*s2).toArray(),q.rect]))}
-    if(t.box){const [hx,hz,h]=t.box,of=t.off||0;it.boxDef={x:x+Math.sin(yaw)*of,z:z+Math.cos(yaw)*of,hx:hx*sc,hz:hz*sc,y0:y-.5,y1:y+h*sc,yaw,tag:'prop',data:{prop:it.id,breakable:t.knock}};it.box=G.collision.add(it.boxDef)}
+    if(t.box){const [hx,hz,h]=t.box,of=t.off||0;it.boxDef={x:x+Math.sin(yaw)*of,z:z+Math.cos(yaw)*of,hx:hx*sc,hz:hz*sc,y0:y-.5,y1:y+h*sc,yaw,tag:'prop',data:{prop:it.id,breakable:t.knock}};if(cur)boxAt(cur,it.boxDef,it);else it.box=G.collision.add(it.boxDef)}
     if(t.knock){const k=hk(x,z);let l=hash.get(k);if(!l)hash.set(k,l=[]);l.push(it)}
-    if(o.glow){const g=o.glow,old=type==='lamp_old',r=old?0:2.02;addGlow(it,gGlow,old?3.9:7.95,x+Math.sin(yaw)*r,z+Math.cos(yaw)*r,g.R,g.c,g.fl,y);if(!g.fl)lamps.push({x:x+Math.sin(yaw)*r,z:z+Math.cos(yaw)*r,r:g.R*1.3,k:.3,color:'#'+C.setRGB(...g.c).getHexString()})}
+    if(o.glow){const g=o.glow,old=type==='lamp_old',r=old?0:2.02;addGlow(it,gGlow,old?3.9:7.95,x+Math.sin(yaw)*r,z+Math.cos(yaw)*r,g.R,g.c,g.fl,y);if(!g.fl&&!cur)lamps.push({x:x+Math.sin(yaw)*r,z:z+Math.cos(yaw)*r,r:g.R*1.3,k:.3,color:'#'+C.setRGB(...g.c).getHexString()})}
     if(o.lens)for(const l of o.lens){const [hx,hy,hz]=l.h;L.makeTranslation(hx,hy,hz);M.copy(compose(x,y,z,yaw,1,1,1)).multiply(L);it.h.push(I.add(gLens,x,z,[M.toArray(),[l.phase,l.axis]]))}
-    if(type==='bench')benches.push({x,z,y,yaw,id:it.id,used:0});if(o.atm)atms.push(it);if(o.steam)steam.push({x,y:y+2.9,z,s:1,it});if(o.water)water.push([x,y,z]);
+    if(type==='bench'&&!cur)benches.push({x,z,y,yaw,id:it.id,used:0});if(o.atm)atms.push(it);if(o.steam)steam.push({x,y:y+2.9,z,s:1,it});if(o.water)water.push([x,y,z]);
     return it}
+  /* ---- streamed tiles (tile-props.js) add and remove their own pieces while the game runs; their collision boxes exist only near the player ---- */
+  const BC=24,boxAt=(b,def,it)=>{const k=hk2(def.x,def.z);let c=b.boxes.get(k);if(!c)b.boxes.set(k,c={x:(Math.floor(def.x/BC)+.5)*BC,z:(Math.floor(def.z/BC)+.5)*BC,on:false,l:[]});c.l.push({def,it,id:null})},hk2=(x,z)=>Math.floor(x/BC)*4096+Math.floor(z/BC);
+  const boxOn=(c,on)=>{c.on=on;for(const q of c.l){const it=q.it;if(on){if(it){if(!it.state&&it.box==null)it.box=G.collision.add(q.def)}else q.id=G.collision.add(q.def)}else if(it)unbox(it);else if(q.id!==null){G.collision.remove(q.id);q.id=null}}};
+  const stream={open:()=>({s:I.open(),items:[],boxes:new Map(),done:false}),
+    /** run f() so that add(), quad() and plant() put everything into batch b */
+    use(b,f){cur=b;I.sink=b.s;try{return f()}finally{cur=null;I.sink=null}},
+    seal(b){I.seal(b.s);b.done=true},
+    close(b){for(const c of b.boxes.values())if(c.on)boxOn(c,false);I.close(b.s);for(const it of b.items){unbox(it);let i=gone.indexOf(it);if(i>=0)gone.splice(i,1);const q=B.list.find(q=>q.ref===it);if(q)B.remove(q);if(it.t.knock){const l=hash.get(hk(it.x,it.z));i=l?l.indexOf(it):-1;if(i>=0)l.splice(i,1)}items[it.id]=DEAD;spare.push(it.id)}b.items=[]},
+    /** collision boxes around (x,z) */
+    near(b,x,z){for(const c of b.boxes.values()){const d=(c.x-x)**2+(c.z-z)**2;if(!c.on&&d<5200)boxOn(c,true);else if(c.on&&d>9000)boxOn(c,false)}},
+    /** a plant or rock without its own record: cheaper than add() for thousands of them */
+    plant(type,x,y,z,yaw,sc,syy=1,wood=false){const t=T[type];if(!t)return;I.add(t.g,x,z,[compose(x,y,z,yaw,sc,sc*syy,sc).toArray()]);if(t.g2)I.add(t.g2,x,z,[M.toArray()]);
+      if(t.far){const q=nat._imp[type],w=q.w*sc,h=q.h*sc*syy;I.add(impG[type],x,z,[compose(x,y-.05,z,0,w,h,w).toArray(),q.rect]);if(wood&&impFar[type])I.add(impFar[type],x,z,[compose(x,y-.3,z,0,w*1.7,h*1.12,w*1.7).toArray(),q.rect])}
+      if(t.box){const[hx,hz,h]=t.box;boxAt(cur,{x,z,hx:hx*sc,hz:hz*sc,y0:y-.5,y1:y+h*sc*syy,yaw,tag:'prop',data:{}},null)}}};
   const paintings=[];   // graffiti on house fronts, for the tests
   function quad(atlas,rect,o){const p=o.parent,x=p?p.x:o.x,z=p?p.z:o.z,yw=p?p.yaw:o.yaw||0;let g=atlas==='boards'?gBoard:o.flat?gDecal:p?gSign:gGraf;const w=o.w,h=o.h||o.w;
     if(p){L.compose(P.set(o.x,o.y,o.z),Q.setFromAxisAngle(UP,o.yaw||0),S.set(w,h,1));const loc=L.clone();M.copy(compose(p.x,p.y,p.z,p.yaw,p.sc,p.sc,p.sc)).multiply(L);const d=[M.toArray(),rect,[o.glow||0]];p.h.push(I.add(g,x,z,d));p.kids.push({t:g.t,loc,rect,glow:o.glow||0})}
@@ -91,7 +108,7 @@ export default function create(G){
   let sx=1e9,sz=0,sn='';const areaAt=(x,z)=>city.blocks.find(b=>b.open&&b.name&&x>b.x0+4&&x<b.x1-4&&z>b.z0+4&&z<b.z1-4);
   function streetName(x,z){if(Math.abs(x-sx)+Math.abs(z-sz)<2)return sn;sx=x;sz=z;const a=areaAt(x,z);if(a)return sn=a.name;if(Math.hypot(x-city.statue.x,z-city.statue.z)<40)return sn='Lotseninsel';const q=city.nearestEdge(x,z),e=q.edge;if(!e||q.dist>75)return sn=city.districtAt(x,z)?'Hafenbecken':'';if(e.bridge)return sn=e.bridge.name;const n=city.nodes[e.a];return sn=e.axis==='x'?H_NAMES[n.j]:V_NAMES[n.i]}
   const quality=()=>{const t=G.render?.quality?.tier??2;I.scale=[.6,.8,1,1.2][t]??1;I.nearK=[.5,.72,1,1.25][t]??1;I.shadowR=[0,60,75,95][t]??75;mat.u.far.value=300*I.scale;I.dirty=true};G.bus.on('quality',quality);quality();
-  const api={paintings,cells:()=>I.list,lamps,streetName,hitTest,knock,blast,benches,atms,items,info,sheds:info.sheds,root,
+  const api={add,quad,rects:RC,ground,stream,paintings,cells:()=>I.list,lamps,streetName,hitTest,knock,blast,benches,atms,items,info,sheds:info.sheds,root,
     counts(){const o={calls:0,tris:0,by:{}};root.traverse(m=>{if(m.isInstancedMesh&&m.visible&&m.count){o.calls++;const g=m.geometry,n=(g.index?g.index.count:g.attributes.position.count)/3*m.count;o.tris+=n;o.by[m.name.slice(6)||'jets']=[m.count,Math.round(n)]}});return o},
     init(){quality()},
     update(dt){if(G.interiors?.current)return;vehicles(dt);for(let i=queue.length-1;i>=0;i--){const q=queue[i];if(G.time<q.t)continue;queue.splice(i,1);const it=q.it;if(it.state===0){it.state=2;it.time=G.time;gone.push(it);for(const h of it.h)I.hide(h);unbox(it)}G.combat?.explode?.({x:it.x,y:it.y+.5,z:it.z},5.5,130,q.by)}

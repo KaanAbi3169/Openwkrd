@@ -87,6 +87,8 @@ export function surfaceAt(x,z,low=false,out={}){const l=grid.get(ck(x,z));if(!l)
     else if(o.t===1){const S=SHOULDER+.2;if(x<o.x0-S||x>o.x1+S||z<o.z0-S||z>o.z1+S)continue;const r=polyD(o,x,z);if(r>S)continue;const h=r>0?o.y+(o.up?VERGE-r*VFALL:-.02-r*FALL):o.y+(o.up||0);if(h>y){y=h;out.type=r>0?'dirt':o.up?'sidewalk':o.dirt?'dirt':'asphalt';out.o=o;out.deck=!!o.deck;out.road=!o.up&&r<=0}}
     else{const r=padD(o,x,z);if(r>(o.wall||o.deck?0:SHOULDER+.2))continue;const h=r>0?o.y-.02-r*FALL:o.y;if(h>y){y=h;out.type=r>0?'dirt':o.surf||PADS[o.kind]||'asphalt';out.o=o;out.deck=!!o.deck;out.road=false}}}
   if(y<-1e8)return null;out.y=y;return out}
+/** free distance (up to 40 m) to the next road, crossing, paved area or garden path */
+export function clearance(x,z){const l=grid.get(ck(x,z));let m=40;if(!l)return m;for(const o of l){let d;if(o.t===0){const t=clamp(((x-o.ax)*o.dx+(z-o.az)*o.dz)/o.l2);d=Math.hypot(o.ax+o.dx*t-x,o.az+o.dz*t-z)-o.hw-o.sw}else if(o.t===1){if(x<o.x0-m||x>o.x1+m||z<o.z0-m||z>o.z1+m)continue;d=polyD(o,x,z)}else if(o.t===2)d=padD(o,x,z);else{const a=x-o.x,b=z-o.z,u=Math.abs(a*o.c-b*o.s)-o.hu,v=a*o.s+b*o.c;d=Math.max(u,-v,v-o.len)}if(d<m)m=d}return m}
 const tmp={};
 /** standable ground of the new regions; low: without bridge decks */
 export function groundHeight(x,z,low=false){const s=surfaceAt(x,z,low,tmp),y=s?s.y:-1e9,h=latticeHeight(x,z);return h>y?h:y}

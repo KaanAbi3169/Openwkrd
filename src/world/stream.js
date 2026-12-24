@@ -9,7 +9,7 @@ import {createHouses} from './tile-houses.js';
 import {createPlants} from './tile-props.js';
 import {createMarks} from './landmarks.js';
 import {createTurf} from './turf.js';
-const BUDGET=2.6,SOLID=150,EMPTY={edges:[],nodes:[],pads:[],houses:[],patches:[]};
+const BUDGET=2.6,SOLID=150,NEAR=150,EMPTY={edges:[],nodes:[],pads:[],houses:[],patches:[]};
 export default function create(G){const T=G.terrain,city=G.city;if(!T||!T.material)return{};
   const t0=performance.now();useNodes(city.nodes);const index=indexTiles(city),far=createFar(G,T.uniforms),group=new THREE.Group();group.name='world';group.matrixAutoUpdate=false;G.scene.add(group);group.add(far.group);T.water.add(far.water);
   const tiles=new Map(),stat={maxSlice:0,maxStep:0,at:0,slices:0,built:0,dropped:0,over:0};let job=null,scan=0,lx=1e9,lz=1e9,ema=.4;
@@ -29,7 +29,7 @@ export default function create(G){const T=G.terrain,city=G.city;if(!T||!T.materi
     for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=key(i,j);if(tiles.has(k)||!inGrid(i,j)&&!index.has(k))continue;const t={k,i,j,x0:OX+i*TX,z0:OZ+j*TZ,d:0};t.d=dist(t,x,z);if(t.d<R)tiles.set(k,t)}
     for(const t of tiles.values()){t.d=dist(t,x,z);if(t.d>R+150){drop(t);continue}if(t.ready){const n=t.d<F+(t.lod?40:0);if(n!==t.lod)lod(t,n)}solid(t,!!t.cols&&t.d<SOLID);for(const p of plug)p.look?.(t,c)}
     marks?.look(c);    trimLattice((i,j)=>{const t=tiles.get(key(i,j));if(t)return true;return Math.hypot(Math.max(OX+i*TX-x,0,x-OX-(i+1)*TX),Math.max(OZ+j*TZ-z,0,z-OZ-(j+1)*TZ))<R+300})}
-  const next=()=>{let b=null;for(const t of tiles.values())if(!t.ready&&(!b||t.d<b.d))b=t;if(b)return{t:b,g:build(b),k:'ground',n:0};for(const p of plug){const g=p.next?.(tiles,pos());if(g)return g}return null};
+  const next=()=>{let b=null;for(const t of tiles.values())if(!t.ready&&(!b||t.d<b.d))b=t;const ground=b&&{t:b,g:build(b),k:'ground',n:0};if(b&&b.d<NEAR)return ground;let far=ground;for(const p of plug){const g=p.next?.(tiles,pos());if(g&&g.t.d<NEAR)return g;far=far||g}return far};   // near: ground, houses, plants; then the same further out
   /** work until ms are used up; a job may stop at every yield */
   function run(ms,near=1e9){const s=performance.now();let n=0;for(;;){if(!job){job=next();if(!job)break;if(job.t.d>near){job=null;break}}const c=performance.now(),r=job.g.next(),q=performance.now()-c;if(q>stat.maxStep){stat.maxStep=q;stat.at=job.k+' '+job.n}stat.trace?.(job,q);job.n++;ema+=(Math.min(q,3)-ema)*.12;if(r.done){const t=job.t;job=null;if(t.d<SOLID&&t.cols)solid(t,true)}n++;if(performance.now()-s+ema*1.5>ms)break}   // stop early enough that the next step still fits
     const d=performance.now()-s;if(n&&ms<100){stat.slices++;stat.maxSlice=Math.max(stat.maxSlice,d);if(d>4)stat.over++}return n}

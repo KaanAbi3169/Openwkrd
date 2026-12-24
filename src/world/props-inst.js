@@ -31,7 +31,7 @@ export class Instancer{
     const down=Math.abs(f.y)>.72,fl=Math.hypot(f.x,f.z)||1,fx=f.x/fl,fz=f.z/fl,half=Math.atan(Math.tan(cam.fov*Math.PI/360)*cam.aspect/cam.zoom)+.17,S=this.scale,R=CELL*.7;
     const V=this.vis;V.length=0;for(const c of this.list){const dx=c.x-p.x,dz=c.z-p.z,d=Math.hypot(dx,dz);c.d=d;if(d>950)continue;if(d>46&&!down){const a=Math.acos(Math.max(-1,Math.min(1,(dx*fx+dz*fz)/d)));if(a>half+Math.asin(Math.min(1,R/d)))continue}V.push(c)}V.sort((a,b)=>a.d-b.d);
     for(const t of this.targets)if(t.mesh){t.n=t.dyn=dyn(t);t.near=t.n}
-    const NK=this.nearK;for(const c of V){const e=Math.max(0,c.d-R*.6);for(const l of c.e){const g=l.g,t=g.t,k=g.near?NK:S;if(e>g.max*k||(g.min>0&&e<=g.min*NK))continue;let n=l.n;if(t.n+n>t.cap)n=t.cap-t.n;if(n<=0)continue;for(let q=0;q<t.at.length;q++){const s=t.at[q].itemSize;t.at[q].array.set(n===l.n?l.a[q]:l.a[q].subarray(0,n*s),t.n*s)}t.n+=n;if(c.d<this.shadowR)t.near=t.n}}
+    const NK=this.nearK;for(const c of V){const e=Math.max(0,c.d-R*.6);for(const l of c.e){const g=l.g,t=g.t,k=g.near?NK:S;if(!t.at||e>g.max*k||(g.min>0&&e<=g.min*NK))continue;let n=l.n;if(t.n+n>t.cap)n=t.cap-t.n;if(n<=0)continue;for(let q=0;q<t.at.length;q++){const s=t.at[q].itemSize;t.at[q].array.set(n===l.n?l.a[q]:l.a[q].subarray(0,n*s),t.n*s)}t.n+=n;if(c.d<this.shadowR)t.near=t.n}}
     for(const t of this.targets){const m=t.mesh;if(!m)continue;m.count=t.n;m.visible=t.n>0;if(t.n)for(const a of t.at){a.clearUpdateRanges();a.addUpdateRange(0,t.n*a.itemSize);a.needsUpdate=true}}
     return true}
   // write one moving instance (slot < t.dyn)

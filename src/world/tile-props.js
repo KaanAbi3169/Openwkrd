@@ -14,7 +14,7 @@ const CONT=['#b4432f','#2d5d8c','#3c7a55','#c98a2b','#7d868c','#8c3a56','#d9d4c6
 const WOOD={forest:[['pine',5],['oak',2.6],['beech',2.2]],farm:[['oak',3],['beech',3],['pine',1]],dunes:[['pine',5],['oak',1]],waste:[['oak',2],['beech',3],['bush',2]]};
 const OPEN={forest:[.05,[['bush',4],['oak',1],['pine',1.4],['boulder',.9]]],farm:[.014,[['oak',2],['beech',2],['bush',3]]],suburb:[.05,[['oak',2],['beech',2],['bush',3],['pine',1]]],waste:[.055,[['bush',5],['beech',1],['boulder',.5]]],airfield:[.004,[['bush',1]]],marsh:[.05,[['bush',1]]],dunes:[.05,[['bush',4],['pine',.6],['boulder',.5]]],coast:[.05,[['bush',4],['oak',1],['pine',2],['boulder',1.4]]]};
 /** ground plants: share of the cells, types */
-const FINE={forest:[.42,[['fern',5],['grass',4],['flower',.4]]],farm:[.3,[['grass',7],['flower',1]]],suburb:[.16,[['grass',5],['flower',1]]],waste:[.3,[['grass',5],['dune',2]]],airfield:[.2,[['grass',1]]],marsh:[.72,[['dune',6],['grass',1]]],dunes:[.5,[['dune',5],['grass',1]]],coast:[.3,[['grass',4],['dune',1.4],['flower',.3]]]};
+const FINE={forest:[.3,[['fern',6],['flower',.4]]],farm:[.05,[['flower',3],['dune',1]]],suburb:[.025,[['flower',1]]],waste:[.1,[['dune',4],['fern',.5]]],airfield:[.02,[['dune',1]]],marsh:[.72,[['dune',6]]],dunes:[.5,[['dune',5]]],coast:[.12,[['dune',3],['flower',.6]]]};   // the grass itself: turf.js
 const pick=(w,r)=>{let s=0;for(const q of w)s+=q[1];r*=s;for(const q of w)if((r-=q[1])<0)return q[0];return w[0][0]};
 export function createPlants(G,index){
   const nodes=G.city.nodes,buildings=G.city.buildings,ht=G.city.height,S=()=>G.props?.stream;
@@ -113,6 +113,8 @@ export function createPlants(G,index){
     st.seal(b);t.grassed=true}
   const free=t=>{const st=S();if(t.batch){st?.close(t.batch);t.batch=null;t.planted=false}if(t.grass){st?.close(t.grass);t.grass=null;t.grassed=false}t.occ=null};
   return{bind(m){marks=m},
+    /** 1 = house or landmark, 2 = garden, 0 = open, null = tile not planted yet */
+    occupied(t,x,z){return t&&t.occ?t.occ[Math.floor((z-t.z0)/2)*RI+Math.floor((x-t.x0)/2)]:null},
     next(tiles){if(!S())return null;let a=null,b=null;const r=reach(),f=fineR();for(const t of tiles.values()){if(!t.ready)continue;if(!t.planted){if(t.d<r&&(!a||t.d<a.d))a=t}else if(!t.grassed&&t.d<f&&(!b||t.d<b.d))b=t}
       if(b&&!(a&&a.d<30))return{t:b,g:fine(b),n:0};return a?{t:a,g:coarse(a),n:0}:null},
     /** collision boxes around the player, far tiles give their plants back */

@@ -15,7 +15,7 @@ export default{id:'westufer',name:'Westufer',
     {name:'Hafenstraße West',cls:'rd',path:['wL',[-688,120],'iS'],lots:{l:0,r:0}},{name:'Kaistraße',cls:'rd',path:['iS',[-800,332],'rWS']},
     {name:'Hafenstraße West',cls:'rd',path:['iS',[-692,470],'iP',[-715,760],[-760,960],'rSW'],lots:{l:{...WARE,p:.75},r:0}},
     {name:'Lindenweg',cls:'st',path:['w0,4',[-1000,322],'rWS']}],
-  pads:[{x:-633,z:135,hx:42,hz:172,y:2.2,wall:true,kind:'quay',id:'containerkai'},{x:-800,z:-330,hx:78,hz:205,kind:'gravel',id:'raffinerie',soft:22},{x:-797,z:135,hx:70,hz:165,kind:'gravel',id:'bahnhof',soft:18},{x:-800,z:548,hx:62,hz:150,kind:'gravel',id:'kraftwerk',soft:20}],
+  pads:[{x:-633,z:135,hx:42,hz:172,y:2.2,wall:true,kind:'quay',id:'containerkai'},{x:-800,z:-330,hx:78,hz:205,kind:'works',id:'raffinerie',soft:22},{x:-797,z:135,hx:70,hz:165,kind:'gravel',id:'bahnhof',soft:18},{x:-800,z:548,hx:62,hz:150,kind:'works',id:'kraftwerk',soft:20}],
   places:[{x:-1010,z:-92,yaw:0,w:18,d:13,f:1,fh:3.6,set:14.2,kind:'burger',name:'Fettes Brötchen'},{x:-1012,z:-22,yaw:Math.PI,w:20,d:12,f:1,fh:3.6,set:24.6,kind:'kiosk',name:'Tanke Ost'}],
   marks:[{t:'refinery',x:-800,z:-330},{t:'cooling',x:-826,z:500,r:27,h:92},{t:'cooling',x:-826,z:600,r:27,h:92},{t:'powerhouse',x:-775,z:640},{t:'chimney',x:-775,z:682,h:118},{t:'railyard',x:-797,z:135,hx:66,hz:158},{t:'gantry',x:-608,z:40},{t:'gantry',x:-608,z:150},{t:'gantry',x:-608,z:250},{t:'stacks',x:-644,z:135,hx:20,hz:150},{t:'watertower',x:-1310,z:210,h:30}],
   scatter:[{box:[-985,-480,-660,1000],set:'waste',d:.35},{box:[-1860,-985,-640,620],set:'suburb',d:1},{box:[-2560,-985,560,1700],set:'farm',d:.7}]};

@@ -8,7 +8,8 @@ export class Assets{
     await Promise.all(manifest.map(async m=>{const n=m.file.replace(/\.\w+$/,'');
       if(m.file.endsWith('.json')){this.meta[n]=JSON.parse(new TextDecoder().decode(await this._buf(m.file,tick)));return}
       if(/\.(webp|png|jpg)$/.test(m.file)){this.textures[n]=await new Promise((ok,no)=>new THREE.TextureLoader().load(this.base+m.file,t=>{tick(m.bytes);ok(t)},undefined,()=>no(Error(m.file))));return}
-      if(m.file.endsWith('.bin')){this.bins[n]=await this._buf(m.file,tick);return}
+      // plain numbers in a glb container (hosts serve .bin as a download only). The game also runs without them
+      if(m.raw){try{const b=await this._buf(m.file,tick),v=new DataView(b),q=20+v.getUint32(12,true);this.bins[n]=b.slice(q+8,q+8+v.getUint32(q,true))}catch(e){console.warn('[assets]',m.file,e.message)}return}
       if(!m.file.endsWith('.glb'))return;
       const g=await L.parseAsync(await this._buf(m.file,tick),'');if(n.startsWith('rig_')){this.rigs[n.slice(4)]=g;return}
       const p=this.packs[n]={};g.scene.traverse(o=>{if(o.isMesh)p[o.name]=o.geometry})}))}

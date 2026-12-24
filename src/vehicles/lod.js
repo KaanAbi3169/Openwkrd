@@ -1,5 +1,5 @@
 // Middle detail level of the vehicles: fewer triangles on the SAME vertices, so it costs only an index range per model.
-// The index lists come from tools/car-lods.mjs (assets/car_mid.bin). Layout: u32 count, then per entry 8 x u32
+// The index lists come from tools/car-lods.mjs (assets/car_mid.glb, binary chunk). Layout: u32 count, then per entry 8 x u32
 // [key length, key offset, vertex count, checksum of the full index, index offset, index count, 0, 0], then keys and u16/u32 indices.
 /** checksum of an index list; the middle level is only valid for exactly the mesh it was made from */
 export function sum(ix){let h=2166136261;for(let i=0;i<ix.length;i++){h^=ix[i];h=Math.imul(h,16777619)}return h>>>0}

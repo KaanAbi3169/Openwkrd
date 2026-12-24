@@ -26,10 +26,12 @@ export default function create(G){
       if(j>2.4){const by=other?other.driver:v.driver;v.damage((j-2.4)**1.32*7.5*(v.M.mass>4000?.45:1)*(v.isPlayer?.8:1),{type:'crash',by,quiet:true})}
       const s=Math.sin(v.yaw),c=Math.cos(v.yaw),side=nx*c-nz*s;if(v.M.kind==='car'&&j>10&&Math.abs(side)>.6&&v.mass<9000&&!(box&&box.y1-v.pos.y>v.height*.7)){v.tipV+=Math.sign(side)*Math.min(5.2,(j-7.5)*.36*(v.M.cg/.5));v.tip=v.tip||Math.sign(side)*.01}
       if(v.M.kind==='bike'&&j>7.5)throwRiders(v,nx*j*.5,nz*j*.5)},
+    /** sliding along a wall or another vehicle, every step while they touch */
+    rub(v,px,pz,speed,o){if(v.camD<60)G.audio?.scrape?.(v,{pos:new THREE.Vector3(px,v.pos.y+.6,pz),speed,mat:G.audio.materialOf(o)})},
     /** rolls onto its side (up = +1: left side up) and onto the roof */
     side(v,up,w){if(w<.8||v.M.kind!=='car')return;const s=Math.sin(v.yaw),c=Math.cos(v.yaw),j=2+w*1.3;dmg.crush(v,{x:v.pos.x-c*up*v.hx,y:v.pos.y+v.height*.5,z:v.pos.z+s*up*v.hx,nx:c*up,nz:-s*up,j,slide:4});if(v.camD<70){T.copy(v.pos);fx('sparks',T.clone(),null,12);crashSnd(T.clone(),j,v,null)}},
     roof(v,w){dmg.roof(v,2+w*1.6);v.damage(30+w*14,{type:'crash',by:v.driver});if(v.camD<70){T.copy(v.pos);fx('sparks',T.clone(),null,14);fx('dust',T.clone(),{n:5,size:1});crashSnd(T.clone(),4+w*2,v,null)}},
-    land(v,drop){if(drop>3){v.landT=G.time;if(v.camD<70){fx('dust',v.pos.clone(),{n:6,size:1});snd('crash_s',v.pos.clone(),clamp(drop*.05),.6)}if(v.isPlayer)G.bus.emit('vehicleLand',{vehicle:v,speed:drop})}if(drop>11&&!v.M.crush)v.damage((drop-11)*28,{type:'crash',by:v.driver});if(v.M.kind==='bike'&&drop>13)throwRiders(v,v.vel.x*.2,v.vel.z*.2)}};
+    land(v,drop){if(drop>3){v.landT=G.time;if(v.camD<70){fx('dust',v.pos.clone(),{n:6,size:1});if(!v.isPlayer)snd('car_land',v.pos.clone(),clamp(drop*.05),1)}if(v.isPlayer)G.bus.emit('vehicleLand',{vehicle:v,speed:drop})}if(drop>11&&!v.M.crush)v.damage((drop-11)*28,{type:'crash',by:v.driver});if(v.M.kind==='bike'&&drop>13)throwRiders(v,v.vel.x*.2,v.vel.z*.2)}};
   const phys=createPhysics(G,hooks),dmg=createDamage(G,view,{fx,snd,floor:phys.floor});
   function throwRiders(v,ix,iz){const vx=v.vel.x,vz=v.vel.z;for(const a of [...v.occupants])if(a){eject(v,a);try{a.ragdoll?.({x:-ix*.3+vx*.6-ix,y:4.2,z:-iz*.3+vz*.6-iz})}catch{}}v.fallen=true;v.sleep=0}
   /** driver's seat: behind the wheel of the cabin model, never lower than the floor */

@@ -15,7 +15,7 @@ export function kit(G){
  K.toast=(t,kind='info',icon)=>safe(()=>G.ui.toast(t,{kind,icon}));
  K.objective=t=>safe(()=>G.ui.objective(t||null));
  K.banner=(t,s,k)=>safe(()=>G.ui.banner(t,s,k));
- K.sub=(t,s=3.5)=>safe(()=>G.ui.subtitle?.(t,s));
+ K.sub=(t,s=3.5)=>{safe(()=>G.ui.subtitle?.(t,s));const q=/^(?:([^:„]{2,24}): )?„(.+)“$/.exec(t);if(q)safe(()=>G.audio?.line?.({who:q[1]||'Team',text:q[2]},{secs:s*.9}))};
  K.timer=(s,l)=>safe(()=>G.ui.timer?.(s,l));
  K.progress=(l,p)=>safe(()=>G.ui.progress?.(l,p));
  K.route=p=>safe(()=>G.ui.setRoute?.(p));

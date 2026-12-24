@@ -21,7 +21,7 @@ export function createPhysics(G,hooks){
   /* ---- impulses ---- */
   function hit(v,nx,nz,px,pz,e,mu,relx=0,relz=0,inv=1){const rx=px-v.pos.x,rz=pz-v.pos.z,w=v.w0,vx=v.vel.x+rz*w-relx,vz=v.vel.z-rx*w-relz,vn=vx*nx+vz*nz;if(vn>=0)return 0;const arm=rz*nx-rx*nz,I=v.I,j=-(1+e)*vn/(1+arm*arm/I)*inv;v.vel.x+=nx*j;v.vel.z+=nz*j;v.w0+=arm*j/I*.8;const tx=-nz,tz=nx,vt=vx*tx+vz*tz,jt=-clamp(vt,-mu*j,mu*j),at=rz*tx-rx*tz;v.vel.x+=tx*jt;v.vel.z+=tz*jt;v.w0+=at*jt/I*.5;v.w0=clamp(v.w0,-7,7);return j}
   let cv=null;const near=b=>{if(!cn&&b.tag!=='sidewalk'&&b.tag!=='deck'&&b.y1>cv.pos.y+(cv.M.crush?.95:.5)&&b.y0<cv.pos.y+cv.height)cn=true};let cn=false;
-  const touch=k=>{const v=cv,b=k.box;if(b.tag==='sidewalk'||b.tag==='deck'||b.tag==='ceiling'||b.y1<=v.pos.y+(v.M.crush?.95:.5))return;v.pos.x+=k.nx*Math.min(k.depth,1.5);v.pos.z+=k.nz*Math.min(k.depth,1.5);const sx=v.vel.x,sz=v.vel.z;const j=hit(v,k.nx,k.nz,k.px,k.pz,.12,.28);if(j>.4){hooks.impact(v,j,k.px,k.pz,k.nx,k.nz,null,b,sx,sz)}};
+  const touch=k=>{const v=cv,b=k.box;if(b.tag==='sidewalk'||b.tag==='deck'||b.tag==='ceiling'||b.y1<=v.pos.y+(v.M.crush?.95:.5))return;v.pos.x+=k.nx*Math.min(k.depth,1.5);v.pos.z+=k.nz*Math.min(k.depth,1.5);const sx=v.vel.x,sz=v.vel.z,rub=Math.abs(sx*k.nz-sz*k.nx);if(rub>1.5)hooks.rub(v,k.px,k.pz,rub,b);const j=hit(v,k.nx,k.nz,k.px,k.pz,.12,.28);if(j>.4){hooks.impact(v,j,k.px,k.pz,k.nx,k.nz,null,b,sx,sz)}};
   function world(v){cv=v;cn=false;C.query(v.pos.x,v.pos.z,v.rad,near);if(cn){const o=v.cz||0;C.overlapRect(v.pos.x+Math.sin(v.yaw)*o,v.pos.z+Math.cos(v.yaw)*o,v.hx,v.hz,v.yaw,v.pos.y+.3,v.pos.y+v.height*.9,touch)}}
   /** oriented box test between two vehicles -> normal from b to a */
   const K={nx:0,nz:0,d:0,px:0,pz:0};
@@ -32,7 +32,7 @@ export function createPhysics(G,hooks){
   function pair(a,b){const dx=a.pos.x-b.pos.x,dz=a.pos.z-b.pos.z,R=a.rad+b.rad;if(dx*dx+dz*dz>R*R)return;if(a.pos.y>b.pos.y+b.height*.85||b.pos.y>a.pos.y+a.height*.85)return;if(!sat(a,b))return;const {nx,nz,px,pz,d}=K,ma=a.mass,mb=b.mass,T=ma+mb,sa=mb/T,sb=ma/T,pd=Math.max(0,d-.01);
     if(a.M.crush&&!b.M.crush&&mb<3500&&Math.abs(a.speed)>3){a.pos.y=Math.max(a.pos.y,b.pos.y+.35);a.vel.y=Math.max(a.vel.y,2.6);b.damage(260*G.dt*4,{type:'crash',by:a.driver,pos:{x:px,y:b.pos.y+b.height*.8,z:pz}});b.sleep=0;if(!(b.squashT>G.time)){b.squashT=G.time+.22;hooks.roof(b,3.2)}return}
     a.pos.x+=nx*pd*sa;a.pos.z+=nz*pd*sa;b.pos.x-=nx*pd*sb;b.pos.z-=nz*pd*sb;
-    const ra=pz-a.pos.z,rb=pz-b.pos.z,qa=px-a.pos.x,qb=px-b.pos.x,wa=a.kinematic?0:a.w0,wb=b.kinematic?0:b.w0,vx=a.vel.x+ra*wa-b.vel.x-rb*wb,vz=a.vel.z-qa*wa-b.vel.z+qb*wb,vn=vx*nx+vz*nz;if(vn>=0)return;
+    const ra=pz-a.pos.z,rb=pz-b.pos.z,qa=px-a.pos.x,qb=px-b.pos.x,wa=a.kinematic?0:a.w0,wb=b.kinematic?0:b.w0,vx=a.vel.x+ra*wa-b.vel.x-rb*wb,vz=a.vel.z-qa*wa-b.vel.z+qb*wb,vn=vx*nx+vz*nz,rub=Math.abs(vx*nz-vz*nx);if(rub>1.5)hooks.rub(a.camD<b.camD?a:b,px,pz,rub,a.camD<b.camD?b:a);if(vn>=0)return;
     const la=ra*nx-qa*nz,lb=rb*nx-qb*nz,j=-1.2*vn/(1/ma+1/mb+la*la/(a.I*ma)+lb*lb/(b.I*mb)),tx=-nz,tz=nx,vt=vx*tx+vz*tz,jt=-clamp(vt*ma*mb/T,-.3*j,.3*j);const ja=j/ma,jb=j/mb;
     a.vel.x+=nx*ja+tx*jt/ma;a.vel.z+=nz*ja+tz*jt/ma;b.vel.x-=nx*jb+tx*jt/mb;b.vel.z-=nz*jb+tz*jt/mb;a.w0=clamp(a.w0+la*ja/a.I,-7,7);b.w0=clamp(b.w0-lb*jb/b.I,-7,7);
     for(const [v,q,l,s] of [[a,ja,la,1],[b,jb,lb,-1]]){v.sleep=0;if(v.kinematic&&q>1.2){v.pos.x+=s*nx*Math.min(.45,q*.07);v.pos.z+=s*nz*Math.min(.45,q*.07);v.yaw+=clamp(s*l*q/v.I*.05,-.2,.2)}}

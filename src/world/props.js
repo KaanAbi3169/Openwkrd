@@ -74,7 +74,7 @@ export default function create(G){
         const j={x:vx/sp*k+vz/sp*ox*k*.3,y:k*.12,z:vz/sp*k-vx/sp*ox*k*.3};const pt={x:bx-vx/sp*.15,y:it.y+.5,z:bz-vz/sp*.15};
         if(t.id==='barrel'&&sp>8)explode(it,v.driver||null,.1);else knock(it.id,j,pt);if(t.m>18&&sp>3)G.vehicles.bump?.(v,pt.x,vy+.5,pt.z,-vx/sp,-vz/sp,Math.min(9,sp*mr*4+(t.m>60?1.2:.5)));   // posts and bins leave a dent
         const loss=Math.min(.35,mr*1.1);v.vel.x*=1-loss;v.vel.z*=1-loss;if(t.m>60&&v.damage)try{v.damage(Math.min(40,sp*t.m*.008),{type:'crash',pos:pt})}catch{}
-        G.audio?.play?.(t.m>60?'crash_m':'crash_s',{pos:it,vol:Math.min(1,.25+sp*.04)});if(t.m>25)G.fx?.dust?.({x:it.x,y:it.y,z:it.z},{n:3,size:.6});if(v===G.player?.vehicle&&t.m>30)G.camera?.shake?.(Math.min(.35,t.m*sp*.00012))});
+        G.audio?.crash?.({pos:it,impulse:sp*.5,a:'metal',b:G.audio.materialOf({data:{prop:t.id}}),mass:t.m});if(t.m>25)G.fx?.dust?.({x:it.x,y:it.y,z:it.z},{n:3,size:.6});if(v===G.player?.vehicle&&t.m>30)G.camera?.shake?.(Math.min(.35,t.m*sp*.00012))});
       for(const b of B.list){if(b.p.y>vy+1.6)continue;const dx=b.p.x-v.pos.x,dz=b.p.z-v.pos.z,lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)>hx+.25||Math.abs(lz)>hz+.3)continue;const rel=((vx-b.v.x)*vx+(vz-b.v.z)*vz)/sp;if(rel>.5){at.set(b.p.x-vx/sp*.2,b.p.y-.12,b.p.z-vz/sp*.2);imp3.set(vx/sp*rel*.9,rel*.1,vz/sp*rel*.9);B.push(b,at,imp3)}}}}
   /* ---- dynamic instances ---- */
   const dynSlots=new Map();const dyn=t=>{let n=0;for(const b of B.list){const it=b.ref;if(it.t.target===t){t.ex.length&&(t.at[1].array.set(it.tint,n*3));n++}for(const k of it.kids)if(k.t===t){t.at[1].array.set(k.rect,n*4);t.at[2].array[n]=k.glow;n++}}return n};

@@ -91,7 +91,7 @@ export default function create(G){
     if(p.phone)play(p,p.phone);else if(p.acts<3&&chance(.0016)&&onWalk(p)){p.acts++;p.st='pause';p.t=rnd(4,11);p.act=one(['phone','smoke','stand','text','hips']);still(p)}}
 
   /* ---------- fear ---------- */
-  function scare(p,pos,secs,src){relax(p);if(p.mate){p.mate.mate=null;p.mate=null}p.st='flee';p.src={x:pos.x,z:pos.z};p.srcA=src||null;p.t=secs;p.fear=1;p.to=null;p.cross=null;p.phone=null;p.area=null;p.a.noCollide=false;p.repath=0;if(chance(.5))bark(p,'flee',true);if(chance(.12))G.audio?.play?.('scream',{pos:p.a.pos,vol:.6})}
+  function scare(p,pos,secs,src){relax(p);if(p.mate){p.mate.mate=null;p.mate=null}p.st='flee';p.src={x:pos.x,z:pos.z};p.srcA=src||null;p.t=secs;p.fear=1;p.to=null;p.cross=null;p.phone=null;p.area=null;p.a.noCollide=false;p.repath=0;if(chance(.5))bark(p,'flee',true);if(chance(.12))G.audio?.vocal?.(p.a,Math.random()<.6?'scream':'startled')}
   function flee(p){const a=p.a,s=p.srcA&&!p.srcA.dead&&!p.srcA.removed?p.srcA.pos:p.src;if(!p.to||(p.repath-=p.dt)<0){ // the corner that leads away from the danger
       p.repath=2.2;const c=p.to&&dist2(p.to.x,p.to.z,a.pos.x,a.pos.z)<2.5?p.to:W.nearest(a.pos.x,a.pos.z);let b=null,bs=-1e9;const ux=a.pos.x-s.x,uz=a.pos.z-s.z,ul=Math.hypot(ux,uz)||1;
       const tryC=q=>{const dx=q.x-a.pos.x,dz=q.z-a.pos.z,l=Math.hypot(dx,dz);if(l<2)return;const v=(dx*ux+dz*uz)/(l*ul)*30+Math.min(60,dist2(q.x,q.z,s.x,s.z))*.3-Math.abs(l-30)*.05+Math.random()*4;if(v>bs){bs=v;b=q}};
@@ -121,7 +121,7 @@ export default function create(G){
   function attack(p,t){if(!t||t.dead||p.a.dead)return;relax(p);if(p.mate){p.mate.mate=null;p.mate=null}p.area=null;p.srcA=t;p.st=p.gun?'shoot':'fight';p.t=rnd(14,24);p.shotT=rnd(.5,1.1);p.los=false;p.losT=0;arm(p,true);bark(p,p.gun?'armed':'fight',true)}
   function endFight(p){p.a.aiming=false;arm(p,false);relax(p);p.srcA=null;if(p.car){p.st='tocar';p.t=20}else{p.st='walk';p.to=null}}
   function fight(p){const a=p.a,o=p.srcA;p.t-=p.dt;const d=o?dist2(a.pos.x,a.pos.z,o.pos.x,o.pos.z):99;if(!o||o.dead||o.removed||p.t<0||d>28||o.vehicle&&d>9){endFight(p);return}if(a.health<a.maxHealth*.3&&p.temper<.95){scare(p,o.pos,rnd(8,12),o);return}
-    const y=Math.atan2(o.pos.x-a.pos.x,o.pos.z-a.pos.z);if(o.vehicle){const v=o.vehicle;if(d>v.hz+1){go(p,o.pos.x,o.pos.z,4.2);return}still(p);a.face(y);if((p.shotT-=p.dt)<0){p.shotT=rnd(1,1.8);a.play?.('Kick_Right',{loop:false,fade:.08});G.audio?.play?.('punch',{pos:a.pos});v.damage?.(6,a);bark(p,'crash')}return}
+    const y=Math.atan2(o.pos.x-a.pos.x,o.pos.z-a.pos.z);if(o.vehicle){const v=o.vehicle;if(d>v.hz+1){go(p,o.pos.x,o.pos.z,4.2);return}still(p);a.face(y);if((p.shotT-=p.dt)<0){p.shotT=rnd(1,1.8);a.play?.('Kick_Right',{loop:false,fade:.08});G.audio?.play?.('hit_body',{pos:a.pos});v.damage?.(6,a);bark(p,'crash')}return}
     if(d>1.3){go(p,o.pos.x,o.pos.z,d>5?5:3.4);a.face(y);return}still(p);a.face(y);if((p.shotT-=p.dt)<0&&!(a.stunUntil>G.time)){p.shotT=rnd(.75,1.5);G.combat?.melee?.(a,o);if(chance(.25))bark(p,'fight')}}
   const AIM={x:0,y:0,z:0},DM={pistol:.42,revolver:.75,sawed:1.2},BU={pistol:3,revolver:2,sawed:1};
   function shoot(p){const a=p.a,o=p.srcA;p.t-=p.dt;const d=o?dist2(a.pos.x,a.pos.z,o.pos.x,o.pos.z):99;if(!o||o.dead||o.removed||p.t<0||d>48){endFight(p);return}if(a.health<a.maxHealth*.3&&p.temper<.9){arm(p,false);scare(p,o.pos,rnd(8,12),o);return}

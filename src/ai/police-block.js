@@ -37,7 +37,7 @@ export default function createBlocks(G,S){const T=G.THREE,blocks=[];const B={blo
       for(const v of G.vehicles.list){const dx=v.pos.x-b.x,dz=v.pos.z-b.z;if(dx*dx+dz*dz>700||Math.abs(v.speed)<2)continue;
         // strip crossing, tested at both axles
         const s=Math.sin(v.yaw),c=Math.cos(v.yaw);for(const e of [1,-1]){const x=v.pos.x+s*v.hz*.62*e-b.spike.x,z=v.pos.z+c*v.hz*.62*e-b.spike.z,lon=x*b.s+z*b.k,lat=-x*b.k+z*b.s;if(Math.abs(lon)<.35+Math.abs(v.speed)*dt*.6&&Math.abs(lat)<b.spike.hw+v.hx*.6){const last=spiked.get(v)||0;const bit=e>0?1:2;if(last&bit)continue;spiked.set(v,last|bit);for(const w of e>0?[0,1]:[2,3])S.hitTyre(v,w,true);G.fx?.sparks?.(v.pos,{x:0,y:1,z:0},8)}}
-        for(const q of b.bar)if(!q.hit&&dist2(q.m.position.x,q.m.position.z,v.pos.x,v.pos.z)<v.hz+.9){q.hit=true;q.vx=(v.vel?.x||0)*.9;q.vz=(v.vel?.z||0)*.9;q.vy=2.5+Math.abs(v.speed)*.12;G.audio?.play?.('crash_s',{pos:v.pos,vol:.6})}}
+        for(const q of b.bar)if(!q.hit&&dist2(q.m.position.x,q.m.position.z,v.pos.x,v.pos.z)<v.hz+.9){q.hit=true;q.vx=(v.vel?.x||0)*.9;q.vz=(v.vel?.z||0)*.9;q.vy=2.5+Math.abs(v.speed)*.12;G.audio?.crash?.({pos:v.pos,impulse:3+Math.abs(v.speed)*.25,a:v,b:'plastic',mass:300})}}
       for(const q of b.bar)if(q.hit&&q.vy>-90){const p=q.m.position;p.x+=q.vx*dt;p.z+=q.vz*dt;p.y+=q.vy*dt;q.vy-=20*dt;q.m.rotation.x+=5*dt;q.m.rotation.z+=3*dt;const g=G.collision.groundAt(p.x,p.z)+.1;if(p.y<g){p.y=g;if(Math.abs(q.vy)<4){q.vy=-100;q.m.rotation.set(Math.PI/2,q.m.rotation.y,0)}else{q.vy*=-.35;q.vx*=.5;q.vz*=.5}}}
       const d=dist2(S.target.x,S.target.z,b.x,b.z);b.near=Math.min(b.near,d);if(b.near<45&&d>b.near+35)b.passed+=dt;
       if(b.passed>1){for(const u of b.units)if(u.state==='block')S.cars.remount(u);b.done=true}

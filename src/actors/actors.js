@@ -73,7 +73,7 @@ export default function create(G){
     /** drop every clip and ragdoll state, back to locomotion */
     resetPose(){say(()=>{const m=this.model;m.stop?.();if(m.anim){m.anim.rag=null;m.anim.down=null;m.force=true}});this.object.rotation.x=this.object.rotation.z=0}
     showWeapon(id=this.weapon){const w=G.combat?.weapons?.[id];say(()=>this.model.hold?.(id==='fists'?null:(w?(w.geo||null):id)))}
-    say(text,secs=2.6){this.model.face?.say(text,secs*.75);bubble(this,text,secs)}
+    say(text,secs=2.6){this.model.face?.say(text,secs*.75);bubble(this,text,secs);G.audio?.say?.(this,text,secs)}
     hurt(n,o){return hurt(this,n,o)}
     jump(v=6.8){if(!this.grounded||this.busy)return false;this.vel.y=v;this.grounded=false;this.airT=.02;this.jumpT=t;this.standOn=null;return true}
     /** scripted move through [x,y,z] points (vault, climb, door slide) – collision and gravity are off meanwhile */
@@ -115,7 +115,7 @@ export default function create(G){
     G.bus.emit('actorHurt',{actor:a,amount:n,by,type,dir,pos});
     if(a.health<=0){die(a,by,type,dir);return n}
     if(!silent&&t>a.painCd){a.painCd=t+.45+Math.random()*.4;if(!a.vehicle&&!a.isDown&&!a.motion){if(dir&&a.model.flinch&&type!=='melee'){const c=Math.cos(a.yaw),q=Math.sin(a.yaw);say(()=>a.model.flinch(dir.x*c-dir.z*q,dir.x*q+dir.z*c,clamp(n/22,.5,1.6)))}else a.play(Math.random()<.5?'HitRecieve':'HitRecieve_2',{loop:false,fade:.06,upper:true,speed:1.4})}say(()=>{a.model.hit?.();a.model.face?.pain(clamp(n/18,.45,1))});
-      G.audio?.play?.(a.look?.sex==='f'?'hurt_f':'hurt_m',{pos:a.pos,vol:.7});if(a.kind==='ped'&&Math.random()<.35)a.say(PAIN[Math.random()*PAIN.length|0],1.4)}
+      if(a.kind==='ped'&&Math.random()<.35)a.say(PAIN[Math.random()*PAIN.length|0],1.4)}
     if(type==='explosion'&&!a.vehicle){V.set(dir?.x||0,0,dir?.z||0);if(V.lengthSq()<.01)V.set(Math.sin(a.yaw+3),0,Math.cos(a.yaw+3));V.normalize().multiplyScalar(4+n*.05);V.y=4+n*.03;a.ragdoll(V)}
     return n}
   /** not an Actor: vehicles take it themselves, plain stand-ins only lose health */
@@ -151,7 +151,7 @@ export default function create(G){
     const side=lx/(v.hx||1);V.x+=vz/l*side*1.4*0+Math.cos(v.yaw)*side*1.6;V.z-=Math.sin(v.yaw)*side*1.6;
     a.vel.set(0,0,0);const imp={x:V.x,y:V.y,z:V.z};
     if(s>5||a.dead)a.ragdoll(imp);else{a.vel.x=V.x*.7;a.vel.z=V.z*.7;a.stunUntil=t+.45}
-    G.audio?.play?.(s>9?'crash_s':'punch',{pos:a.pos,vol:.9});if(s>8){V2.copy(a.pos);V2.y+=1;G.fx?.blood?.(V2,V.set(vx/l,.3,vz/l))}
+    G.audio?.crash?.({pos:a.pos.clone(),impulse:s*.6,a:'body',b:'body',mass:1400});if(s>8){V2.copy(a.pos);V2.y+=1;G.fx?.blood?.(V2,V.set(vx/l,.3,vz/l))}
     const was=a.dead;hurt(a,dmg,{by,type:'vehicle',dir:{x:vx/l,y:0,z:vz/l},pos:a.pos});
     G.bus.emit('vehicleHit',{vehicle:v,impulse:s*.6,actor:a});
     if(by&&by===G.player&&!mine&&!was)say(()=>G.police?.crime?.(a.dead?(a.kind==='cop'?'kill_cop':'kill'):'hit_ped',{pos:a.pos,victim:a,cause:'vehicle'}));

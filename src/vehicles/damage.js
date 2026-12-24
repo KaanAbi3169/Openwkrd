@@ -49,10 +49,10 @@ export function createDamage(G,view,{fx,snd,floor}){
   function free(v,k){if(!has(v,k)||v.pan[k])return;v.calm=false;v.pan[k]=1;v.ang[k]={a:.02,w:0,rest:0};v.loose.push(k)}
   /** tears a panel off: it becomes a body of its own with the paint and dents it had */
   function lose(v,k,kick=1,dir){if(!has(v,k)||v.pan[k]===2)return;const a=v.ang[k]?.a||0;v.pan[k]=2;v.ang[k]=null;v.loose=v.loose.filter(q=>q!==k);v.dirty=true;const D=DOORS.indexOf(k);if(D>=0){v.doorT[D]=0;v.doorA[D]=0;v.doorHold[D]=0}if(v.camD>90||!v.w)return;
-    if(MIRRORS.includes(k)){V.set((k==='mirrorL'?1:-1)*(v.m.max[0]+.02),(v.m.belt||.9)+.1,(v.m.door?.[1]??.8)-.15).applyMatrix4(v.object.matrix);fx('glass',V.clone(),v.vel,5);snd('crash_s',V.clone(),.35,1.5);return}
+    if(MIRRORS.includes(k)){V.set((k==='mirrorL'?1:-1)*(v.m.max[0]+.02),(v.m.belt||.9)+.1,(v.m.door?.[1]??.8)-.15).applyMatrix4(v.object.matrix);fx('glass',V.clone(),v.vel,5);G.audio?.part?.(k,V.clone());return}
     if(loose.length>=MAXPARTS){let q=0;for(let i=1;i<loose.length;i++)if(far(loose[i])>far(loose[q]))q=i;drop(loose[q])}
     const h=view.snapshot(v,k);if(!h)return;view.panelMatrix(v,k,a,M);M2.makeTranslation(...h.c);M.multiply(M2).decompose(V,Q,S);const B=bodies.spawn({pos:V,quat:Q,half:h.h,ref:null,scale:1});B.floor=v.gy;B.v.copy(v.vel).multiplyScalar(.85);const e=v.object.matrix.elements,sd=k==='doorL'?1:k==='doorR'?-1:0,fz=k==='bumperF'?1:k==='bumperR'?-1:k==='hood'?-.4:-.5;
-    V2.set(e[0]*sd+e[8]*fz,0,e[2]*sd+e[10]*fz).multiplyScalar(.8+kick*.35);V2.y=LIDS.includes(k)?2.4+kick*.35:1+kick*.15;if(dir){V2.x+=dir.x*kick*.3;V2.z+=dir.z*kick*.3}B.v.add(V2);B.w.set((Math.random()-.5)*6,(Math.random()-.5)*4,(Math.random()-.5)*6);loose.push({B,h,t:G.time,k,hit:0});snd('crash_m',V,.5,1.25)}
+    V2.set(e[0]*sd+e[8]*fz,0,e[2]*sd+e[10]*fz).multiplyScalar(.8+kick*.35);V2.y=LIDS.includes(k)?2.4+kick*.35:1+kick*.15;if(dir){V2.x+=dir.x*kick*.3;V2.z+=dir.z*kick*.3}B.v.add(V2);B.w.set((Math.random()-.5)*6,(Math.random()-.5)*4,(Math.random()-.5)*6);loose.push({B,h,t:G.time,k,hit:0});G.audio?.part?.(k,V.clone())}
   const far=q=>(q.B.p.x-G.camera3.position.x)**2+(q.B.p.z-G.camera3.position.z)**2+(G.time-q.t)*30;
   function drop(q){const i=loose.indexOf(q);if(i<0)return;loose.splice(i,1);bodies.remove(q.B);view.freeSnapshot(q.h)}
   /** consequences of one hit, judged by how far the metal moved where the parts are */
@@ -103,7 +103,7 @@ export function createDamage(G,view,{fx,snd,floor}){
   function parts(dt){if(!loose.length)return;for(const q of loose){if(q.B.sleep)continue;for(const v of G.vehicles.list){if(v.camD>70||Math.abs(v.pos.x-q.B.p.x)>4||Math.abs(v.pos.z-q.B.p.z)>4)continue;const s=Math.sin(v.yaw),c=Math.cos(v.yaw),x=q.B.p.x-v.pos.x,z=q.B.p.z-v.pos.z,a=x*c-z*s,b=x*s+z*c-v.cz;if(G.time-q.t<.5||Math.abs(a)>v.hx+.15||Math.abs(b)>v.hz+.15||q.B.p.y>v.pos.y+.8)continue;if(Math.abs(v.speed)>1.5&&G.time>q.hit){q.hit=G.time+.4;V.set(v.vel.x*.7+c*Math.sign(a)*1.5,1.2,v.vel.z*.7-s*Math.sign(a)*1.5);bodies.push(q.B,V2.copy(q.B.p).setY(q.B.p.y-.1),V)}}}
     // wake parts that a car drives into
     for(const q of loose)if(q.B.sleep)for(const v of G.vehicles.list)if(Math.abs(v.speed)>2&&Math.abs(v.pos.x-q.B.p.x)<3&&Math.abs(v.pos.z-q.B.p.z)<3){q.B.sleep=false;q.B.still=0;break}
-    bodies.step(Math.min(dt,.05));for(const q of [...loose]){const v=q.B.v.y;if(q.vy<-2.2&&v>q.vy*.5&&G.time>(q.snd||0)){q.snd=G.time+.25;snd('crash_s',q.B.p.clone(),clamp(-q.vy*.1,.1,.6),1.2)}q.vy=v;if(q.B.sleep&&q.done){if(G.time-q.t>25&&far(q)-(G.time-q.t)*30>3600||G.time-q.t>240)drop(q);continue}M.compose(q.B.p,q.B.q,S.setScalar(1)).multiply(M2.makeTranslation(-q.h.c[0],-q.h.c[1],-q.h.c[2]));view.moveSnapshot(q.h,M);q.done=q.B.sleep}}
+    bodies.step(Math.min(dt,.05));for(const q of [...loose]){const v=q.B.v.y;if(q.vy<-2.2&&v>q.vy*.5&&G.time>(q.snd||0)){q.snd=G.time+.25;G.audio?.impact?.('metal',q.B.p.clone(),clamp(-q.vy*.1,.1,.6))}q.vy=v;if(q.B.sleep&&q.done){if(G.time-q.t>25&&far(q)-(G.time-q.t)*30>3600||G.time-q.t>240)drop(q);continue}M.compose(q.B.p,q.B.q,S.setScalar(1)).multiply(M2.makeTranslation(-q.h.c[0],-q.h.c[1],-q.h.c[2]));view.moveSnapshot(q.h,M);q.done=q.B.sleep}}
   /** removes everything that lies around (new game, save loaded) */
   const clear=()=>{while(loose.length)drop(loose[0])};
   G.bus.on('loaded',clear);

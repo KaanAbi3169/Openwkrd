@@ -34,7 +34,7 @@ export function createRadio(G,E){
     set(i){i=((+i||0)%STATIONS.length+STATIONS.length)%STATIONS.length;if(i===station)return R.name();station=i;st().station=i;told='';if(live()&&(inCar))E.play('radio_tune');intro=i===OFF?0:2.6;return R.name()},
     next(){const t=performance.now()/1000;if(t-lastNext<.22)return R.name();lastNext=t;return R.set(station+1)},
     onCar(on){if(on){intro=6+Math.random()*4;if(live()&&station!==OFF)E.play('radio_tune',{vol:.7})}},
-    get level(){return level},get mode(){return mode},debug:()=>({mode,level,want:{...want},prog:prog&&{key:prog.key,ready:!!prog.ready,song:prog.deck.song.id,bytes:prog.deck.bytes,src:prog.deck.src.length,end:prog.deck.end},ten:ten&&{on:tenOn,ready:ten.ready,bytes:ten.bytes,src:ten.src.length}})};
+    get level(){return level},get mode(){return mode},bytes:()=>(prog?.deck.bytes||0)+(ten?.bytes||0),debug:()=>({mode,level,want:{...want},prog:prog&&{key:prog.key,ready:!!prog.ready,song:prog.deck.song.id,bytes:prog.deck.bytes,src:prog.deck.src.length,end:prog.deck.end},ten:ten&&{on:tenOn,ready:ten.ready,bytes:ten.bytes,src:ten.src.length}})};
   R.load=()=>{const i=st()?.station;if(typeof i==='number')station=Math.max(0,Math.min(OFF,i|0))};
   /** interior kits may ask for music through audio.loop('club'|'lounge'|…) */
   R.kit=(name,vol)=>{const s=ALIAS[name];if(s===undefined)return null;const q=kitMusic=[s,Math.min(1,s===2?vol*1.1:vol*.7),s===2?15000:4000];return{set(o){if(o&&o.vol!=null)q[1]=o.vol*.7},stop(){if(kitMusic===q)kitMusic=null}}};

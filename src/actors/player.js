@@ -236,7 +236,7 @@ export default function create(G){
       // stats in metres
       if(a.vehicle)driveAcc+=Math.abs(a.vehicle.speed||0)*dt;else if(a.grounded||a.swimming)walkAcc+=a.speed*dt;if(walkAcc>1){d.stats.walked+=walkAcc;walkAcc=0}if(driveAcc>1){d.stats.driven+=driveAcc;driveAcc=0}
       // footsteps
-      if(!a.vehicle&&a.grounded&&a.speed>.6&&!a.isDown){strideAcc+=a.speed*dt;const st=a.speed>5.5?1.75:a.speed>3?1.35:.78;if(a.model.anim?a.stepped:strideAcc>st){strideAcc=0;a.stepped=false;const soft=G.city.blocks&&(G.city.blocks.some(b=>(b.open==='park'||b.open==='green')&&a.pos.x>b.x0+4&&a.pos.x<b.x1-4&&a.pos.z>b.z0+4&&a.pos.z<b.z1-4)||a.pos.x>387&&a.pos.z>450);G.audio?.play?.(soft?'step_grass':'step',{vol:a.crouch?.12:a.speed>5?.5:.3,rate:.92+Math.random()*.16})}}
+      if(!a.vehicle&&a.grounded&&a.speed>.6&&!a.isDown){strideAcc+=a.speed*dt;const st=a.speed>5.5?1.75:a.speed>3?1.35:.78;if(a.model.anim?a.stepped:strideAcc>st){strideAcc=0;a.stepped=false;G.audio?.step?.(a,{speed:a.speed})}}
       // out-of-world safety
       if(!a.vehicle&&!a.motion&&(a.pos.y<-30||!isFinite(a.pos.x+a.pos.y+a.pos.z))){const p=homeAt();teleport(p.x,p.z,p.yaw)}
       if(a.pos.x<2900){const B=G.city.bounds||{x0:-760,x1:760,z0:-760,z1:760},o=a.vehicle?a.vehicle.pos:a.pos;if(o.x<B.x0||o.x>B.x1||o.z<B.z0||o.z>B.z1){o.x=clamp(o.x,B.x0,B.x1);o.z=clamp(o.z,B.z0,B.z1);if(t>stuckT){stuckT=t+8;call(()=>G.ui?.toast?.('Hier draußen ist nur noch Wasser. Dreh um.'))}}}

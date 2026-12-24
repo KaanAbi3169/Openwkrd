@@ -25,9 +25,9 @@ export default function create(G){
   S.playerSlow=()=>{const p=G.player,v=p.vehicle;return v?Math.abs(v.speed)<1.6:Math.hypot(p.vel.x,p.vel.z)<1.4||p.isDown};
   S.cap=()=>CAPS[tier()].cars;
   const tier=()=>clamp(G.render?.quality?.tier??1,0,3)|0;
-  S.shout=(c,k)=>{if(G.time<sayT)return;sayT=G.time+2.6+Math.random()*1.6;const l=pick(LINES[k]);call(()=>c.a.say?.(l));if(dist2(c.a.pos.x,c.a.pos.z,G.player.pos.x,G.player.pos.z)<30)call(()=>G.audio?.speak?.(l,{pos:c.a.pos,role:'cop'}))};
+  S.shout=(c,k)=>{if(G.time<sayT)return;sayT=G.time+2.6+Math.random()*1.6;const l=pick(LINES[k]);call(()=>c.a.say?.(l));if(dist2(c.a.pos.x,c.a.pos.z,G.player.pos.x,G.player.pos.z)<30)call(()=>G.audio?.speak?.(l,{actor:c.a,pos:c.a.pos,role:'cop',mood:'shout'}))};
   S.shoutNear=(a,k)=>{let b=null,d=22;for(const c of K.cops)if(alive(c.a)&&c.a!==a){const q=dist2(c.a.pos.x,c.a.pos.z,a.pos.x,a.pos.z);if(q<d){d=q;b=c}}if(b)S.shout(b,k)};
-  S.hitTyre=(v,i,spike)=>{const f=v.shootTyre||v.popTyre;if(f)call(()=>f.call(v,i));else{v.damage?.(spike?25:12,{type:'tyre'})}if(spike)call(()=>G.audio?.play?.('glass',{pos:v.pos,vol:.5,rate:.6}))};
+  S.hitTyre=(v,i,spike)=>{const f=v.shootTyre||v.popTyre;if(f)call(()=>f.call(v,i));else{v.damage?.(spike?25:12,{type:'tyre'})}if(spike)call(()=>G.audio?.play?.('tire_pop',{pos:v.pos,vol:.9}))};
   /** Can an officer at (x,y,z) looking along (fx,fz) see the player? */
   S.canSee=(x,y,z,fx,fz,range,ok=true,alert=true)=>{const p=G.player;if(!ok||p.dead)return false;if((x>2900)!==(p.pos.x>2900))return false;const dx=p.pos.x-x,dz=p.pos.z-z,d=Math.hypot(dx,dz);
     if(disguised)range*=.3;else if(S.stars<=0||S.hidden){range*=1-.3*clamp(G.sky?.night??0);if(p.crouch)range*=.55}
@@ -38,7 +38,7 @@ export default function create(G){
 
   /* ================= heat and stars ================= */
   function setLevel(n,reason){const prev=S.stars;n=clamp(n|0,0,5);S.stars=P.stars=n;if(n===prev)return;wantT=0;if(n>0)P.lastStars=n;
-    if(n>prev){if(!prev)grace=11;/* callers keep the dispatcher informed until the first car arrives */dispT=Math.min(dispT,prev?1.2:2.4);arriveT=0;call(()=>G.audio?.play?.('wanted'))}
+    if(n>prev){if(!prev)grace=11;/* callers keep the dispatcher informed until the first car arrives */dispT=Math.min(dispT,prev?1.2:2.4);arriveT=0}
     if(!n){S.hidden=P.hidden=false;S.search=P.search=null;P.evade=0;P.heat=0;bust=0;disguised=false;stopBust()}
     G.bus.emit('wanted',{stars:n,prev,hidden:S.hidden,reason})}
   function sighted(pos){const h=S.hidden;S.hidden=P.hidden=false;S.search=P.search=null;seenT=0;P.evade=0;wantT=0;remember();if(h)G.bus.emit('policeSearch',{hidden:false})
@@ -70,7 +70,7 @@ export default function create(G){
     return b}
   function dropCall(i){const q=calls[i];if(q.mark)call(()=>G.ui.removeMarker(q.mark));calls.splice(i,1)}
   function updateCalls(dt){for(let i=calls.length-1;i>=0;i--){const q=calls[i],a=q.a;q.t+=dt;if(!alive(a)||a.isDown){if(a.dead||a.isDown)toast('Anruf unterbrochen','good');dropCall(i);continue}
-      if(!q.said&&q.t>1.2){q.said=true;call(()=>a.say?.(pick(['Hallo, Polizei? Schnell!','Ja, hier wurde gerade …','Kommen Sie sofort!'])));call(()=>G.audio?.play?.('phone',{pos:a.pos,vol:.5}))}
+      if(!q.said&&q.t>1.2){q.said=true;call(()=>a.say?.(pick(['Hallo, Polizei? Schnell!','Ja, hier wurde gerade …','Kommen Sie sofort!'])));call(()=>G.audio?.play?.('phone_up',{pos:a.pos,vol:.7}))}
       if(q.mark)call(()=>G.ui.updateMarker?.(q.mark,{x:a.pos.x,y:a.pos.y+2.2,z:a.pos.z}));
       if(q.t>=q.dur){const fresh=S.stars===0;for(const [ty,d,m] of q.list)known(ty,d,m,q,true);if(fresh&&S.stars){remember();goHidden(q)}dropCall(i)}}}
   function npcCrime(a,type){if(S.stars||!alive(a)||a.kind==='cop'||a.kind==='player'||S.npcTarget)return;let any=false;for(const c of K.cops)if(alive(c.a)&&dist2(c.a.pos.x,c.a.pos.z,a.pos.x,a.pos.z)<110)any=true;if(!any)return;S.npcTarget=a;npcT=45;for(const u of C.units)if(u.state==='patrol'&&dist2(u.v.pos.x,u.v.pos.z,a.pos.x,a.pos.z)<140){u.state='respond';u.npc=true;u.path=null}}

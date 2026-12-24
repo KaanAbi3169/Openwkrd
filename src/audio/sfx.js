@@ -1,156 +1,26 @@
-// All sound effects as recipes. RECIPES[name]={n variants, g gain, ref full-volume distance (m), max audible distance, pr priority 0-10, cd cooldown s, loop, st stereo, make(R,v)->Float32Array}
-import {SR,rng,buf,noise,add,filt,env,gainFn,burst,thump,modes,sat,fade,norm,loopify,verb,note,voice,curve} from './dsp.js';
-import {CLASSES,LAYERS,renderEngine} from './engines.js';
-const TAU=Math.PI*2,hz=m=>440*Math.pow(2,(m-69)/12);
-export const RECIPES={};
-const def=(name,o,make)=>{RECIPES[name]={n:1,g:.8,ref:5,max:60,pr:4,cd:0,...o,make}};
-const rmodes=(R,n,f0,f1,d0,d1)=>Array.from({length:n},()=>{const u=R();return[f0*Math.pow(f1/f0,u),d1+(d0-d1)*(1-u)*(.4+.6*R()),(.4+.6*R())*(1-u*.5)]});
-const grains=(dst,R,t0,t1,n,fn)=>{for(let i=0;i<n;i++){const u=R();fn(dst,t0+(t1-t0)*u*u,1-u*.75)}return dst};
-
-/* ---------- movement ---------- */
-const stepv=(o)=>(R)=>{const b=buf(.26);const s=.9+R()*.25;
-  add(b,burst(R,{dur:.12,att:.002,dec:o.d1||.018,type:'bp',f0:(o.heel||320)*s,q:1.1}),0,1.1);add(b,thump(.1,(o.th||150)*s,60,.012,.02),0,o.tg??.6);
-  add(b,burst(R,{dur:.12,att:.004,dec:o.d2||.022,type:'bp',f0:(o.toe||1500)*s,q:.8}),.055+R()*.02,o.tg2??.38);if(o.x)o.x(b,R);return b};
-def('step',{n:5,g:.95,ref:2.5,max:26,pr:2},stepv({x:(b,R)=>grains(b,R,0,.12,7,(d,t,g)=>add(d,burst(R,{dur:.02,dec:.003,type:'bp',f0:R.r(2500,6000),q:2}),t,.16*g))}));
-def('step_grass',{n:5,g:.95,ref:2.5,max:22,pr:2},stepv({heel:240,toe:3200,d1:.03,d2:.04,tg:.35,tg2:.42,x:(b,R)=>grains(b,R,0,.18,22,(d,t,g)=>add(d,burst(R,{dur:.03,dec:.006,type:'bp',f0:R.r(2500,7000),q:1.5}),t,.2*g))}));
-def('step_sand',{n:5,g:.95,ref:2.5,max:20,pr:2},stepv({heel:300,toe:2100,d1:.045,d2:.06,tg:.25,tg2:.5}));
-def('step_wood',{n:5,g:.95,ref:2.5,max:24,pr:2},stepv({heel:260,toe:900,th:210,tg:.8,tg2:.3,x:(b,R)=>modes(b,.001,[[190+R()*30,.03,.6],[415+R()*60,.018,.35],[980,.009,.15]],.8)}));
-def('step_metal',{n:4,g:.95,ref:3,max:34,pr:2},stepv({heel:420,toe:1800,x:(b,R)=>modes(b,0,rmodes(R,9,300,5200,.07,.02),.22)}));
-def('step_wet',{n:5,g:.95,ref:2.5,max:26,pr:2},stepv({heel:380,toe:2600,d2:.035,tg2:.55,x:(b,R)=>grains(b,R,.01,.17,8,(d,t,g)=>modes(d,t,[[R.r(900,3200),.007,1]],.18*g))}));
-def('jump',{n:3,g:.3,ref:3,max:20,pr:2},R=>{const b=buf(.28);add(b,burst(R,{dur:.25,att:.05,dec:.05,type:'bp',f0:500,f1:1400,ft:.1,q:.8}),0,.6);add(b,thump(.1,140,70,.02,.03),0,.6);return b});
-def('land',{n:3,g:.5,ref:3,max:30,pr:3},R=>{const b=buf(.35);add(b,thump(.3,130,45,.03,.06),0,1);add(b,burst(R,{dur:.25,dec:.04,f0:1800,f1:300}),0,.8);add(b,burst(R,{dur:.1,dec:.02,type:'bp',f0:2400}),.04,.3);return b});
-def('splash',{n:3,g:.7,ref:6,max:70,pr:5},R=>{const b=buf(1.3);add(b,burst(R,{dur:1.2,att:.012,dec:.22,type:'bp',f0:900,f1:2600,ft:.2,q:.5}),0,1);add(b,thump(.3,120,50,.05,.08),0,.7);grains(b,R,.1,1.1,60,(d,t,g)=>{const f=R.r(500,2800);add(d,thump(.05,f,f*1.5,.02,.012),t,.22*g)});return b});
-
-/* ---------- melee, hurt ---------- */
-def('punch',{n:4,g:.72,ref:4,max:40,pr:5},R=>{const b=buf(.3);add(b,thump(.25,190+R()*40,55,.018,.05),0,1);add(b,burst(R,{dur:.12,dec:.022,type:'bp',f0:900+R()*300,q:.8}),0,1.1);add(b,burst(R,{dur:.03,dec:.004,type:'hp',f0:2500}),0,.5);return sat(b,1.8)});
-def('kick',{n:3,g:.78,ref:4,max:40,pr:5},R=>{const b=buf(.36);add(b,thump(.3,150,42,.03,.08),0,1.1);add(b,burst(R,{dur:.15,dec:.035,type:'bp',f0:620,q:.7}),0,1);add(b,burst(R,{dur:.05,dec:.008,type:'bp',f0:2600}),.004,.4);return sat(b,1.8)});
-def('swing',{n:4,g:.34,ref:3,max:22,pr:3},R=>{const T=.24+R()*.06,p=R.r(700,1000);return gainFn(filt(noise(T,R),'bp',t=>p+p*1.5*Math.sin(Math.PI*Math.min(1,t/T)),2.2),t=>Math.sin(Math.PI*Math.min(1,t/T))**2.5)});
-def('hit_metal',{n:3,g:.55,ref:5,max:60,pr:3},R=>{const b=buf(.5);modes(b,0,rmodes(R,12,500,8000,.12,.02),.4);add(b,burst(R,{dur:.05,dec:.008,f0:9000}),0,.8);return b});
-def('hit_flesh',{n:3,g:.5,ref:4,max:40,pr:3},R=>{const b=buf(.2);add(b,burst(R,{dur:.18,dec:.03,f0:1500,f1:250}),0,1);add(b,thump(.12,160,60,.02,.035),0,.7);return b});
-def('ricochet',{n:4,g:.4,ref:6,max:70,pr:2},R=>{const f=R.r(2600,4300),b=buf(.55);add(b,burst(R,{dur:.03,dec:.005,f0:9000}),0,.7);const w=thump(.5,f,f*.45,.22,.12,.004);add(b,w,.004,.45);add(b,filt(env(noise(.4,R),.01,.09),'bp',t=>f*(1-t),12),.004,.5);return b});
-def('casing',{n:3,g:.16,ref:2,max:12,pr:1},R=>{const b=buf(.5);let t=0,g=1;for(let i=0;i<4;i++){const f=R.r(4200,5600);modes(b,t,[[f,.02,1],[f*1.62,.012,.6],[f*2.3,.008,.3]],g);t+=.13*Math.pow(.62,i)*(1+R()*.3);g*=.55}return b});
-const cry=(b,f,F,amp,o)=>{};
-const vox=(sex,kind)=>(R,v)=>{const m=sex==='m',s=(m?1:1.17),base=(m?125:235)*(1+(R()-.5)*.14);let d,f,F,a,o;
-  if(kind==='hurt'){d=.34+R()*.12;const A=[[720,1180,2500],[560,950,2400],[640,1500,2600],[480,1000,2450]][v%4];f=curve([[0,base*1.25],[.05,base*1.85],[d,base*.85]]);F=curve([[0,A],[d,A.map((x,i)=>x*(i?.95:.7))]]);a=curve([[0,0],[.018,1],[d*.45,.75],[d,0]]);o={breath:.28,rough:.07}}
-  else{d=1.25+R()*.3;f=curve([[0,base*2],[.12,base*(m?3:3.4)],[d*.6,base*(m?2.9:3.3)],[d,base*1.7]]);F=curve([[0,[700,1300,2600]],[.12,[950,1550,2900]],[d,[750,1250,2600]]]);a=curve([[0,0],[.05,1],[d*.7,.85],[d,0]]);o={breath:.22,rough:.05,tilt:3200}}
-  const b=voice(R,d,f,t=>F(t).map(x=>x*s),a,o);return kind==='hurt'?b:verb(b,{dec:.7,wet:.14,tail:.4})};
-def('hurt_m',{n:4,g:.6,ref:4,max:45,pr:5,cd:.12},vox('m','hurt'));def('hurt_f',{n:4,g:.55,ref:4,max:45,pr:5,cd:.12},vox('f','hurt'));
-def('scream',{n:3,g:.5,ref:7,max:95,pr:4,cd:.1},(R,v)=>vox(v===1?'m':'f','scream')(R,v));
-
-/* ---------- guns ---------- */
-function gun(R,{crack=1,body=1,f0=3800,f1=260,bd=.05,sub=1,s0=170,s1=48,sd=.06,mech=.25,tail=.35,td=.35,lp=2600,drive=2.2,len=1.2}){
-  const b=buf(len);const N=Math.round(.0011*SR);for(let i=0;i<N;i++)b[i]+=crack*1.6*(1-2*i/N);         // N-wave
-  add(b,burst(R,{dur:.06,att:.0002,dec:.006,type:'hp',f0:2200}),0,crack*1.1);
-  add(b,burst(R,{dur:.5,att:.0004,dec:bd,f0,f1,ft:bd*.8}),0,body*1.7);add(b,thump(.4,s0,s1,.025,sd),0,sub*1.1);
-  sat(b,drive);
-  if(mech){modes(b,.032+R()*.006,rmodes(R,6,1800,7000,.012,.004),mech*.22);add(b,burst(R,{dur:.03,dec:.005,type:'bp',f0:3200,q:2}),.075,mech*.4)}
-  // city tail: discrete slaps + diffuse roll-off
-  const t=burst(R,{dur:len-.02,att:.012,dec:td,type:'lp',f0:lp,f1:lp*.18,ft:td*.9,q:.5});add(b,t,.006,tail*.8);
-  for(const [d,g] of [[.061,.5],[.109,.36],[.173,.26],[.27,.16]])add(b,burst(R,{dur:.12,att:.004,dec:.022,type:'bp',f0:lp*.55,q:.6}),d*(1+(R()-.5)*.15),tail*g*1.6);
-  return fade(b,0,.12)}
-def('pistol',{n:4,g:.78,ref:12,max:260,pr:7},R=>gun(R,{}));
-def('smg',{n:4,g:.68,ref:11,max:240,pr:7},R=>gun(R,{bd:.032,sd:.04,s0:200,f0:4600,tail:.26,td:.22,len:.75,mech:.35}));
-def('rifle',{n:4,g:.85,ref:16,max:340,pr:7},R=>gun(R,{crack:1.3,bd:.06,f0:5200,f1:240,sd:.07,s0:190,tail:.42,td:.42,lp:3200,drive:2.8,len:1.3}));
-def('shotgun',{n:3,g:.95,ref:16,max:320,pr:8},R=>{const b=gun(R,{crack:.9,body:1.4,f0:3000,f1:170,bd:.1,s0:130,s1:36,sd:.12,tail:.5,td:.5,lp:2200,drive:3,mech:0,len:1.6});return b});
-def('sniper',{n:3,g:1,ref:22,max:420,pr:8},R=>gun(R,{crack:1.6,f0:5600,f1:180,bd:.085,s0:150,s1:38,sd:.12,tail:.62,td:.75,lp:3000,drive:3.2,mech:.15,len:2.4}));
-def('gun_far',{n:3,g:.5,ref:60,max:460,pr:4},R=>{const b=buf(1.8);add(b,burst(R,{dur:.4,att:.002,dec:.04,f0:1400,f1:200}),0,1);add(b,thump(.3,110,45,.03,.07),0,.7);add(b,burst(R,{dur:1.7,att:.03,dec:.4,f0:900,f1:180,ft:.4}),.02,.7);for(const d of [.12,.23,.41])add(b,burst(R,{dur:.2,att:.01,dec:.04,type:'bp',f0:600}),d,.5);return b});
-def('rocket',{n:2,g:.9,ref:14,max:300,pr:8},R=>{const b=buf(1.7);add(b,burst(R,{dur:.4,dec:.06,f0:3500,f1:200}),0,1.2);add(b,thump(.4,120,40,.05,.12),0,1);const w=filt(noise(1.6,R),'bp',t=>2600*Math.exp(-t*1.1)+300,.8);add(b,gainFn(w,t=>Math.min(1,t/.05)*Math.exp(-t/.5)),.02,1.4);return sat(b,1.6)});
-def('reload',{n:2,g:.42,ref:3,max:22,pr:5},R=>{const b=buf(1.05),ck=(t,g,f)=>{add(b,burst(R,{dur:.05,dec:.007,type:'bp',f0:f,q:1.4}),t,g);modes(b,t,rmodes(R,7,f*.6,f*3,.03,.006),g*.18);add(b,thump(.05,240,120,.01,.012),t,g*.4)};ck(.02,.7,2100);add(b,gainFn(filt(noise(.14,R),'bp',2600,1.5),t=>Math.sin(Math.PI*t/.14)),.1,.25);ck(.42,1,1500);ck(.47,.5,2600);add(b,gainFn(filt(noise(.1,R),'bp',t=>2000+t*9000,1.6),t=>Math.sin(Math.PI*t/.1)),.7,.4);ck(.81,1.1,2300);return b});
-def('empty',{n:2,g:.34,ref:3,max:15,pr:5,cd:.05},R=>{const b=buf(.12);modes(b,0,rmodes(R,6,2000,7000,.012,.004),.5);add(b,burst(R,{dur:.03,dec:.004,type:'bp',f0:3400}),0,.8);return b});
-def('explosion',{n:3,g:1,ref:30,max:620,pr:10},R=>{const b=buf(3.6);add(b,burst(R,{dur:.1,dec:.012,type:'hp',f0:1200}),0,1.2);add(b,burst(R,{dur:3.4,att:.002,dec:.42,hold:.05,f0:4200,f1:130,ft:.28}),0,2.4);add(b,thump(2.4,95,26,.16,.5),0,2);sat(b,2.6);
-  const r=filt(noise(3.5,R),'lp',t=>700*Math.exp(-t*.7)+70,.6);let m=1;gainFn(r,t=>{if(R()<.0006)m=.5+R()*.9;return m*Math.exp(-t/1.05)*Math.min(1,t/.08)});add(b,r,0,1.6);grains(b,R,.25,3.2,46,(d,t,g)=>{if(R()<.5)add(d,burst(R,{dur:.05,dec:.008,type:'bp',f0:R.r(700,4500),q:2}),t,.4*g);else modes(d,t,rmodes(R,3,500,4000,.06,.02),.1*g)});return fade(b,0,.4)});
-def('explosion_far',{n:2,g:.8,ref:120,max:900,pr:6},R=>{const b=buf(4);const r=filt(noise(3.9,R),'lp',t=>420*Math.exp(-t*.8)+60,.6);let m=1;gainFn(r,t=>{if(R()<.0005)m=.4+R();return m*Math.exp(-t/1.1)*Math.min(1,t/.04)});add(b,r,0,3);add(b,thump(2,60,28,.2,.5),0,.8);return fade(b,0,.4)});
-def('glass',{n:3,g:.6,ref:7,max:75,pr:5,cd:.05},R=>{const b=buf(1.3);add(b,burst(R,{dur:.1,dec:.014,type:'hp',f0:2600}),0,1);modes(b,0,rmodes(R,10,1800,9500,.09,.03),.25);grains(b,R,.01,1.1,85,(d,t,g)=>{const f=R.r(2600,10500);modes(d,t,[[f,.012+R()*.03,1],[f*1.47,.012,.5]],.17*g)});return b});
-
-/* ---------- vehicles ---------- */
-const crash=(sz)=>R=>{const L=[.7,1.4,2.3][sz],b=buf(L);add(b,thump(.5,[180,130,95][sz],[60,44,32][sz],.03,[.05,.09,.16][sz]),0,1.4);add(b,burst(R,{dur:.6,att:.0006,dec:[.03,.07,.13][sz],f0:[3800,5000,5200][sz],f1:260}),0,1.7);
-  modes(b,.001,rmodes(R,[14,24,34][sz],[320,170,90][sz],6500,[.09,.2,.4][sz],.03),[.17,.17,.16][sz]);
-  grains(b,R,.02,[.25,.6,1.3][sz],[8,28,60][sz],(d,t,g)=>{add(d,burst(R,{dur:.06,dec:.01,type:'bp',f0:R.r(500,3200),q:1.6}),t,.75*g);if(R()<.4)modes(d,t,rmodes(R,3,400,4200,.08,.02),.1*g)});sat(b,1.9);
-  if(sz)grains(b,R,.05,L-.2,[0,34,90][sz],(d,t,g)=>modes(d,t,[[R.r(2800,9000),.02,1]],.11*g));return fade(b,0,.1)};
-def('crash_s',{n:4,g:.6,ref:7,max:80,pr:5,cd:.1,grp:'crash'},crash(0));def('crash_m',{n:3,g:.85,ref:10,max:130,pr:7,cd:.12,grp:'crash'},crash(1));def('crash_l',{n:3,g:1,ref:14,max:200,pr:8,cd:.15,grp:'crash'},crash(2));
-for(const c in CLASSES)LAYERS.forEach((l,i)=>def(`eng_${c}_${l}`,{loop:1,g:CLASSES[c].g,ref:c==='diesel'?8:6.5,max:c==='sport'||c==='bike'?120:90,pr:3},()=>renderEngine(c,i)));
-def('heli',{loop:1,g:.9,ref:16,max:420,pr:6},R=>{const T=1,n=11,b=buf(T);for(let i=0;i<n;i++){add(b,burst(R,{dur:.09,att:.006,dec:.018,type:'lp',f0:900,f1:200}),i/n,1.5*(1+(i%2)*.12),true);add(b,thump(.09,95,48,.02,.028,.005),i/n,1.3,true)}const w=loopify(filt(noise(1.3,R),'bp',1500,.6),T);for(let i=0;i<b.length;i++){const u=(i/b.length*n)%1;b[i]+=w[i]*(.1+.28*Math.exp(-u*5))+.05*Math.sin(TAU*1290*i/SR)+.035*Math.sin(TAU*1941*i/SR)}return sat(b,1.3)});
-def('skid',{loop:1,g:.5,ref:7,max:90,pr:4},R=>{const T=1.6,mk=(f,q,s)=>filt(noise(T+.3,R),'bp',t=>f*(1+.05*Math.sin(t*s)+.03*Math.sin(t*s*2.7+1)),q);const b=buf(T+.3);add(b,mk(820,16,11),0,1);add(b,mk(1130,22,7),0,.9);add(b,mk(1690,14,13),0,.45);add(b,filt(noise(T+.3,R),'bp',600,.6),0,.14);let p=0;gainFn(b,t=>1+.3*Math.sin(TAU*37*t+Math.sin(t*9)*2));return loopify(sat(norm(b),2.2),T)});
-def('skid_dirt',{loop:1,g:.4,ref:6,max:60,pr:3},R=>{const b=filt(noise(1.8,R),'bp',900,.5);let m=1;gainFn(b,()=>{if(R()<.004)m=.6+R()*.8;return m});filt(b,'lp',3000);return loopify(b,1.5)});
-def('wind',{loop:1,g:.5,ref:5,max:50,pr:1},R=>{const b=filt(noise(4.6,R),'lp',t=>480+190*Math.sin(t*1.9)+110*Math.sin(t*4.3),.6);add(b,filt(noise(4.6,R),'bp',1700,.8),0,.05);return loopify(b,4)});
-def('horn',{n:1,g:.55,ref:9,max:110,pr:5,cd:.12},()=>{const b=buf(.62);for(const [f,g] of [[415,1],[522,.9]])note(b,0,f,.5,g*.6,{wave:'sq',a:.012,s:1,r:.06,cut:3400,q:1.2,det:[-3,4]});return sat(filt(b,'hp',280),1.6)});
-def('horn_loop',{loop:1,g:.5,ref:9,max:110,pr:5},()=>{const T=1,b=buf(T);for(let i=0;i<b.length;i++){let v=0;for(const f of [415,522])for(let k=1;k<9;k++)v+=Math.sin(TAU*f*k*i/SR+k)/k*(k&1?1:.4)*(f*k>1800?.7:1);b[i]=v}return sat(norm(b),1.6)});
-def('horn_truck',{n:1,g:.75,ref:14,max:180,pr:5,cd:.2},()=>{const b=buf(1);for(const [f,g] of [[155,1],[196,.9],[233,.8]])note(b,0,f,.8,g*.5,{wave:'saw',a:.03,s:1,r:.12,cut:2300,q:1,det:[-4,3]});return sat(b,1.8)});
-// electronic sirens (US style): slow wail for police, fast yelp for ambulances/fire engines. Phase is closed over the loop => seamless.
-const sirenLoop=(T,f,bite)=>{const n=Math.floor(T*SR),b=new Float32Array(n);let tot=0;for(let i=0;i<n;i++)tot+=f(i/SR)/SR;const k=Math.round(tot)/tot;let p=0;for(let i=0;i<n;i++){p+=f(i/SR)*k/SR;const x=p%1;b[i]=(4*Math.abs(x-.5)-1)*.7+Math.sin(TAU*p*2)*.22+Math.sin(TAU*p*3)*bite}return sat(b,2)};
-def('siren',{loop:1,g:.45,ref:16,max:320,pr:6},()=>sirenLoop(4.4,t=>{const u=t/4.4;return 620+830*(u<.42?Math.sin(u/.42*Math.PI/2):Math.pow(1-(u-.42)/.58,1.5))},.22));
-def('siren_yelp',{loop:1,g:.42,ref:16,max:300,pr:6},()=>sirenLoop(1.5,t=>{const u=(t/.3)%1;return 700+850*(u<.55?Math.sin(u/.55*Math.PI/2):1-(u-.55)/.45)},.26));
-def('siren_far',{n:2,g:.3,pr:1,ref:60,max:600,amb2:1},(R,v)=>{const T=8,b=sirenLoop(T,t=>640+600*Math.sin(Math.PI*((t/(v?4:2.7))%1)),.1);gainFn(b,t=>Math.sin(Math.PI*t/T)**1.6);filt(b,'lp',1500);return verb(b,{dec:3,wet:.9,tail:2,lp:1500})});
-def('blowoff',{n:2,g:.42,ref:6,max:50,pr:4,cd:.4},R=>{const b=filt(noise(.42,R),'bp',t=>5200*Math.exp(-t*4)+1400,1.3);gainFn(b,t=>Math.min(1,t/.006)*Math.exp(-t/.11)*(1+.5*Math.sin(TAU*31*t)));return b});
-def('gearshift',{n:2,g:.2,ref:3,max:18,pr:2},R=>{const b=buf(.14);modes(b,0,rmodes(R,6,350,2600,.02,.006),.5);add(b,thump(.08,170,80,.01,.02),0,.8);return b});
-def('backfire',{n:3,g:.55,ref:8,max:110,pr:4,cd:.05},R=>{const b=buf(.4);let t=0;for(let i=0;i<1+Math.floor(R()*3);i++){add(b,burst(R,{dur:.12,dec:.014,f0:3400,f1:300}),t,1-i*.2);add(b,thump(.1,170,65,.015,.025),t,.8);t+=.045+R()*.05}return sat(b,2.4)});
-def('starter',{n:1,g:.4,ref:4,max:25,pr:4,cd:1},R=>{const b=buf(.75);for(let i=0;i<7;i++){add(b,burst(R,{dur:.08,att:.01,dec:.022,type:'bp',f0:700,q:1}),i*.085,.8);note(b,i*.085,118+i*2,.06,.35,{cut:1500,s:.6,r:.02})}return b});
-def('nitro',{n:1,g:.55,ref:7,max:80,pr:5,cd:.3},R=>{const b=filt(noise(1.4,R),'bp',t=>900+2600*Math.min(1,t*2),.8);return gainFn(b,t=>Math.min(1,t/.08)*Math.exp(-Math.max(0,t-.6)/.25))});
-def('door_car',{n:2,g:.5,ref:4,max:35,pr:4,cd:.08},R=>{const b=buf(.45);add(b,burst(R,{dur:.03,dec:.005,type:'bp',f0:2700}),0,.35);add(b,thump(.3,125,52,.02,.06),.05,1.1);add(b,burst(R,{dur:.2,dec:.03,f0:1300,f1:200}),.05,1);modes(b,.05,rmodes(R,7,240,1900,.05,.015),.13);return b});
-def('tire_pop',{n:1,g:.7,ref:8,max:90,pr:5},R=>{const b=buf(.9);add(b,burst(R,{dur:.2,dec:.02,f0:5000,f1:300}),0,1.4);add(b,thump(.2,160,60,.02,.04),0,1);add(b,env(filt(noise(.8,R),'bp',3200,1.2),.01,.22),.02,.4);return b});
-
-/* ---------- doors, shops, heist ---------- */
-def('door_open',{n:2,g:.42,ref:4,max:30,pr:4,cd:.1},R=>{const b=buf(.95);modes(b,0,rmodes(R,7,900,4500,.02,.006),.3);modes(b,.07,rmodes(R,5,500,2500,.03,.01),.25);let p=0;const c=buf(.7);for(let i=0;i<c.length;i++){const t=i/SR;p+=(42+26*Math.sin(t*5))/SR;if(p>=1){p-=1;c[i]=1}}filt(c,'bp',t=>720+360*t,9);add(b,gainFn(c,t=>Math.sin(Math.PI*Math.min(1,t/.7))),.12,2.2);add(b,gainFn(filt(noise(.6,R),'lp',500),t=>Math.sin(Math.PI*Math.min(1,t/.6))),.12,.22);return b});
-def('door_close',{n:2,g:.5,ref:4,max:35,pr:4,cd:.1},R=>{const b=buf(.5);add(b,thump(.35,140,58,.02,.06),0,1.2);add(b,burst(R,{dur:.25,dec:.035,f0:1500,f1:220}),0,1);modes(b,.012,rmodes(R,8,300,3200,.05,.01),.2);modes(b,.06,rmodes(R,4,1500,4200,.015,.006),.22);return b});
-def('alarm',{loop:1,g:.5,ref:14,max:220,pr:6},()=>{const T=2,b=buf(T),bell=[[1180,.09,1],[2390,.07,.8],[3180,.05,.6],[4470,.035,.4],[6100,.02,.3]];for(let i=0;i<30;i++)modes(b,i*T/30,bell,.25*(i&1?.85:1),true);return b});
-const coins=(b,R,t,n)=>{for(let i=0;i<n;i++){const f=R.r(3800,6800);modes(b,t+i*.035+R()*.02,[[f,.05,1],[f*1.51,.035,.6],[f*2.1,.02,.3]],.16)}};
-def('cash',{n:3,g:.42,ref:4,max:25,pr:5,cd:.25,grp:'cash'},(R,v)=>{const b=buf(.62);for(let i=0;i<5+v;i++)add(b,burst(R,{dur:.05,att:.004,dec:.011,type:'bp',f0:R.r(2600,4200),q:.9}),i*.042,.6);coins(b,R,.2,4);return b});
-def('register',{n:1,g:.5,ref:4,max:30,pr:5,cd:.4,grp:'cash'},R=>{const b=buf(1.25);for(let i=0;i<3;i++)modes(b,i*.075,rmodes(R,5,700,3400,.018,.006),.35);modes(b,.24,[[2093,.32,1],[4190,.2,.55],[6290,.1,.3],[2110,.3,.5]],.42);add(b,burst(R,{dur:.25,att:.05,dec:.05,type:'bp',f0:700,q:.8}),.24,.5);add(b,thump(.2,130,70,.02,.04),.42,.8);coins(b,R,.42,7);return b});
-def('vault',{n:1,g:.95,ref:10,max:110,pr:8},R=>{const b=buf(3.2);for(let i=0;i<4;i++){const t=i*.17;add(b,thump(.3,150,62,.02,.05),t,.7);modes(b,t,rmodes(R,8,260,2400,.09,.02),.13)}const r=filt(noise(1.7,R),'lp',t=>170+60*Math.sin(t*7),1.4);add(b,gainFn(r,t=>Math.sin(Math.PI*Math.min(1,t/1.7))),.75,1.7);let p=0;const c=buf(1.5);for(let i=0;i<c.length;i++){p+=(21+7*Math.sin(i/SR*3))/SR;if(p>=1){p-=1;c[i]=1}}filt(c,'bp',430,7);add(b,gainFn(c,t=>Math.sin(Math.PI*Math.min(1,t/1.5))),.8,2.6);add(b,thump(.9,78,34,.05,.2),2.3,1.5);modes(b,2.3,rmodes(R,14,110,1500,.35,.05),.13);return verb(sat(b,1.3),{dec:1.3,wet:.22,tail:.6})});
-def('drill',{loop:1,g:.5,ref:6,max:70,pr:5},R=>{const T=1.2,b=buf(T);for(let i=0;i<b.length;i++){let v=0;for(let k=1;k<14;k++)v+=Math.sin(TAU*105*k*i/SR+k*k)/Math.pow(k,.7);b[i]=v*.22}const g=noise(T+.2,R);add(g,filt(g.slice(),'bp',2850,14),0,9);filt(g,'bp',2600,.6);let m=1;gainFn(g,()=>{if(R()<.003)m=.5+R();return m});return sat(add(b,loopify(g,T),0,.55),1.6)});
-def('lockpick',{n:3,g:.3,ref:3,max:14,pr:4},R=>{const b=buf(.3);for(let i=0;i<3;i++)modes(b,i*.07+R()*.02,rmodes(R,4,1800,6500,.02,.006),.4);return b});
-def('spray',{n:1,g:.35,ref:3,max:18,pr:3},R=>gainFn(filt(noise(.9,R),'hp',3000),t=>Math.min(1,t/.03)*Math.min(1,(.9-t)/.06)));
-def('ratchet',{n:2,g:.4,ref:4,max:25,pr:4},R=>{const b=buf(.75);for(let i=0;i<14;i++)modes(b,i*.045,rmodes(R,4,1500,5200,.014,.005),.4);return b});
-def('pickup',{n:1,g:.42,ref:5,max:30,pr:5,cd:.06},()=>{const b=buf(.4);[[79,0],[84,.055],[91,.11]].forEach(([m,t])=>{note(b,t,hz(m),.05,.6,{wave:'tri',a:.002,d:.07,s:.2,r:.16});note(b,t,hz(m+12),.03,.18,{wave:'sin',a:.002,d:.04,s:.1,r:.12})});return b});
-
-/* ---------- UI ---------- */
-def('ui_tap',{g:.26,ui:1,pr:8,cd:.03},R=>{const b=buf(.07);add(b,thump(.06,1250,720,.008,.011),0,.9);add(b,burst(R,{dur:.012,dec:.002,f0:7000}),0,.35);return b});
-def('ui_back',{g:.26,ui:1,pr:8,cd:.03},R=>{const b=buf(.11);add(b,thump(.1,760,380,.018,.02),0,.9);add(b,burst(R,{dur:.012,dec:.002,f0:5000}),0,.3);return b});
-def('ui_open',{g:.24,ui:1,pr:8,cd:.1},R=>{const b=buf(.24);add(b,gainFn(filt(noise(.2,R),'bp',t=>700+9000*t,1.4),t=>Math.sin(Math.PI*Math.min(1,t/.2))),0,.8);add(b,thump(.07,900,1300,.02,.02),.1,.5);return b});
-def('ui_buy',{g:.42,ui:1,pr:8,cd:.2,grp:'cash'},R=>{const b=buf(.95);modes(b,.05,[[2637,.25,1],[5274,.14,.5],[3951,.2,.6]],.4);modes(b,.13,[[3520,.3,1],[7040,.12,.4],[5280,.2,.5]],.4);add(b,thump(.08,300,140,.012,.02),0,.7);coins(b,R,.16,5);return b});
-def('ui_error',{g:.34,ui:1,pr:8,cd:.15},()=>{const b=buf(.36);for(const t of [0,.14])for(const m of [45,51])note(b,t,hz(m),.09,.5,{wave:'sq',a:.004,s:.9,r:.03,cut:1300,q:1.2});return b});
-def('phone',{n:1,g:.42,ui:1,loop:1,once:1,pr:8,cd:1.2},()=>{const b=buf(2.4);const k=(t,m,g=.5)=>modes(b,t,[[hz(m),.16,1],[hz(m)*3.93,.05,.35],[hz(m)*9.2,.012,.14]],g);[[0,76],[.12,79],[.24,83],[.36,86],[.6,83],[.72,79],[.96,81],[1.08,84],[1.2,88]].forEach(([t,m])=>{k(t,m);k(t,m-12,.25)});return b});
-def('heartbeat',{loop:1,once:1,n:1,g:.75,ui:1,pr:7},R=>{const b=buf(.92);add(b,thump(.3,150,58,.03,.055,.006),.02,1);add(b,thump(.3,125,52,.03,.05,.006),.29,.72);add(b,burst(R,{dur:.1,att:.004,dec:.016,f0:420}),.02,.7);add(b,burst(R,{dur:.1,att:.004,dec:.014,f0:360}),.29,.5);return sat(b,2.2)});
-const brass=(b,t,m,d,g,o)=>note(b,t,hz(m),d,g,{wave:'saw',det:[-8,0,7],a:.035,d:.25,s:.75,r:.22,cut:900,cut1:3800,ct:.07,vib:.004,...o});
-const drum=(b,R,t,g=1)=>{add(b,thump(.7,120,42,.04,.17),t,g*1.1);add(b,burst(R,{dur:.2,dec:.03,f0:1600,f1:200}),t,g*.6)};
-def('wanted',{g:.5,ui:1,pr:9,cd:1.5},R=>{const b=buf(1.1);for(const [t,m] of [[0,58],[.13,59],[.26,62]]){brass(b,t,m,.1,.42,{r:.08});brass(b,t,m-12,.1,.35,{r:.08})}for(const m of [63,69,75])brass(b,.4,m,.3,.3,{r:.3});drum(b,R,0,.6);drum(b,R,.4,1);return verb(b,{dec:1,wet:.2,tail:.7})});
-def('mission_pass',{g:.72,ui:1,pr:10,cd:4,duck:1},R=>{const b=buf(4.4);const H=[[0,[50,57,62,66,69]],[.55,[48,55,60,64,67]],[.8,[43,55,59,62,67]],[1.35,[45,57,61,64,69]],[1.9,[50,57,62,66,69,74]]];H.forEach(([t,c],i)=>{const L=i===4?1.7:(H[i+1][0]-t)*.86;c.forEach(m=>brass(b,t,m,L,.22,i===4?{r:.7}:{}));note(b,t,hz(c[0]-12),L,.5,{wave:'tri',s:.8,r:.15});drum(b,R,t,.8)});for(let i=0;i<6;i++)drum(b,R,1.62+i*.045,.25+i*.05);[[0,81],[.27,78],[.55,79],[.8,79],[1.07,78],[1.35,76],[1.62,78],[1.9,86]].forEach(([t,m])=>note(b,t,hz(m),t>1.8?1.2:.2,.16,{wave:'tri',s:.7,r:.4,vib:.005}));add(b,env(filt(noise(1.8,R),'hp',5000),.002,.5),1.9,.3);return verb(b,{dec:1.6,wet:.24,tail:1})});
-def('mission_fail',{g:.62,ui:1,pr:10,cd:4,duck:1},R=>{const b=buf(3.2);[[0,[50,57,62,65]],[.5,[49,56,61,65]],[1,[43,50,58,62]]].forEach(([t,c],i)=>{c.forEach(m=>brass(b,t,m,i===2?1.3:.4,.28,{cut1:1900,r:i===2?.7:.12}));drum(b,R,t,.8)});note(b,1,hz(31),1.4,.55,{wave:'saw',cut:320,s:.8,r:.7});return verb(b,{dec:1.8,wet:.26,tail:1})});
-def('wasted',{g:.8,ui:1,pr:10,cd:4,duck:1},R=>{const b=buf(4.6);add(b,thump(3,88,24,.7,.9),0,1.5);add(b,burst(R,{dur:1.5,dec:.22,f0:1800,f1:90,ft:.25}),0,1.1);for(const [m,d] of [[38,-1],[45,-1.5],[50,-1.2],[53,-2],[56,-1.6]])note(b,.04,hz(m),2.9,.26,{wave:'saw',det:[-14,0,13],a:.02,s:.85,r:1.2,cut:2300,cut1:300,ct:.9,slide:-d*0+1,st:.9});for(let i=0;i<3;i++)drum(b,R,1.2+i*.9,.5-.12*i);return verb(b,{dec:2.4,wet:.35,tail:1.2,lp:2600})});
-def('busted',{g:.75,ui:1,pr:10,cd:4,duck:1},R=>{const b=buf(3.4);modes(b,0,rmodes(R,14,500,5200,.18,.03),.3);modes(b,.16,rmodes(R,12,700,6000,.12,.02),.32);add(b,thump(.8,110,40,.05,.2),.16,1.1);for(const [t,c,L] of [[.3,[43,50,55,58],.5],[.85,[42,49,54,57],.5],[1.4,[38,45,50,53],1.4]])c.forEach(m=>brass(b,t,m,L,.26,{cut1:2200,r:.35}));drum(b,R,.3,.8);drum(b,R,.85,.8);drum(b,R,1.4,1.1);return verb(b,{dec:1.9,wet:.28,tail:1})});
-def('rank',{g:.55,ui:1,pr:9,cd:3,duck:1},R=>{const b=buf(2);[62,66,69,74,78].forEach((m,i)=>{note(b,i*.09,hz(m),i===4?.8:.12,.32,{wave:'saw',det:[-6,6],cut:4200,s:.7,r:.35});note(b,i*.09,hz(m+12),.1,.14,{wave:'tri',r:.4})});return verb(b,{dec:1.5,wet:.28,tail:.8})});
-def('jingle',{n:1,g:.4,ui:1,pr:6,cd:2},()=>{const b=buf(.9);[74,78,81,86].forEach((m,i)=>modes(b,i*.085,[[hz(m),.35,1],[hz(m)*2.76,.12,.35],[hz(m)*5.4,.05,.15]],.4));return verb(b,{dec:1.1,wet:.3,tail:.7})});
-def('radio_tune',{n:2,g:.2,ui:1,pr:6,cd:.2},(R,v)=>{const b=filt(noise(.62,R),'bp',t=>1900+1500*Math.sin(t*9+v),.7);let p=0;for(let i=0;i<b.length;i++){const t=i/SR;p+=(500+2400*Math.abs(Math.sin(t*7+v)))/SR;b[i]=b[i]*(.6+.5*Math.sin(t*46))+Math.sin(TAU*p)*.16*Math.exp(-t*5)}return gainFn(b,t=>Math.min(1,t/.02)*Math.min(1,(.62-t)/.2))});
-
-/* ---------- ambience ---------- */
-def('rain',{loop:1,st:1,g:.5,pr:3,amb:1},R=>{const T=5,b=filt(noise(T+.5,R),'bp',2600,.35);add(b,filt(noise(T+.5,R),'lp',420),0,.5);const o=norm(loopify(b,T),.42);for(let i=0;i<420;i++){const f=R.r(1500,7500);modes(o,R()*T,[[f,.004+R()*.006,1]],.05+R()*.13,true)}return o});
-def('rain_roof',{loop:1,g:.4,pr:3,amb:1,st:1},R=>{const T=4,o=norm(loopify(filt(noise(T+.4,R),'lp',500),T),.3);for(let i=0;i<240;i++)modes(o,R()*T,[[R.r(160,900),.012,1]],.05+R()*.1,true);return o});
-def('waves',{loop:1,st:1,g:.62,ref:22,max:170,pr:3,amb:1},R=>{const T=11,w=(o,t0,len,g)=>{const b=filt(noise(len,R),'lp',t=>{const u=t/len;return 260+3300*Math.pow(Math.sin(Math.PI*Math.min(1,u)),3)*(u<.5?1:.75)},.5);const h=filt(noise(len,R),'hp',2600);for(let i=0;i<b.length;i++){const u=i/b.length,e=u<.38?Math.pow(u/.38,2.2):Math.pow(1-(u-.38)/.62,1.7);b[i]=b[i]*e+h[i]*e*e*(u>.33?.2:.04)}add(o,b,t0,g,true)};const o=buf(T);w(o,0,5.6,1);w(o,3.9,5,.75);w(o,7.3,5.8,.92);return o});
-def('city',{loop:1,st:1,g:.42,pr:2,amb:1},R=>{const T=9,b=filt(noise(T+1,R),'lp',t=>210+70*Math.sin(t*.9)+40*Math.sin(t*2.3),.6);const c=norm(loopify(b,T),.6);for(let i=0;i<7;i++){const L=R.r(2.4,4.4),f=R.r(320,820);const s=filt(noise(L,R),'bp',t=>f*(1.12-.24*t/L),.7);gainFn(s,t=>Math.sin(Math.PI*t/L)**2);add(c,s,R()*T,R.r(.22,.5),true)}[[1.7,420],[6.1,370]].forEach(([t,f])=>{const h=buf(.6);note(h,0,f,.35,.03,{wave:'sq',cut:900,r:.1,s:1});note(h,0,f*1.26,.35,.03,{wave:'sq',cut:900,r:.1,s:1});add(c,verb(h,{dec:1.2,wet:.8,tail:.7}),t,1,true)});return c});
-def('crowd',{loop:1,st:1,g:.42,ref:9,max:70,pr:3,amb:1},R=>{const T=7,mk=(m)=>{const V=[[700,1200,2500],[400,2000,2600],[300,2300,3000],[500,900,2400],[350,800,2300],[600,1700,2500]],s=m?1:1.16,base=m?R.r(95,135):R.r(180,230),F=[],f=[],a=[];let t=0;while(t<T-.3){const l=R.r(.09,.21);const v=V[Math.floor(R()*6)].map(x=>x*s);F.push([t,v]);f.push([t,base*R.r(.88,1.25)]);a.push([t,.1],[t+l*.35,R()<.14?0:R.r(.5,1)]);t+=l;if(R()<.09){a.push([t,0]);t+=R.r(.2,.7);a.push([t,0])}}a.push([T-.05,0]);return norm(voice(R,T,curve(f),curve(F),curve(a),{breath:.25,rough:.03}),.8)};
-  const src=[mk(1),mk(0),mk(1)],o=buf(T);for(let i=0;i<13;i++)add(o,src[i%3],R()*T,R.r(.35,1),true);const h=filt(loopify(noise(T+.4,R),T),'bp',520,.6);add(o,h,0,.35);return filt(o,'lp',3800)});
-def('crickets',{loop:1,st:1,g:.2,pr:1,amb:1},R=>{const T=6,o=buf(T);const c=(f,rate,g,ph)=>{const n=Math.round(T*rate);for(let i=0;i<n;i++)for(let k=0;k<3;k++){const l=buf(.022);for(let j=0;j<l.length;j++)l[j]=Math.sin(TAU*f*j/SR)*Math.sin(Math.PI*j/l.length);add(o,l,(i+ph)/rate+k*.03,g*(.7+.3*R()),true)}};c(4300,1.5,.7,0);c(4720,1.84,.45,.4);c(3950,1.17,.5,.7);c(5100,2.17,.25,.2);return o});
-def('birds',{loop:1,st:1,g:.17,pr:1,amb:1},R=>{const T=9,o=buf(T);for(let i=0;i<13;i++){const b=buf(.9);let t=0;const f=R.r(2600,4600),n=2+Math.floor(R()*5),up=R()<.5?1.35:.72;for(let k=0;k<n;k++){const d=R.r(.05,.12);add(b,thump(d*2.2,f*R.r(.9,1.1),f*up,d*.6,d*.45,.012),t,.6);t+=d+R.r(.02,.07);if(t>.7)break}add(o,b,R()*T,R.r(.2,1),true)}return o});
-def('gull',{n:4,g:.3,ref:20,max:140,pr:1},(R)=>{const n=1+Math.floor(R()*4),b=buf(.42*n+.4);for(let i=0;i<n;i++){const f=R.r(900,1150);const v=voice(R,.36,curve([[0,f*.8],[.07,f*1.32],[.2,f*1.1],[.36,f*.75]]),()=>[1500,2500,3300],curve([[0,0],[.03,1],[.2,.7],[.36,0]]),{breath:.18,rough:.06,tilt:5000});add(b,v,i*.42,1-i*.12)}return verb(b,{dec:1.2,wet:.18,tail:.5})});
-def('dog',{n:2,g:.3,ref:14,max:100,pr:1},R=>{const b=buf(.95);for(let i=0;i<2;i++)add(b,voice(R,.17,curve([[0,240],[.04,420],[.17,210]]),()=>[650,1300,2500],curve([[0,0],[.012,1],[.08,.7],[.17,0]]),{breath:.35,rough:.12,tilt:3000}),i*.36,1);return verb(b,{dec:1,wet:.2,tail:.4})});
-def('thunder',{n:3,g:.95,pr:6,cd:.5,amb2:1},R=>{const L=5.5,b=filt(noise(L,R),'lp',t=>1500*Math.exp(-t*2.2)+130,.6);const ev=[];for(let i=0;i<9;i++)ev.push([R()*2.8,R.r(.25,1),R.r(.15,.7)]);ev.push([0,1,.5]);gainFn(b,t=>{let e=0;for(const [a,g,d] of ev)if(t>a)e+=g*Math.min(1,(t-a)/.03)*Math.exp(-(t-a)/d);return e});add(b,burst(R,{dur:.5,dec:.05,type:'bp',f0:1700,q:.4}),0,1.1);add(b,thump(3,62,28,.4,.8),0,.8);return fade(b,0,.6)});
-def('club_thump',{loop:1,g:.5,ref:7,max:55,pr:2},R=>{const T=60/132*8,b=buf(T);for(let i=0;i<8;i++){add(b,thump(.32,130,44,.02,.11),i*60/132,1,true);const m=[29,29,32,29,27,29,34,32][i];note(b,(i+.5)*60/132,hz(m+12),.17,.5,{cut:260,s:.7,r:.05,wrap:true})}const n=loopify(filt(noise(T+.2,R),'lp',300),T);return add(b,n,0,.05)});
-def('hum',{loop:1,g:.12,pr:1,amb:1},R=>{const T=2,b=buf(T);for(let i=0;i<b.length;i++){const t=i/SR;b[i]=Math.sin(TAU*50*t)*.5+Math.sin(TAU*100*t+1)*.6+Math.sin(TAU*150*t)*.2+Math.sin(TAU*300*t)*.1}return add(b,loopify(filt(noise(T+.2,R),'bp',420,.5),T),0,.5)});
-
-// ---------- New York places ----------
-def('taxi_horn',{n:3,g:.42,ref:12,max:170,pr:2},(R,v)=>{const b=buf(1);const seq=[[[0,.13],[.22,.4]],[[0,.55]],[[0,.1],[.17,.1],[.34,.22]]][v];for(const [t,d] of seq)for(const f of [392,494])note(b,t,f*(1+v*.02),d,.45,{wave:'sq',a:.008,s:1,r:.04,cut:3000,q:1.2,det:[-4,5]});return verb(sat(filt(b,'hp',260),1.5),{dec:1.6,wet:.3,tail:.8})});
-def('ship_horn',{n:2,g:.55,ref:60,max:520,pr:2,amb2:1},(R,v)=>{const b=buf(4.2);for(const f of v?[98,147]:[82,123.5,165])note(b,0,f,3,.4,{wave:'saw',a:.35,s:1,d:1,r:.9,cut:520,cut1:900,ct:.4,q:1,det:[-5,0,4],slide:-.6,st:.25});return verb(sat(b,1.5),{dec:3.2,wet:.55,tail:2,lp:1400})});
-def('subway',{n:1,g:.4,ref:20,max:120,pr:1,amb2:1},R=>{const T=6,b=filt(noise(T,R),'lp',170,.9);add(b,filt(noise(T,R),'bp',520,1.2),0,.25);for(let t=.5;t<T-.6;t+=.62)for(const d of [0,.1])add(b,burst(R,{dur:.12,att:.004,dec:.025,f0:480}),t+d,.55);return gainFn(b,t=>Math.sin(Math.PI*t/T)**1.4)});
-def('river',{loop:1,st:1,g:.26,pr:1,amb:1},R=>{const T=7,b=norm(loopify(filt(noise(T+.6,R),'lp',t=>420+160*Math.sin(t*1.3),.6),T),.45);for(let i=0;i<46;i++){const f=R.r(260,900);add(b,thump(.12,f,f*1.6,.05,.03,.01),R()*T,.12+R()*.3,true)}return b});
-def('bridge_hum',{loop:1,g:.42,pr:2,amb:1},R=>{const T=2,b=buf(T);for(let i=0;i<b.length;i++){const t=i/SR;b[i]=Math.sin(TAU*188*t)*.5+Math.sin(TAU*376*t+1)*.4+Math.sin(TAU*564*t)*.18+Math.sin(TAU*940*t)*.08;b[i]*=1+.35*Math.sin(TAU*6*t)}for(let k=0;k<4;k++)add(b,burst(R,{dur:.12,dec:.02,f0:900,f1:200}),k*.5,.9,true);return add(b,loopify(filt(noise(T+.3,R),'bp',700,.5),T),0,.5)});
-def('screens',{loop:1,st:1,g:.2,ref:14,max:110,pr:1,amb:1},R=>{const T=8,b=buf(T);for(let i=0;i<b.length;i++){const t=i/SR;b[i]=(Math.sin(TAU*120*t)+.5*Math.sin(TAU*240*t)+.3*Math.sin(TAU*600*t))*.05}[[0,[76,79,83,88]],[2,[74,81,86]],[4,[72,76,79,84]],[6.2,[83,79,76]]].forEach(([t,m])=>m.forEach((x,i)=>modes(b,t+i*.13,[[hz(x),.3,1],[hz(x)*2,.15,.4]],.16,true)));return filt(b,'lp',3000)});
-def('squeak_brake',{n:2,g:.22,ref:6,max:50,pr:2,cd:1.5},R=>{const T=.7,f=R.r(1900,2500),b=buf(T);add(b,filt(noise(T,R),'bp',f,30),0,3);return gainFn(b,t=>Math.sin(Math.PI*t/T))});
-
-// aliases (contract names / sensible guesses by callers)
-export const ALIAS={engine:'eng_sedan_mid',engine_bike:'eng_bike_mid',engine_boat:'eng_boat_mid',engine_truck:'eng_diesel_mid',shot:'pistol',gun:'pistol',hurt:'hurt_m',step_road:'step',step_concrete:'step',step_interior:'step_wood',step_water:'step_wet',buy:'ui_buy',coin:'pickup',hit:'hit_flesh',punch_hit:'punch',click:'ui_tap',ui_open_menu:'ui_open',grenade:'explosion',door:'door_open',thud:'land',seagull:'gull',skid_loop:'skid',nitrous:'nitro',tyre_pop:'tire_pop',ambulance:'siren',ring:'phone'};
-export const VARIANTS_TOTAL=()=>Object.values(RECIPES).reduce((a,r)=>a+r.n,0);
-/** render variant v of a recipe to a normalised Float32Array (peak .89) */
-export function render(name,v=0){const r=RECIPES[name];let h=2166136261;for(const c of name)h=Math.imul(h^c.charCodeAt(0),16777619);const R=rng(h+v*7919);const b=r.make(R,v);
-  if(name.startsWith('eng_'))return b;
-  if(!r.loop&&!r.ui&&!r.amb){const l=filt(b.slice(),'lp',190,.6);for(let i=0;i<b.length;i++)b[i]=Math.tanh((b[i]-l[i]*.62)*1.25)}   // phone speakers cannot do sub bass: trade it for mid punch
-  if(!r.loop||r.once)fade(b,.0004,.012);return norm(b)}
+// Catalogue of all synthesised sounds. The kits are self-contained recipe factories; forge.js builds them in a worker or in time slices.
+import {dspKit} from './dsp.js';
+import {forgeCore} from './forge.js';
+import {hornKit} from './kit-horns.js';
+import {engineKit} from './kit-engines.js';
+import {crashKit} from './kit-crash.js';
+import {gunKit} from './kit-guns.js';
+import {foleyKit} from './kit-foley.js';
+import {roomKit} from './kit-rooms.js';
+import {ambienceKit,uiKit} from './kit-ambience.js';
+import {CLASSES} from './engines.js';
+import {PROFILES} from './speakers.js';
+/** a kit that needs data gets it as a second argument: the pair [factory,data] is written into the worker source */
+const withData=(kit,data)=>{const f=def=>kit(def,data);f.toString=()=>`def=>(${kit})(def,${JSON.stringify(data)})`;return f};
+export const KITS=[hornKit,withData(engineKit,CLASSES),crashKit,gunKit,foleyKit,roomKit,ambienceKit,uiKit];
+const core=forgeCore(dspKit,KITS,null);
+export const RECIPES=core.RECIPES;
+/** crowds are real sentences of many speakers on top of each other: built by the voice kit */
+const TALK=['Hast du das gesehen? Das glaubt mir doch keiner.','Nein, ich komme später nach.','Und dann hat er einfach aufgelegt.','Wir nehmen noch zwei Bier und die Rechnung.','Das war früher viel billiger.','Ja genau, da vorne um die Ecke.','Meine Schwester wohnt jetzt am Hafen.','Warte mal kurz, ich muss telefonieren.','Morgen soll es wieder regnen.','Der Laden macht doch erst um zehn auf.'];
+const mob=(seed,o)=>({k:'say',spec:{crowd:1,seed,lines:TALK,profs:PROFILES,len:9,voices:9,lufs:-33,...o}});
+export const VOICED={crowd:[mob(5,{}),mob(23,{})],crowd_bar:[mob(41,{voices:12,laughs:3}),mob(67,{voices:12,laughs:2})]};
+for(const n in VOICED)RECIPES[n]={n:2,loop:1,amb:1,max:2,pr:2,lufs:-33,sr:24000,voiced:1};
+/** names used by older code -> recipe */
+export const ALIAS={step:'st_asphalt',step_grass:'st_grass',step_sand:'st_sand',step_wood:'st_wood',step_metal:'st_metal',step_wet:'st_wet',starter:'start_petrol',tire:'tire_pop',tyre:'tire_pop',ui_ok:'ui_tap',ui_close:'ui_back',
+  engine:'eng_i4_l1',engine_bike:'eng_twin_l1',engine_truck:'eng_hd_l1',engine_boat:'eng_boat_l1',horn_loop:'horn_sedan',horn_truck:'horn_truck',taxi_horn:'horn_taxi',crash_s:'cr_dent',crash_m:'cr_crunch',crash_l:'cr_heavy',brake:'brake_squeal',bell:'register',camera_shot:'camera',splash_s:'swim',punch_heavy:'punch_ko',horn:'horn_sedan',hurt_m:'punch_body',hurt_f:'punch_body',club:'club_thump',lounge:'room',music:'room'};
+export const resolve=n=>RECIPES[n]?n:RECIPES[ALIAS[n]]?ALIAS[n]:null;

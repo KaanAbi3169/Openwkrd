@@ -7,7 +7,7 @@ import {marksOf,buildMark} from './landmarks.js';
 export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.material)return null;const mat=A.material,ht=G.city.height,scratch=new Geo(32768),bg=new Geo(32768),marks=marksOf(G,index);
   const mesh=(g,cast,far)=>{const m=new THREE.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;m.name='tilehouses';group.add(m);return m};
   const range=()=>[70,90,130,180][G.render?.quality?.tier??1]||110;
-  const specs=t=>t.specs||(t.specs=new Map(t.houses.map(b=>[b.id,makeSpec(b)])));
+  const specs=t=>t.specs||(t.specs=new Map(t.houses.map(b=>[b.id,b._spec||(b._spec=makeSpec(b))])));
   function lowest(b){let lo=0;const c=Math.cos(b.yaw),s=Math.sin(b.yaw);for(const u of[-1,0,1])for(const v of[-1,0,1]){const x=u*b.w/2,z=v*b.d/2;lo=Math.min(lo,ht(b.x+x*c+z*s,b.z-x*s+z*c)-b.y)}return lo}
   /** walls and signs of a whole tile */
   function*walls(t){t.houses=index.get(t.k)?.houses||[];const M=marks.get(t.k)||[];if(!t.houses.length&&!M.length){t.hbuilt=true;return}const g=bg,sg=new Signs(A.signMeta);g.reset();g.rec=null;const sp=specs(t);t.boxes=[];

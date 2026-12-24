@@ -50,6 +50,12 @@ export function addPoly(P,y,o={}){let ar=0;for(let i=0,j=P.length-1;i<P.length;j
 /** flat rectangular area: {x,z,hx,hz,yaw,y,wall,deck,kind…} */
 export function addPad(o){const p={yaw:0,t:2,...o};p.c=Math.cos(p.yaw);p.s=Math.sin(p.yaw);if(p.y===undefined){let v=0;for(const u of[-1,0,1])for(const w of[-1,0,1])v+=natural(p.x+u*p.hx*.8*p.c+w*p.hz*.8*p.s,p.z-u*p.hx*.8*p.s+w*p.hz*.8*p.c);p.y=Math.max(SEA+2.6,v/9)}
   const ex=Math.abs(p.hx*p.c)+Math.abs(p.hz*p.s)+48,ez=Math.abs(p.hx*p.s)+Math.abs(p.hz*p.c)+48;pads.push(p);put(p,p.x-ex,p.x+ex,p.z-ez,p.z+ez);return p}
+/** Path, drive or forecourt with its own heights: {x,z,yaw,hu,len,y0,surf}. (x,z) = middle of the end at the house, v runs along the yaw to the road. The height grid is made when it is first needed. */
+export function addPatch(o){const p={t:3,c:Math.cos(o.yaw),s:Math.sin(o.yaw),g:null,...o};p.nu=Math.max(1,Math.round(p.hu*2/2.6));p.nv=Math.max(1,Math.round(p.len/1.6));let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const u of[-p.hu,p.hu])for(const v of[0,p.len]){const x=p.x+u*p.c+v*p.s,z=p.z-u*p.s+v*p.c;x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)}p.x0=x0;p.x1=x1;p.z0=z0;p.z1=z1;put(p,x0,x1,z0,z1);return p}
+/** heights of a patch, (nu+1) x (nv+1), never below the lattice */
+export function patchGrid(p){if(p.g||p.busy)return p.g;p.busy=true;const g=new Float32Array((p.nu+1)*(p.nv+1)),W=(u,v)=>[p.x+u*p.c+v*p.s,p.z-u*p.s+v*p.c],l={};
+  for(let i=0;i<=p.nu;i++){const u=-p.hu+2*p.hu*i/p.nu,e=W(u,p.len+.3),q=surfaceAt(e[0],e[1],false,l),ye=q?q.y:latticeHeight(e[0],e[1])+.05;for(let j=0;j<=p.nv;j++){const t=j/p.nv,a=W(u,p.len*t);g[j*(p.nu+1)+i]=j===p.nv?ye-.01:Math.max(latticeHeight(a[0],a[1])+.07,p.y0+(ye-p.y0)*t)}}p.busy=false;return p.g=g}
+function patchY(p,x,z){const dx=x-p.x,dz=z-p.z,u=dx*p.c-dz*p.s,v=dx*p.s+dz*p.c;if(u<-p.hu||u>p.hu||v<0||v>p.len)return null;const g=patchGrid(p);if(!g)return null;const a=(u+p.hu)/(2*p.hu)*p.nu,b=v/p.len*p.nv,i=Math.min(p.nu-1,a|0),j=Math.min(p.nv-1,b|0),f=a-i,h=b-j,k=j*(p.nu+1)+i,m=k+p.nu+1;return f>h?g[k]+(g[k+1]-g[k])*f+(g[m+1]-g[k+1])*h:g[k]+(g[m]-g[k])*h+(g[m+1]-g[m])*f}
 /** distance outside the pad's edge (negative inside) */
 export const polyDist=(q,x,z)=>polyD(q,x,z);
 export const padD=(p,x,z)=>{const dx=x-p.x,dz=z-p.z,a=Math.abs(dx*p.c-dz*p.s)-p.hx,b=Math.abs(dx*p.s+dz*p.c)-p.hz;return a>0&&b>0?Math.hypot(a,b):Math.max(a,b)};
@@ -59,7 +65,7 @@ const polyD=(q,x,z)=>{const P=q.P;let d=1e18,inn=true;for(let i=0,j=P.length-1;i
 /** ground after cutting and filling for roads and pads */
 export function carved(x,z,nat){const h0=nat===undefined?natural(x,z):nat,l=grid.get(ck(x,z));if(!l)return h0;let wn=1,ws=0,ts=0,lim=1e9;
   const use=(d,y,soft)=>{const t=y-LOW;if(d<M)lim=Math.min(lim,t);const B=soft??clamp(9+Math.abs(t-h0)*1.7,9,40);const w=1-ss(M,M+B,d);if(w<=0)return;wn*=1-w;const q=w*w;ws+=q;ts+=q*t};
-  for(const o of l){if(o.t===0){const t=clamp(((x-o.ax)*o.dx+(z-o.az)*o.dz)/o.l2),d=Math.hypot(o.ax+o.dx*t-x,o.az+o.dz*t-z)-o.hw-o.sw,y=o.ay+(o.by-o.ay)*t;if(o.deck){if(d<M)lim=Math.min(lim,y-1.6)}else use(d,y)}
+  for(const o of l){if(o.t===3)continue;if(o.t===0){const t=clamp(((x-o.ax)*o.dx+(z-o.az)*o.dz)/o.l2),d=Math.hypot(o.ax+o.dx*t-x,o.az+o.dz*t-z)-o.hw-o.sw,y=o.ay+(o.by-o.ay)*t;if(o.deck){if(d<M)lim=Math.min(lim,y-1.6)}else use(d,y)}
     else if(o.t===1){if(!o.deck)use(polyD(o,x,z),o.y)}else if(o.deck){if(padD(o,x,z)<M)lim=Math.min(lim,o.y-1.2)}else if(o.wall){const d=padD(o,x,z);if(d<0){wn=0;ws+=1;ts+=o.y-LOW}if(d<M)lim=Math.min(lim,o.y-LOW)}else use(padD(o,x,z),o.y,o.soft)}
   let h=ws>0?h0*wn+(1-wn)*ts/ws:h0;return h>lim?lim:h}
 /** cached lattice of one tile, (N+1)² heights, filled on demand */
@@ -70,11 +76,13 @@ export function trimLattice(keep){for(const k of latt.keys())if(!keep((k>>6)-32,
 export function latticeHeight(x,z){const fx=(x-OX)/SX,fz=(z-OZ)/SZ,gi=Math.floor(fx),gj=Math.floor(fz),ti=Math.floor(gi/N),tj=Math.floor(gj/N);if(ti<TI0||ti>TI1||tj<TJ0||tj>TJ1)return DEEP;
   const a=lattice(ti,tj),i=gi-ti*N,j=gj-tj*N,u=fx-gi,v=fz-gj,h00=lat(a,ti,tj,i,j),h11=lat(a,ti,tj,i+1,j+1);if(u>v){const h=lat(a,ti,tj,i+1,j);return h00+(h-h00)*u+(h11-h)*v}const h=lat(a,ti,tj,i,j+1);return h00+(h-h00)*v+(h11-h)*u}
 
+/** beyond the end of a segment: true only in the gap on the outer side of a bend, where no neighbour segment covers the point */
+function wedge(o,d,x,z){const p=o.e.pts,k=o.k+d;if(k<0||k>o.e.cum.length-2)return true;const i=k*3,dx=p[i+3]-p[i],dz=p[i+5]-p[i+2],u=((x-p[i])*dx+(z-p[i+2])*dz)/(dx*dx+dz*dz);return d<0?u>=1:u<=0}
 /** Built surface at (x,z): fills out={y,type,o,deck}; returns null when there is none. low: ignore bridge decks. */
 const PADS={gravel:'dirt',plaza:'sidewalk',quay:'sidewalk',yard:'sidewalk',apron:'sidewalk'};
 export function surfaceAt(x,z,low=false,out={}){const l=grid.get(ck(x,z));if(!l)return null;let y=-1e9;
-  for(const o of l){if(low&&o.deck)continue;
-    if(o.t===0){const w=o.hw+o.sw,t=((x-o.ax)*o.dx+(z-o.az)*o.dz)/o.l2;if(t<-.6||t>1.6)continue;const c=clamp(t),d=Math.hypot(o.ax+o.dx*c-x,o.az+o.dz*c-z),r=d-w;if(r>SHOULDER+.2)continue;const s=o.e.cum[o.k]+(o.e.cum[o.k+1]-o.e.cum[o.k])*c;if(s<o.e.cut[0]-.05||s>o.e.len-o.e.cut[1]+.05)continue;
+  for(const o of l){if(low&&o.deck)continue;if(o.t===3){if(x<o.x0||x>o.x1||z<o.z0||z>o.z1)continue;const h=patchY(o,x,z);if(h!==null&&h>y){y=h;out.type=o.surf;out.o=o;out.deck=out.road=false}continue}
+    if(o.t===0){const w=o.hw+o.sw,t=((x-o.ax)*o.dx+(z-o.az)*o.dz)/o.l2;if((t<0||t>1)&&!wedge(o,t<0?-1:1,x,z))continue;const c=clamp(t),d=Math.hypot(o.ax+o.dx*c-x,o.az+o.dz*c-z),r=d-w;if(r>SHOULDER+.2)continue;const s=o.e.cum[o.k]+(o.e.cum[o.k+1]-o.e.cum[o.k])*c;if(s<o.e.cut[0]-.05||s>o.e.len-o.e.cut[1]+.05)continue;
       let h=o.ay+(o.by-o.ay)*c,ty=o.e.dirt?'dirt':'asphalt';if(r>0){if(o.deck)continue;h+=o.sw?VERGE-r*VFALL:-.02-r*FALL;ty=o.sw?'grass':'dirt'}else if(o.sw&&d>o.hw){h+=.14;ty='sidewalk'}if(h>y){y=h;out.type=ty;out.o=o;out.deck=o.deck;out.road=r<=0&&d<=o.hw}}
     else if(o.t===1){const S=SHOULDER+.2;if(x<o.x0-S||x>o.x1+S||z<o.z0-S||z>o.z1+S)continue;const r=polyD(o,x,z);if(r>S)continue;const h=r>0?o.y+(o.up?VERGE-r*VFALL:-.02-r*FALL):o.y+(o.up||0);if(h>y){y=h;out.type=r>0?'dirt':o.up?'sidewalk':o.dirt?'dirt':'asphalt';out.o=o;out.deck=!!o.deck;out.road=!o.up&&r<=0}}
     else{const r=padD(o,x,z);if(r>(o.wall||o.deck?0:SHOULDER+.2))continue;const h=r>0?o.y-.02-r*FALL:o.y;if(h>y){y=h;out.type=r>0?'dirt':o.surf||PADS[o.kind]||'asphalt';out.o=o;out.deck=!!o.deck;out.road=false}}}

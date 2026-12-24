@@ -6,7 +6,7 @@ import {trimLattice} from './ground.js';
 import {indexTiles,buildGround,buildWater,key,inGrid,useNodes} from './tile-ground.js';
 import {createFar} from './far.js';
 import {createHouses} from './tile-houses.js';
-const BUDGET=2.6,SOLID=150,EMPTY={edges:[],nodes:[],pads:[],houses:[]};
+const BUDGET=2.6,SOLID=150,EMPTY={edges:[],nodes:[],pads:[],houses:[],patches:[]};
 export default function create(G){const T=G.terrain,city=G.city;if(!T||!T.material)return{};
   const t0=performance.now();useNodes(city.nodes);const index=indexTiles(city),far=createFar(G,T.uniforms),group=new THREE.Group();group.name='world';group.matrixAutoUpdate=false;G.scene.add(group);group.add(far.group);T.water.add(far.water);
   const tiles=new Map(),stat={maxSlice:0,maxStep:0,at:0,slices:0,built:0,dropped:0,over:0};let job=null,scan=0,lx=1e9,lz=1e9;

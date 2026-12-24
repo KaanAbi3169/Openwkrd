@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {L,K} from './terrain-geo.js';
 import {TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1,SEA,LAKE,waterLevel} from './land.js';
-import {N,SX,SZ,lattice,lat,along,state,SHOULDER,FALL,VERGE,VFALL,latticeHeight,groundHeight} from './ground.js';
+import {N,SX,SZ,lattice,lat,along,state,SHOULDER,FALL,VERGE,VFALL,latticeHeight,groundHeight,patchGrid} from './ground.js';
 import {cover} from './cover.js';
 import {CURB} from './city.js';
 import {clamp,hash} from '../core/util.js';
@@ -44,11 +44,11 @@ const PAD={gravel:{A:L.dirt,B:L.concrete,mix:.4,kind:K.yard,tint:[.84,.85,.86],w
 const PAINT={A:L.concrete,kind:K.kerb,tint:[1.27,1.27,1.27]},YELLOW={A:L.concrete,kind:K.kerb,tint:[1.27,.86,.12]};
 
 /* ---- which piece of the road graph lies in which tile ---- */
-export function indexTiles(city){const T=new Map(),at=(x,z)=>{const[i,j]=tileOf(x,z),k=key(i,j);let t=T.get(k);if(!t)T.set(k,t={i,j,edges:[],nodes:[],pads:[],houses:[]});return t};
+export function indexTiles(city){const T=new Map(),at=(x,z)=>{const[i,j]=tileOf(x,z),k=key(i,j);let t=T.get(k);if(!t)T.set(k,t={i,j,edges:[],nodes:[],pads:[],houses:[],patches:[]});return t};
   for(const e of city.edges)if(e.pts){const n=e.cum.length-1,p=e.pts;for(let k=0;k<n;k++){const t=at((p[k*3]+p[k*3+3])/2,(p[k*3+2]+p[k*3+5])/2),l=t.edges[t.edges.length-1];if(l&&l.e===e&&l.k1===k)l.k1=k+1;else t.edges.push({e,k0:k,k1:k+1})}}
   for(const n of city.nodes)if(n.arms)at(n.x,n.z).nodes.push(n);
   for(const p of state().pads){if(p.yaw){at(p.x,p.z).pads.push(p);continue}const[a,b]=tileOf(p.x-p.hx,p.z-p.hz),[c,d]=tileOf(p.x+p.hx-.01,p.z+p.hz-.01);for(let i=a;i<=c;i++)for(let j=b;j<=d;j++)at(OX+(i+.5)*TX,OZ+(j+.5)*TZ).pads.push(p)}
-  for(const b of city.buildings)if(b.outer)at(b.x,b.z).houses.push(b);
+  for(const b of city.buildings)if(b.outer)at(b.x,b.z).houses.push(b);for(const p of city.patches)at(p.x,p.z).patches.push(p);
   return T}
 
 /* ---- lattice: one index set, [half resolution | roads … | full resolution] ---- */
@@ -72,7 +72,7 @@ export function*buildGround(tile,ti,tj){const B=buf;B.reset();const x0=OX+ti*TX,
   for(let j=0;j<=N;j++){for(let i=0;i<=N;i++)point(i,j,0);yield}
   const SKIRT=9;for(let i=0;i<=N;i++)point(i,0,SKIRT);for(let i=0;i<=N;i++)point(i,N,SKIRT);yield;for(let j=0;j<=N;j++)point(0,j,SKIRT);for(let j=0;j<=N;j++)point(N,j,SKIRT);yield;
   yield*roads(B,tile,x0,z0,cols);return yield*pack(B,cols,LOD1,LOD0,hmin)}
-function*roads(B,tile,x0,z0,cols){for(const r of tile.edges)yield*road(B,r,cols);for(const n of tile.nodes){junction(B,n);yield}for(const p of tile.pads)yield*pad(B,p,x0,z0,cols)}
+function*roads(B,tile,x0,z0,cols){for(const r of tile.edges)yield*road(B,r,cols);for(const n of tile.nodes){junction(B,n);yield}for(const p of tile.pads)yield*pad(B,p,x0,z0,cols);let n=0;for(const p of tile.patches){patch(B,p);if(++n%2===0)yield}}
 function*pack(B,cols,L1,L0,hmin){const v=B.v,nr=B.ni,ix=new(v>65535?Uint32Array:Uint16Array)(L1.length+nr+L0.length);ix.set(L1);ix.set(B.ix.subarray(0,nr),L1.length);yield;ix.set(L0,L1.length+nr);yield;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(B.p.slice(0,v*3),3));g.setAttribute('normal',new THREE.BufferAttribute(B.n.slice(0,v*4),4,true));g.setAttribute('aT',new THREE.BufferAttribute(B.t.slice(0,v*4),4,true));g.setAttribute('aM',new THREE.BufferAttribute(B.m.slice(0,v*4),4));g.setAttribute('aP',new THREE.BufferAttribute(B.a.slice(0,v*4),4));g.setIndex(new THREE.BufferAttribute(ix,1));
   yield;g.computeBoundingSphere();return{geo:g,near:[L1.length,nr+L0.length],far:[0,L1.length+nr],cols,hmin}}
@@ -147,6 +147,13 @@ function*pad(B,p,x0,z0,cols){const c=p.c,s=p.s,st=PAD[p.kind]||PAD.gravel,y=p.y;
       if(p.hx>5){const m=Math.max(1,Math.round(len/3));for(let i=0;i<m;i++){const u=a+(b-a)*(i+.5)/m,v=d+(e-d)*(i+.5)/m,X=p.x+(u+nu*1.5)*c+(v+nv*1.5)*s,Z=p.z-(u+nu*1.5)*s+(v+nv*1.5)*c;if(groundHeight(X,Z)>y-.7)continue;const x=p.x+(u-nu*.15)*c+(v-nv*.15)*s,z=p.z-(u-nu*.15)*s+(v-nv*.15)*c,lx=nv?len/m/2:.04,lz=nv?.04:len/m/2;B.st(S.pile,1.6);for(const h of[.55,1.08])B.box(x,z,lx,lz,y+h-.05,y+h+.05,c,s,true);const ex=(b-a)/m/2,ez=(e-d)/m/2;B.box(x+ex*c+ez*s,z-ex*s+ez*c,.07,.07,y,y+1.15,c,s);cols.push({x,z,hx:Math.max(.08,lx),hz:Math.max(.08,lz),y0:y-.5,y1:y+1.15,yaw:p.yaw,tag:'rail'})}}}
     else{B.st(S.gravel).nor(0,1,0);const w=SHOULDER,q=P(a,d,y-.02);P(b,e,y-.02);P(b+nu*w+(nv?Math.sign(b-a)*w:0),e+nv*w+(nu?Math.sign(e-d)*w:0),y-.02-w*FALL);P(a+nu*w-(nv?Math.sign(b-a)*w:0),d+nv*w-(nu?Math.sign(e-d)*w:0),y-.02-w*FALL);B.quad(q,q+3,q+2,q+1);B.quad(q,q+1,q+2,q+3)}}
   yield}
+
+/* ---- paths, drives and forecourts of the houses ---- */
+const PT={path:{A:L.slabs,B:L.concrete,mix:.1,kind:K.plain,tint:[.98,.97,.98],wear:.1},drive:{A:L.concrete,B:L.cracked,mix:.12,kind:K.plain,tint:[.96,.95,.93],wear:.3},fore:{A:L.slabs,B:L.concrete,mix:.3,kind:K.plain,tint:[.88,.89,.97],wear:.35},yard:{A:L.asphalt,B:L.cracked,mix:.35,kind:K.yard,tint:[.95,.94,.92],wear:.6},lot:{A:L.asphalt,B:L.cracked,mix:.2,kind:K.lot,tint:[.92,.91,.9],wear:.4}};
+function patch(B,p){const g=patchGrid(p),W=p.nu+1,st=PT[p.style]||PT.path;B.st(st);const P=(i,j,dy)=>{const u=-p.hu+2*p.hu*i/p.nu,v=p.len*j/p.nv;return B.put(p.x+u*p.c+v*p.s,g[j*W+i]-dy,p.z-u*p.s+v*p.c,st.kind===K.lot?u:Math.abs(p.s)>.7?1:0,p.len-v,p.hu,0)};
+  const o=B.v;for(let j=0;j<=p.nv;j++)for(let i=0;i<=p.nu;i++){const l=Math.max(0,i-1),r=Math.min(p.nu,i+1),d=Math.max(0,j-1),e=Math.min(p.nv,j+1),gu=(g[j*W+r]-g[j*W+l])/((r-l)*2*p.hu/p.nu),gv=(g[e*W+i]-g[d*W+i])/((e-d)*p.len/p.nv),n=1/Math.hypot(gu,1,gv);B.nor(-(gu*p.c+gv*p.s)*n,n,(gu*p.s-gv*p.c)*n);P(i,j,0)}
+  for(let j=0;j<p.nv;j++)for(let i=0;i<p.nu;i++){const a=o+j*W+i;B.tri(a,a+W,a+W+1);B.tri(a,a+W+1,a+1)}
+  B.st(S.wall);for(const[i,s]of[[0,-1],[p.nu,1]]){B.nor(s*p.c,0,-s*p.s);for(let j=0;j<p.nv;j++){const q=P(i,j,.45);P(i,j+1,.45);P(i,j+1,0);P(i,j,0);if(s<0)B.quad(q,q+1,q+2,q+3);else B.quad(q,q+3,q+2,q+1)}}}
 
 /* ---- water ---- */
 const WN=24,WS=N/WN;

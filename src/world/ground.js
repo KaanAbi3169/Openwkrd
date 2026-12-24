@@ -4,7 +4,7 @@ import {natural,ss,SEA,DEEP,CORE,TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1} from './land.js';
 import {clamp,lerp} from '../core/util.js';
 export const N=48,SX=TX/N,SZ=TZ/N;                                      // lattice: 48 x 48 cells per tile, 5.25 x 5 m
 const M=7.8,LOW=.35;                                                   // lattice points this close to a road stay LOW below it, so no triangle cuts through the asphalt
-export const SHOULDER=1.5,FALL=.25;                                    // gravel strip beside the carriageway and its slope
+export const SHOULDER=1.5,FALL=.25,VERGE=.12,VFALL=.34;                // gravel strip beside the carriageway and its slope; grass verge behind a pavement
 /** road classes: width, lanes per direction, pavement, speed (m/s), largest slope */
 export const ROAD={mw:{w:20,lanes:2,sw:0,spd:23,slope:.05,ease:90},main:{w:16,lanes:2,sw:0,spd:16,slope:.075,ease:60},ave:{w:11,lanes:1,sw:3.6,spd:13,slope:.08,ease:40},st:{w:9.4,lanes:1,sw:3.6,spd:9.5,slope:.09,ease:30},rd:{w:8.4,lanes:1,sw:0,spd:18,slope:.095,ease:45,rural:true},trk:{w:5.6,lanes:1,sw:0,spd:8,slope:.13,ease:25,dirt:true}};
 const CS=32,ck=(x,z)=>Math.floor(x/CS)*4096+Math.floor(z/CS);
@@ -51,6 +51,7 @@ export function addPoly(P,y,o={}){let ar=0;for(let i=0,j=P.length-1;i<P.length;j
 export function addPad(o){const p={yaw:0,t:2,...o};p.c=Math.cos(p.yaw);p.s=Math.sin(p.yaw);if(p.y===undefined){let v=0;for(const u of[-1,0,1])for(const w of[-1,0,1])v+=natural(p.x+u*p.hx*.8*p.c+w*p.hz*.8*p.s,p.z-u*p.hx*.8*p.s+w*p.hz*.8*p.c);p.y=Math.max(SEA+2.6,v/9)}
   const ex=Math.abs(p.hx*p.c)+Math.abs(p.hz*p.s)+48,ez=Math.abs(p.hx*p.s)+Math.abs(p.hz*p.c)+48;pads.push(p);put(p,p.x-ex,p.x+ex,p.z-ez,p.z+ez);return p}
 /** distance outside the pad's edge (negative inside) */
+export const polyDist=(q,x,z)=>polyD(q,x,z);
 export const padD=(p,x,z)=>{const dx=x-p.x,dz=z-p.z,a=Math.abs(dx*p.c-dz*p.s)-p.hx,b=Math.abs(dx*p.s+dz*p.c)-p.hz;return a>0&&b>0?Math.hypot(a,b):Math.max(a,b)};
 const polyD=(q,x,z)=>{const P=q.P;let d=1e18,inn=true;for(let i=0,j=P.length-1;i<P.length;j=i++){const ax=P[j][0],az=P[j][1],ex=P[i][0]-ax,ez=P[i][1]-az,wx=x-ax,wz=z-az,t=clamp((wx*ex+wz*ez)/(ex*ex+ez*ez||1)),bx=wx-ex*t,bz=wz-ez*t;d=Math.min(d,bx*bx+bz*bz);if(ex*wz-ez*wx<0)inn=false}return inn?-Math.sqrt(d):Math.sqrt(d)};
 
@@ -70,12 +71,13 @@ export function latticeHeight(x,z){const fx=(x-OX)/SX,fz=(z-OZ)/SZ,gi=Math.floor
   const a=lattice(ti,tj),i=gi-ti*N,j=gj-tj*N,u=fx-gi,v=fz-gj,h00=lat(a,ti,tj,i,j),h11=lat(a,ti,tj,i+1,j+1);if(u>v){const h=lat(a,ti,tj,i+1,j);return h00+(h-h00)*u+(h11-h)*v}const h=lat(a,ti,tj,i,j+1);return h00+(h-h00)*v+(h11-h)*u}
 
 /** Built surface at (x,z): fills out={y,type,o,deck}; returns null when there is none. low: ignore bridge decks. */
+const PADS={gravel:'dirt',plaza:'sidewalk',quay:'sidewalk',yard:'sidewalk',apron:'sidewalk'};
 export function surfaceAt(x,z,low=false,out={}){const l=grid.get(ck(x,z));if(!l)return null;let y=-1e9;
   for(const o of l){if(low&&o.deck)continue;
     if(o.t===0){const w=o.hw+o.sw,t=((x-o.ax)*o.dx+(z-o.az)*o.dz)/o.l2;if(t<-.6||t>1.6)continue;const c=clamp(t),d=Math.hypot(o.ax+o.dx*c-x,o.az+o.dz*c-z),r=d-w;if(r>SHOULDER+.2)continue;const s=o.e.cum[o.k]+(o.e.cum[o.k+1]-o.e.cum[o.k])*c;if(s<o.e.cut[0]-.05||s>o.e.len-o.e.cut[1]+.05)continue;
-      let h=o.ay+(o.by-o.ay)*c,ty=o.e.dirt?'dirt':'asphalt';if(r>0){if(o.deck)continue;h-=.02+r*FALL;ty=o.sw?'grass':'dirt'}else if(o.sw&&d>o.hw){h+=.14;ty='sidewalk'}if(h>y){y=h;out.type=ty;out.o=o;out.deck=o.deck;out.road=r<=0&&d<=o.hw}}
-    else if(o.t===1){if(x<o.x0||x>o.x1||z<o.z0||z>o.z1||polyD(o,x,z)>0)continue;const h=o.y+(o.up||0);if(h>y){y=h;out.type=o.up?'sidewalk':o.dirt?'dirt':'asphalt';out.o=o;out.deck=!!o.deck;out.road=!o.up}}
-    else if(padD(o,x,z)<=0&&o.y>y){y=o.y;out.type=o.surf||'asphalt';out.o=o;out.deck=!!o.deck;out.road=false}}
+      let h=o.ay+(o.by-o.ay)*c,ty=o.e.dirt?'dirt':'asphalt';if(r>0){if(o.deck)continue;h+=o.sw?VERGE-r*VFALL:-.02-r*FALL;ty=o.sw?'grass':'dirt'}else if(o.sw&&d>o.hw){h+=.14;ty='sidewalk'}if(h>y){y=h;out.type=ty;out.o=o;out.deck=o.deck;out.road=r<=0&&d<=o.hw}}
+    else if(o.t===1){const S=SHOULDER+.2;if(x<o.x0-S||x>o.x1+S||z<o.z0-S||z>o.z1+S)continue;const r=polyD(o,x,z);if(r>S)continue;const h=r>0?o.y+(o.up?VERGE-r*VFALL:-.02-r*FALL):o.y+(o.up||0);if(h>y){y=h;out.type=r>0?'dirt':o.up?'sidewalk':o.dirt?'dirt':'asphalt';out.o=o;out.deck=!!o.deck;out.road=!o.up&&r<=0}}
+    else{const r=padD(o,x,z);if(r>(o.wall||o.deck?0:SHOULDER+.2))continue;const h=r>0?o.y-.02-r*FALL:o.y;if(h>y){y=h;out.type=r>0?'dirt':o.surf||PADS[o.kind]||'asphalt';out.o=o;out.deck=!!o.deck;out.road=false}}}
   if(y<-1e8)return null;out.y=y;return out}
 const tmp={};
 /** standable ground of the new regions; low: without bridge decks */

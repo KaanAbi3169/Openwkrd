@@ -67,7 +67,7 @@ vec2 land(vec3 q,float n1,float n2,out float t){vec4 a=vec4(.42+(n1-.5)*.25,q.x+
 `;
 const FRAG=`
 {
- vec2 w=vWP.xz;vec3 an=abs(vWN);vec2 uv=an.y>.55?w:(an.x>an.z?vWP.zy:vWP.xy);if(vM.w<3.5&&vP.x>.5&&vM.w<.5)uv=uv.yx;
+ vec2 w=vWP.xz;vec3 an=abs(vWN);vec2 uv=an.y>(vM.w>11.5?.76:.55)?w:(an.x>an.z?vWP.zy:vWP.xy);if(vM.w<3.5&&vP.x>.5&&vM.w<.5)uv=uv.yx;
  vec2 gx=dFdx(uv),gy=dFdy(uv);float kind=vM.w;float wear=vTi.a;
  vec4 n1=texture2D(uNoi,w*.0117);vec4 n2=texture2D(uNoi,w*.093+.3);
  vec3 c;float t=vMix,LA=vM.x,LB=vM.y;if(kind>11.5){vec2 q=land(vP.xyz,n1.r,n2.r,t);LA=q.x;LB=q.y;}else if(LB!=LA)t=clamp((vMix+(n2.r*.65+n1.g*.35-.5)*.9-.5)*4.+.5,0.,1.);else t=0.;
@@ -171,7 +171,7 @@ export function groundMaterial(U){const m=new THREE.MeshLambertMaterial({color:0
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nin vec4 aT;in vec4 aM;in vec4 aP;out vec3 vWP;out vec3 vWN;flat out vec4 vM;out float vMix;out vec4 vTi;out vec4 vP;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;vM=vec4(aM.x,aM.y,0.,aM.w);vMix=aM.z/255.;vTi=aT;vP=aP;`);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+PARS+'float gWet;').replace('#include <map_fragment>',FRAG).replace('#include <normal_fragment_maps>','{vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition);vec3 r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 gd=sign(dt)*(gB.x*r1+gB.y*r2)*.1;vec3 nn=abs(dt)*normal-gd;float ll=length(nn);if(ll>1e-9)normal=nn/ll;\n#ifdef DET\n if(abs(vWN.y)>.5){vec2 dn=(gDet.ba*2.-1.)*(1.-gPud)*1.15;vec3 wn=normalize(vec3(vWN.x+dn.x,vWN.y,vWN.z-dn.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}\n#endif\n}').replace('#include <opaque_fragment>',OUT+'#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;')};
-  m.customProgramCacheKey=()=>'ground4'+(m.defines.HQ||0);return m}
+  m.customProgramCacheKey=()=>'ground5'+(m.defines.HQ||0);return m}
 
 /* ---------------------------------------------------------------- water */
 export const WAVES=[[.045,.021,.9,.16],[-.031,.052,1.15,.11],[.09,-.07,1.7,.05]];   // kx,kz,omega,amp

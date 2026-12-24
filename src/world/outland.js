@@ -61,13 +61,13 @@ export function extendCity(city){
   const addHouse=(B,K)=>{B.id=city.buildings.length;city.buildings.push(B);const k=hk(B.x,B.z);(H.get(k)||H.set(k,[]).get(k)).push({K})};
   const finish=(b,edge)=>{b.h=b.floors*b.fh;const s=Math.sin(b.yaw),c=Math.cos(b.yaw);b.front=b.d;const ex=Math.abs(b.w/2*c)+Math.abs(b.d/2*s),ez=Math.abs(b.w/2*s)+Math.abs(b.d/2*c);b.hx=ex;b.hz=ez;b.door={x:b.x+s*b.d/2,z:b.z+c*b.d/2,yaw:b.yaw,y:0};let g=groundHeight(b.door.x+s*1.2,b.door.z+c*1.2);b.y=b.door.y=g+.06;b.enterable=true;b.edge=edge;b.block=-1;b.outer=true;b._nb=[{g:30,h:0},{g:b.gapR,h:0},{g:12,h:0},{g:b.gapL,h:0}];delete b.gapR;delete b.gapL};
   const NAMES={bar:['Kneipe Molle','Schluckspecht','Zum Anker','Die Kajüte'],restaurant:['Grillhaus Adler','Trattoria Lupo','Drachenwok','Bistro Vert'],cafe:['Café Kranz','Kaffeewerk','Zuckerguss'],hotel:['Hotel Passat','Hotel Meridian'],kiosk:['Büdchen','Kiosk Yilmaz'],pawnshop:['An & Verkauf'],barber:['Haarscharf','Salon Klinge'],warehouse:['Lagerhaus'],workshop:['Werkstatt'],office_small:['Speditionsbüro'],clothing:['Zweite Hand','Modehaus Lenz'],gunshop:['Eisenwaren Bronko']};
-  for(const r of REGIONS)for(const p of r.places||[]){const b={id:0,block:-1,district:outerDistrict(p.x,p.z),look:p.look||'strand',x:p.x,z:p.z,w:p.w,d:p.d,yaw:p.yaw,floors:p.f,kind:p.kind,seed:((p.x*7919+p.z*104729)>>>0)||1,name:p.name||null,poi:null,fh:p.fh||3.3,gapL:20,gapR:20};const K=free(b.x,b.z,b.w/2,b.d/2,b.yaw,null,.2);if(!K)continue;finish(b,-1);addHouse(b,K)}
+  for(const r of REGIONS)for(const p of r.places||[]){const b={id:0,block:-1,district:outerDistrict(p.x,p.z),look:p.look||'strand',x:p.x,z:p.z,w:p.w,d:p.d,yaw:p.yaw,floors:p.f,kind:p.kind,seed:((p.x*7919+p.z*104729)>>>0)||1,name:p.name||null,poi:null,fh:p.fh||3.3,gapL:20,gapR:20,set:9};const K=free(b.x,b.z,b.w/2,b.d/2,b.yaw,null,.2);if(!K)continue;finish(b,-1);addHouse(b,K)}
   for(const e of made){const l=e.lots;if(!l)continue;const R=makeRng(e.id*7717+31);
     for(const sd of[-1,1]){const S=sd<0?l.l:l.r;if(!S)continue;let p=e.cut[0]+5,last=null;const end=e.len-e.cut[1]-5;   // sd<0: left of the direction a->b
       while(p<end){const w=R.range(...S.w),gap=R.range(...S.gap),d=R.range(...S.d),kind=R.pick(S.kinds),f=R.int(...S.f),seed=R.int(1,1e9),hit=R()<S.p;const c=p+w/2;p+=w+gap;if(!hit||c+w/2>end)continue;
         along(e,c,Q);const rx=-Q.dz*sd,rz=Q.dx*sd,o=e.w/2+e.sw+S.set+d/2,x=Q.x+rx*o,z=Q.z+rz*o;if(inOld(x,z))continue;const yaw=Math.atan2(-rx,-rz),K=free(x,z,w/2,d/2,yaw,e);if(!K)continue;
         const b={id:0,block:-1,district:outerDistrict(x,z),look:S.look,x,z,w,d,yaw,floors:kind==='warehouse'||kind==='workshop'?Math.min(f,2):f,kind,seed,name:null,poi:null,fh:kind==='warehouse'||kind==='workshop'?6.2:3.3,gapL:20,gapR:20};
-        if(NAMES[kind])b.name=makeRng(seed).pick(NAMES[kind]);
+        b.set=S.set;if(NAMES[kind])b.name=makeRng(seed).pick(NAMES[kind]);
         if(last){const g=Math.max(0,c-last.c-(w+last.b.w)/2);if(g<14){const near=Math.max(0,g-.01);last.b._nb[sd<0?1:3].g=near;b[sd<0?'gapL':'gapR']=near}}
         finish(b,e.id);addHouse(b,K);last={c,b}}}}
   for(const e of made)delete e.lots;

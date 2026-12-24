@@ -5,7 +5,7 @@ export const SEA=-1.2,DEEP=-8;
 /** the old city: its ground, blocks and random sequence stay exactly as they are */
 export const CORE={x0:-430,x1:830,z0:-740,z1:700};
 /** tile grid of the streamed world; the old city covers 5 x 6 whole tiles */
-export const TX=252,TZ=240,OX=-430,OZ=-740,TI0=-9,TI1=9,TJ0=-7,TJ1=11;
+export const TX=252,TZ=240,OX=-430,OZ=-740,TI0=-9,TI1=10,TJ0=-7,TJ1=11;
 /** edge of the playable world (interiors start at x = 2500) */
 export const WORLD={x0:-2698,x1:2200,z0:-2420,z1:2140};
 export const LAKE=58;                                                   // water level of the reservoir
@@ -66,9 +66,9 @@ const SLOPE={main:.11,air:.75,sued:.075,marsch:.05,leucht:.8};
 export function natural(x,z){let b=DEEP;for(const P of COAST){if(x<P.x0-110||x>P.x1+110||z<P.z0-110||z>P.z1+110)continue;
     let s=inside(P,x,z);if(s<-90)continue;const cliff=P.id==='main'?box(x,z,-520,1420,-2600,-800,160):0,near=ss(230,60,s);
     if(near>0)s+=((vn(x/150+P.wob,z/150)-.5)*2*P.wob+(vn(x/37,z/37)-.5)*P.wob*.5)*near;
-    let k=SLOPE[P.id];if(cliff>0){k=lerp(k,1.5,cliff*(1-.93*Math.exp(-(((x-1290)/150)**2+((z+1010)/140)**2))));}else if(P.id==='main')k=lerp(k,.7,box(x,z,-800,-500,-620,820,120));   // rock armour along the industry shore
+    let k=SLOPE[P.id];if(cliff>0){k=lerp(k,1.25,cliff*(1-.93*Math.exp(-(((x-1290)/150)**2+((z+1010)/140)**2))));}else if(P.id==='main')k=lerp(k,.7,box(x,z,-800,-500,-620,820,120));   // rock armour along the industry shore
     k*=lerp(.65+1.1*vn(x/210+31,z/210),1,ss(.2,.6,k));
-    let h;if(s<=0)h=SEA+s*Math.max(.12,Math.min(k,.5));else{const e=elev(P.id,x,z)-SEA;h=e<=0?SEA+Math.max(e,-s*.08):SEA+smin(s*k,e,Math.min(4,Math.max(.4,e*.5)));if(h<SEA&&e>0)h=SEA+Math.min(e,s*k*.5)}
+    let h;if(s<=0)h=SEA+s*Math.max(.12,Math.min(k,.5));else{const e=elev(P.id,x,z)-SEA;h=e<=0?SEA+Math.max(e,-s*.08):SEA+smin(s*k,e,Math.min(4+cliff*10,Math.max(.4,e*.5)));if(h<SEA&&e>0)h=SEA+Math.min(e,s*k*.5)}
     if(h>b)b=h}
   return b<DEEP?DEEP:b}
 /** surface of the water at (x,z): reservoir or sea */

@@ -2,7 +2,7 @@
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
 import * as THREE from 'three';import {Geo} from './building-geo.js';import {F,facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
 import {doorPicture,neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {SIDEWALK} from './city.js';
-const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
+export const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
 const POOL=12,CELL=250;
 export default function create(G){
   const t0=performance.now(),B=G.city.core.buildings,ht=G.city.height,group=new THREE.Group();group.name='buildings';
@@ -60,7 +60,7 @@ export default function create(G){
     for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<28;if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
     if(jump){if(job)stepJob(1e9);for(const c of chunks)if(!c.mesh&&c.d<55){startJob(c);stepJob(1e9)}U.uNear.value=[38,60,80,100][G.render&&G.render.quality?G.render.quality.tier:1]||60}
     else if(!job&&best)startJob(best)};
-  const api={group,farSkyline:true,material:mat,specs:sp,windows:win,
+  const api={group,farSkyline:true,material:mat,signMaterial:smat,signMeta:G.assets.meta.facade_signs,specs:sp,windows:win,
     openDoor(id,hold=4){const s=slotFor(id,true);if(!s){const d=G.city.buildings[id].door;G.audio?.play?.('door_open',{pos:{x:d.x,y:d.y+1,z:d.z}});return}   // houses of the regions: painted door
       if(!s.to&&s.t<.05)G.audio&&G.audio.play&&G.audio.play('door_open',{pos:{x:B[id].door.x,y:B[id].y+1,z:B[id].door.z}});s.to=1;s.hold=hold},
     closeDoor(id){const s=slotFor(id);if(s&&s.to){s.to=0;s.hold=0;G.audio&&G.audio.play&&G.audio.play('door_close',{pos:{x:B[id].door.x,y:B[id].y+1,z:B[id].door.z}})}},

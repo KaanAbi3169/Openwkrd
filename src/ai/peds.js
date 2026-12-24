@@ -6,8 +6,8 @@ import {makeEye,makeWalk} from './nav.js';
 import {pick,CHATS} from './barks.js';
 
 const CAP=[12,16,21,26];
-const BASE={gosse:.8,altstadt:.95,sonnenberg:.4,hafen:.5,downtown:1,gartenstadt:.55,suedpier:.6,strand:1,neon:1.1};
-const CASH={gosse:[4,30],altstadt:[10,70],sonnenberg:[50,260],hafen:[8,60],downtown:[25,160],gartenstadt:[15,90],suedpier:[8,60],strand:[15,110],neon:[20,180]};
+const BASE={gosse:.8,altstadt:.95,sonnenberg:.4,hafen:.5,downtown:1,gartenstadt:.55,suedpier:.6,strand:1,neon:1.1,industrie:.35,birkenfeld:.5,farmland:.12,kliff:.15,airport:.7,suedbucht:.65,marsch:.12,brackenau:.6,hinterland:.12,bucht:.1};
+const CASH={gosse:[4,30],altstadt:[10,70],sonnenberg:[50,260],hafen:[8,60],downtown:[25,160],gartenstadt:[15,90],suedpier:[8,60],strand:[15,110],neon:[20,180],industrie:[8,60],birkenfeld:[15,90],farmland:[10,70],kliff:[50,240],airport:[30,200],suedbucht:[12,100],marsch:[8,50],brackenau:[8,70],hinterland:[8,60],bucht:[10,80]};
 const GUNS=['pistol','pistol','revolver','sawed'];
 // activity -> animation clip (actors/anim-poses.js)
 const ACT={stand:'idle_look',hips:'idle_hips',phone:'phone',text:'text',smoke:'smoke',lean:'lean_wall',arms:'idle_cross',dance:'dance1',sit:'bench',beg:'sit_ground',lie:'lie_back',work:'kneel_work',busker:'dance_slow',vendor:'counter',talk:'talk1',cower:'cower',hands:'handsup',kneel:'kneel_work',cheer:'cheer',squat:'squat',drink:'drink',eat:'eat',listen:'listen'};
@@ -51,7 +51,7 @@ export default function create(G){
   const doorNear=(set,r0,r1)=>{const p=G.player.pos;dl.length=0;for(const b of city.buildings){const dx=b.door.x-p.x,dz=b.door.z-p.z,d=dx*dx+dz*dz;if(d>r0*r0&&d<r1*r1&&set.has(b.kind))dl.push(b)}return dl.length?one(dl):null};
   const facade=(b,side,out)=>{const s=Math.sin(b.door.yaw),c=Math.cos(b.door.yaw);return{x:b.door.x+c*side+s*out,z:b.door.z-s*side+c*out}};
   const crowd=id=>{let c=0;for(const p of all)if(p.job===id)c++;return c};
-  function routeFrom(p,e,side){const en=W.ends(e,side),q=G.player.pos,c0=W.corner[en[0]],c1=W.corner[en[1]],i=chance(.65)===((c1.x-q.x)**2+(c1.z-q.z)**2<(c0.x-q.x)**2+(c0.z-q.z)**2)?1:0;p.to=W.corner[en[i]];p.prev=en[1-i];p.cross=null}
+  function routeFrom(p,e,side,t){const en=W.ends(e,side,t),q=G.player.pos,c0=W.corner[en[0]],c1=W.corner[en[1]],i=chance(.65)===((c1.x-q.x)**2+(c1.z-q.z)**2<(c0.x-q.x)**2+(c0.z-q.z)**2)?1:0;p.to=W.corner[en[i]];p.prev=en[1-i];p.cross=null}
   function areaPed(r0,r1,seenOk){const p=G.player.pos;for(const a of areas){if(distA(a,p.x,p.z)>r1*.7)continue;if(a.type==='beach'&&(!dayT()||wet()>.3)||a.type!=='square'&&night()&&chance(.7))continue;
       const share=a.type==='square'?.8:a.type==='green'?.35:.6;let n=0;for(const q of all)if(q.area===a)n++;if(n>=target()*share)continue;
       for(let k=0;k<8;k++){const an=rnd(0,6.283),r=a.type==='square'?rnd(Math.min(r0,18),44):rnd(r0,r1),x=p.x+Math.sin(an)*r,z=p.z+Math.cos(an)*r;if(!inA(a,x,z)||a.type==='park'&&pathD&&pathD(x,z)>(k>4?4:0)||!spotOK(x,z,seenOk||r>70))continue;
@@ -64,12 +64,12 @@ export default function create(G){
     if(night()&&/neon|strand|altstadt|downtown/.test(d)&&r<.5){const b=doorNear(DOORS.night,r0*.6,r1);if(b&&crowd(b.id)<(b.kind==='club'?7:3)){const q=facade(b,rnd(-5,5),rnd(1.3,SIDEWALK-.5));if(spotOK(q.x,q.z,seenOk)){const n=make({x:q.x,z:q.z,role:'club',st:'act'});if(n){n.job=b.id;n.act=b.kind==='club'?one(['dance','dance','dance','smoke','text','hips']):one(['smoke','stand','phone','dance','drink']);n.t=rnd(25,70)}return n}}}
     if(r<.12){const q=city.sidewalkNear(p.x,p.z,r0,r1);if(q&&spotOK(q.x,q.z,seenOk)){const a=rnd(0,6.28),s=Math.sin(a)*.6,c=Math.cos(a)*.6,u=make({x:q.x+s,z:q.z+c,yaw:wrap(a+Math.PI),st:'chat'}),v=u&&make({x:q.x-s,z:q.z-c,yaw:wrap(a),st:'chat'});if(u&&v){u.mate=v;v.mate=u;u.t=v.t=rnd(25,80);u.lead=true}return u}}
     if(r<.2){const b=doorNear(DOORS.lean,r0,r1);if(b&&!crowd(b.id)&&b.w>7){const q=facade(b,(chance(.5)?1:-1)*rnd(1.9,Math.max(2,Math.min(4,b.w/2-1))),.3);if(spotOK(q.x,q.z,seenOk)){const n=make({x:q.x,z:q.z,yaw:b.door.yaw,role:/warehouse|workshop/.test(b.kind)?'worker':b.kind==='office'?'business':'civ',st:'act'});if(n){n.job=b.id;n.act=(d==='gosse'||d==='altstadt')&&chance(.35)?'beg':one(['lean','lean','smoke','phone']);n.hy=b.door.yaw;n.t=rnd(30,90)}return n}}}
-    if(r<.26&&day){const q=city.sidewalkNear(p.x,p.z,Math.max(r0,20),r1);if(q&&!q.edge.bridge&&spotOK(q.x,q.z,seenOk)){const k=d==='hafen'||d==='suedpier'?'work':/altstadt|downtown|strand|neon/.test(d)&&chance(.4)?'busker':'vendor';let c=0;for(const o of all)if(o.act===k)c++;if(c>(k==='work'?2:0))return null;
-        const o=q.edge.w/2+SIDEWALK-.6,A=city.nodes[q.edge.a],ex=q.edge.axis==='x',yaw=ex?(q.side>0?Math.PI:0):(q.side>0?-Math.PI/2:Math.PI/2),n=make({x:ex?q.x:A.x+q.side*o,z:ex?A.z+q.side*o:q.z,yaw,role:k==='work'?'worker':'civ',st:'act'});if(n){n.act=k;n.t=rnd(60,160);n.hy=yaw}return n}}
+    if(r<.26&&day){const q=city.sidewalkNear(p.x,p.z,Math.max(r0,20),r1);if(q&&!q.edge.bridge&&spotOK(q.x,q.z,seenOk)){const k=/hafen|suedpier|industrie|marsch|farmland/.test(d)?'work':/altstadt|downtown|strand|neon|suedbucht/.test(d)&&chance(.4)?'busker':'vendor';let c=0;for(const o of all)if(o.act===k)c++;if(c>(k==='work'?2:0))return null;
+        const o=city.sidePoint(q.edge,q.t,q.side,q.edge.w/2+SIDEWALK-.6),yaw=o.face,n=make({x:o.x,z:o.z,yaw,role:k==='work'?'worker':'civ',st:'act'});if(n){n.act=k;n.t=rnd(60,160);n.hy=yaw}return n}}
     if(r<.33&&day){const bs=G.props?.benches||G.terrain?.benches;if(bs&&bs.length)for(let k=0;k<12;k++){const b=one(bs),dd=Math.hypot(b.x-p.x,b.z-p.z);if(dd<r0||dd>r1||b.used>G.time||!spotOK(b.x,b.z,seenOk))continue;b.used=G.time+60;const s=b.yaw||0,n=make({x:b.x+Math.sin(s)*.1,z:b.z+Math.cos(s)*.1,yaw:s,st:'act'});if(n){n.act='sit';n.t=rnd(30,80);n.hy=s;n.a.noCollide=true}return n}}
     const q=city.sidewalkNear(p.x,p.z,r0,r1);if(!q||!spotOK(q.x,q.z,seenOk||r0>=22&&dist2(q.x,q.z,p.x,p.z)>78))return null;
     const jog=day&&chance(/strand|sonnenberg|gartenstadt/.test(d)?.2:.05),role=jog?'sport':d==='downtown'&&day&&chance(.55)?'business':(d==='hafen'||d==='suedpier')&&chance(.5)?'worker':night()&&(d==='neon'||d==='strand')?'club':'civ';
-    const n=make({x:q.x,z:q.z,role,weapon:d==='gosse'&&chance(.12)?one(GUNS):null});if(!n)return null;routeFrom(n,q.edge,q.side);if(jog){n.jog=true;n.spd=rnd(2.9,3.6)}else if(chance(.18))n.phone=one(['phone','text']);else if(night()&&chance(.12)){n.drunk=true;n.spd=.95}return n}
+    const n=make({x:q.x,z:q.z,role,weapon:d==='gosse'&&chance(.12)?one(GUNS):null});if(!n)return null;routeFrom(n,q.edge,q.side,q.t);if(jog){n.jog=true;n.spd=rnd(2.9,3.6)}else if(chance(.18))n.phone=one(['phone','text']);else if(night()&&chance(.12)){n.drunk=true;n.spd=.95}return n}
 
   /* ---------- movement ---------- */
   // steer towards a point; sidesteps people in front, gets unstuck, never walks into water. returns distance left
@@ -82,9 +82,9 @@ export default function create(G){
   const roadClear=p=>{const a=p.a,L=G.vehicles.list;for(let i=0;i<L.length;i++){const v=L[i],s=Math.abs(v.speed||0);if(s<1.2||!v.vel)continue;const dx=a.pos.x-v.pos.x,dz=a.pos.z-v.pos.z;if(Math.hypot(dx,dz)<9+s*2.6&&dx*v.vel.x+dz*v.vel.z>0)return false}return true};
   const lw=(p,l)=>l.to===p.prev?.06:l.cross?.6:1;
   function nextCorner(p){const c=p.to,l=W.links[c.id];let s=0;for(let i=0;i<l.length;i++)s+=lw(p,l[i]);let r=Math.random()*s,k=l[0];for(let i=0;i<l.length;i++){r-=lw(p,l[i]);if(r<=0){k=l[i];break}}p.prev=c.id;p.from=c;p.to=W.corner[k.to];p.cross=k.cross;p.ce=k.edge;if(k.cross){p.st='wait';p.t=0}}
-  const sideOf=(q,a)=>{const A=city.nodes[q.edge.a];return(q.edge.axis==='x'?a.pos.z-A.z:a.pos.x-A.x)>=0?1:-1};
+  const sideOf=(q,a)=>city.sideOf(q,a.pos.x,a.pos.z);
   const onWalk=p=>{const q=city.nearestEdge(p.a.pos.x,p.a.pos.z);return q.dist>q.edge.w/2+.3};
-  function walk(p){if(!p.to){const q=city.nearestEdge(p.a.pos.x,p.a.pos.z);routeFrom(p,q.edge,sideOf(q,p.a))}
+  function walk(p){if(!p.to){const q=city.nearestEdge(p.a.pos.x,p.a.pos.z);routeFrom(p,q.edge,sideOf(q,p.a),q.t)}
     const t=p.to,crossing=!!p.cross,d=go(p,t.x+p.jx,t.z+p.jz,crossing?Math.max(p.spd,Math.min(3.2,(p.ce?p.ce.w:12)/6)):p.spd);
     if(p.jam>5){p.jam=0;if(!eye.seen(p.a.pos.x,p.a.pos.z)){drop(p);return}const l=p.prev;p.prev=t.id;p.to=W.corner[l]||W.nearest(p.a.pos.x,p.a.pos.z);p.cross=null;return}
     if(d<.9){nextCorner(p);return}if(p.jog){if(chance(.004))bark(p,'jog');return}if(crossing)return;
@@ -95,7 +95,7 @@ export default function create(G){
   function flee(p){const a=p.a,s=p.srcA&&!p.srcA.dead&&!p.srcA.removed?p.srcA.pos:p.src;if(!p.to||(p.repath-=p.dt)<0){ // the corner that leads away from the danger
       p.repath=2.2;const c=p.to&&dist2(p.to.x,p.to.z,a.pos.x,a.pos.z)<2.5?p.to:W.nearest(a.pos.x,a.pos.z);let b=null,bs=-1e9;const ux=a.pos.x-s.x,uz=a.pos.z-s.z,ul=Math.hypot(ux,uz)||1;
       const tryC=q=>{const dx=q.x-a.pos.x,dz=q.z-a.pos.z,l=Math.hypot(dx,dz);if(l<2)return;const v=(dx*ux+dz*uz)/(l*ul)*30+Math.min(60,dist2(q.x,q.z,s.x,s.z))*.3-Math.abs(l-30)*.05+Math.random()*4;if(v>bs){bs=v;b=q}};
-      const q=city.nearestEdge(a.pos.x,a.pos.z);if(dist2(c.x,c.z,a.pos.x,a.pos.z)<3)for(const l of W.links[c.id])tryC(W.corner[l.to]);else tryC(c);for(const i of W.ends(q.edge,sideOf(q,a)))tryC(W.corner[i]);p.to=b||c}
+      const q=city.nearestEdge(a.pos.x,a.pos.z);if(dist2(c.x,c.z,a.pos.x,a.pos.z)<3)for(const l of W.links[c.id])tryC(W.corner[l.to]);else tryC(c);for(const i of W.ends(q.edge,sideOf(q,a),q.t))tryC(W.corner[i]);p.to=b||c}
     if(go(p,p.to.x+p.jx,p.to.z+p.jz,p.fast)<1.3)p.repath=0;p.t-=p.dt;if(chance(.012))bark(p,'flee');
     if(p.wit&&p.t<7&&dist2(a.pos.x,a.pos.z,s.x,s.z)>17&&report(p)){if(p.st!=='call')onCall(p);return}
     if(p.t<=0){p.st='walk';p.to=null;p.fear=.4;p.wit=null;const v=p.car&&p.car.v;if(v&&!v.driver&&dist2(v.pos.x,v.pos.z,a.pos.x,a.pos.z)<40&&chance(.5)){p.st='tocar';p.t=20}bark(p,'calm')}}
@@ -152,7 +152,7 @@ export default function create(G){
       else if(!p.aimNow){if(p.st!=='hands'&&!was)p.aimT=0;if(near(a,9)&&/^(walk|pause|act|area)$/.test(p.st))ambientBark(p)}}else p.aimNow=false;
     switch(p.st){
       case'walk':walk(p);break;
-      case'wait':{still(p);p.t+=p.dt;const n=city.nodes[p.from.n],sig=n.signal;a.face?.(Math.atan2(p.to.x-p.from.x,p.to.z-p.from.z));if(W.green(n,p.cross,G.time)&&(roadClear(p)||sig&&p.t>30))p.st='walk';else if(p.t>45){p.st='walk';p.cross=null;p.to=p.from;p.prev=-1}break}
+      case'wait':{still(p);p.t+=p.dt;const n=city.nodes[p.from.n],sig=n&&n.signal;a.face?.(Math.atan2(p.to.x-p.from.x,p.to.z-p.from.z));if(W.green(n,p.cross,G.time)&&(roadClear(p)||sig&&p.t>30))p.st='walk';else if(p.t>45){p.st='walk';p.cross=null;p.to=p.from;p.prev=-1}break}
       case'pause':still(p);act(p,p.act);p.t-=p.dt;if(p.t<=0){relax(p);p.st='walk'}break;
       case'chat':chat(p);break;case'act':actStep(p);break;case'area':area(p);break;
       case'flee':flee(p);break;case'cower':cower(p);break;case'hands':hands(p);break;case'call':call(p);break;case'fight':fight(p);break;case'shoot':shoot(p);break;
@@ -197,7 +197,7 @@ export default function create(G){
   P.onStart=()=>{P.clear();bodies.length=0;fill=1.5;burst=3};
 
   P.update=dt=>{const p=G.player&&G.player.pos;if(!p||!P.enabled)return;barkCd-=dt;if((shotScan-=dt)<0){shotScan=.25;shooters=0}
-    if(p.x>2500)return;if(Math.hypot(p.x-lastPX,p.z-lastPZ)>50){fill=1.2;burst=3}lastPX=p.x;lastPZ=p.z;fill=Math.max(0,fill-dt);
+    if(p.x>2400)return;if(Math.hypot(p.x-lastPX,p.z-lastPZ)>50){fill=1.2;burst=3}lastPX=p.x;lastPZ=p.z;fill=Math.max(0,fill-dt);
     for(let i=all.length-1;i>=0;i--){const q=all[i];if(!q)continue;const a=q.a;if(a.removed){drop(q,false);continue}if(q.fear>0&&q.st==='walk')q.fear=Math.max(0,q.fear-dt*.02);
       if(q.frame===G.frame)q.miss=0;else if(++q.miss>8&&!a.dead)step(q,dt);                                  // fallback actor module without brains
     }

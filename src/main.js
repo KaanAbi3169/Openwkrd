@@ -5,7 +5,7 @@ import {buildCity,height} from './world/city.js';import {MANIFEST} from './manif
 // Creation AND update order. Each file default-exports create(G) -> module object (may be async). See docs/CONTRACT.md
 const MODULES=[
  ['render',()=>import('./render/renderer.js')],['sky',()=>import('./render/sky.js')],['fx',()=>import('./render/fx.js')],
- ['audio',()=>import('./audio/audio.js')],['terrain',()=>import('./world/terrain.js')],['props',()=>import('./world/props.js')],['buildings',()=>import('./world/buildings.js')],['interiors',()=>import('./interiors/interiors.js')],
+ ['audio',()=>import('./audio/audio.js')],['terrain',()=>import('./world/terrain.js')],['props',()=>import('./world/props.js')],['buildings',()=>import('./world/buildings.js')],['world',()=>import('./world/stream.js')],['interiors',()=>import('./interiors/interiors.js')],
  ['characters',()=>import('./actors/characters.js')],['actors',()=>import('./actors/actors.js')],['vehicles',()=>import('./vehicles/vehicles.js')],['player',()=>import('./actors/player.js')],
  ['combat',()=>import('./combat/combat.js')],['traffic',()=>import('./ai/traffic.js')],['peds',()=>import('./ai/peds.js')],['police',()=>import('./ai/police.js')],
  ['shops',()=>import('./shops/shops.js')],['garage',()=>import('./shops/garage.js')],['empire',()=>import('./shops/empire.js')],

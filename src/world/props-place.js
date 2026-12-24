@@ -5,7 +5,9 @@ const PI=Math.PI,SW=SIDEWALK;
 class Hash{constructor(c){this.c=c;this.m=new Map()}k(i,j){return i*7919+j}add(x0,x1,z0,z1,o){for(let i=Math.floor(x0/this.c);i<=Math.floor(x1/this.c);i++)for(let j=Math.floor(z0/this.c);j<=Math.floor(z1/this.c);j++){const k=this.k(i,j);let l=this.m.get(k);if(!l)this.m.set(k,l=[]);l.push(o)}}
   some(x,z,r,f){for(let i=Math.floor((x-r)/this.c);i<=Math.floor((x+r)/this.c);i++)for(let j=Math.floor((z-r)/this.c);j<=Math.floor((z+r)/this.c);j++){const l=this.m.get(this.k(i,j));if(l)for(const o of l)if(f(o))return true}return false}}
 export function place(G,{add,quad,ground,rects:RC,park}){
-  const city=G.city,R=makeRng(4711),{XS,ZS}=city;
+  // only the old city: the random sequence and every position in it stay the same; regions are dressed by stream.js
+  const city=Object.assign(Object.create(G.city),{nodes:G.city.core.nodes,edges:G.city.core.edges,buildings:G.city.core.buildings,parking:G.city.core.parking}),R=makeRng(4711),{XS,ZS}=city;
+  const atExit=(x,z,p=1.2)=>city.exits.some(e=>x>e.x0-p&&x<e.x1+p&&z>e.z0-p&&z<e.z1+p);
   /* ---- occupancy ---- */
   const B=new Hash(24),D=new Hash(12),RD=new Hash(40),PK=new Hash(12),OC=new Hash(6);
   for(const b of city.buildings){B.add(b.x-b.hx,b.x+b.hx,b.z-b.hz,b.z+b.hz,b);D.add(b.door.x,b.door.x,b.door.z,b.door.z,b.door)}
@@ -14,13 +16,13 @@ export function place(G,{add,quad,ground,rects:RC,park}){
   const inB=(x,z,r)=>B.some(x,z,r,b=>Math.abs(x-b.x)<b.hx+r&&Math.abs(z-b.z)<b.hz+r);
   const onRoad=(x,z,r=0)=>RD.some(x,z,r+.01,q=>x>q[0]-r&&x<q[1]+r&&z>q[2]-r&&z<q[3]+r);
   const nearDoor=(x,z,r=3)=>D.some(x,z,r,d=>Math.hypot(d.x-x,d.z-z)<r||(()=>{const s=Math.sin(d.yaw),c=Math.cos(d.yaw),u=(x-d.x)*s+(z-d.z)*c,v=Math.abs((x-d.x)*c-(z-d.z)*s);return u>0&&u<7&&v<1.7})());
-  const villas=city.buildings.filter(b=>b.district==='sonnenberg').map(b=>{const s=Math.sin(b.yaw),c=Math.cos(b.yaw),k=city.blocks[b.block];return{b,V:villaDrive(b),s,c,f:(c>.5?k.z1-b.door.z:c<-.5?b.door.z-k.z0:s>0?k.x1-b.door.x:b.door.x-k.x0)-SIDEWALK}});
+  const villas=city.core.buildings.filter(b=>b.district==='sonnenberg').map(b=>{const s=Math.sin(b.yaw),c=Math.cos(b.yaw),k=city.blocks[b.block];return{b,V:villaDrive(b),s,c,f:(c>.5?k.z1-b.door.z:c<-.5?b.door.z-k.z0:s>0?k.x1-b.door.x:b.door.x-k.x0)-SIDEWALK}});
   const onDrive=(x,z,r)=>villas.some(({b,V,s,c,f})=>{const X=x-b.door.x,Z=z-b.door.z,v=X*s+Z*c,u=(X*c-Z*s)*V.c;return v>-10.5-r&&v<16&&Math.abs(u-V.x*V.c)<V.h+r||v>2.6-r&&v<f-1.4+r&&u<-2.2&&u>-b.w/2-3});   // garage drives and pools stay free
   const taken=(x,z,r)=>OC.some(x,z,r+3.2,o=>Math.hypot(o[0]-x,o[1]-z)<o[2]+r);
   const occ=(x,z,r)=>OC.add(x,x,z,z,[x,z,r]);
   const onBridge=(x,z)=>city.bridges.some(b=>x>b.x0-1&&x<b.x1+1&&Math.abs(z-b.z)<b.w/2+1);
   // try to put prop; r = clearance radius
-  const put=(t,x,z,yaw,r,o={})=>{if(!o.force){if(onRoad(x,z,Math.min(r,.12))||onBridge(x,z)||taken(x,z,r)||(!o.y&&inB(x,z,Math.min(r,o.wall??r)))||(!o.y&&(nearDoor(x,z,o.dr||3)||onDrive(x,z,t==='hedge'?1:Math.min(r,.6)))))return null;const g=ground(x,z);if(g<-.9&&!o.y)return null}
+  const put=(t,x,z,yaw,r,o={})=>{if(!o.force){if(atExit(x,z)||onRoad(x,z,Math.min(r,.12))||onBridge(x,z)||taken(x,z,r)||(!o.y&&inB(x,z,Math.min(r,o.wall??r)))||(!o.y&&(nearDoor(x,z,o.dr||3)||onDrive(x,z,t==='hedge'?1:Math.min(r,.6)))))return null;const g=ground(x,z);if(g<-.9&&!o.y)return null}
     if(r>0&&!o.y)occ(x,z,r);return add(t,x,z,yaw,o)};
   const lampCol=d=>d==='downtown'||d==='neon'?[1,.68,.36]:d==='gosse'||d==='hafen'?[1,.5,.16]:[1,.58,.24];
   const CONT=['#b4432f','#2d5d8c','#3c7a55','#c98a2b','#7d868c','#8c3a56','#d9d4c6','#285866'],CLO=['#e2452f','#2f7fc4','#f2b21c','#2fa37a','#e8e4da','#e06aa0'],NEWS=['#a8463a','#46698f','#c79a3e','#c9c6bd','#4b7560'],BIKE=['#c8372b','#2b6cb0','#e8e4da','#2f855a','#1f2227','#d9a21b'],DUMP=['#2f6b45','#4a5a63','#3d5f8a','#7a4a2c'];
@@ -97,7 +99,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
       for(let t=c0+4;t<c1-3;t+=12){const [x,z]=at(t,3);put('bench',x,z,road+PI,.95)}}
     else for(let t=c0;t<c1;t+=R.range(5,9)){const [x,z]=at(t,R.range(3.2,9));if(ground(x,z)>-.4)put(A.z<-150?R.pick(['pine','tree1','pine']):R.pick(['tree2','bush','dune']),x,z,R.range(0,6),1.2,{sc:R.range(.8,1.2)})}}
   /* ---- railings right on the quay walls (terrain builds piers, bridges and stairs: leave gaps there) ---- */
-  {const q=G.terrain?.quay,I=q?.island||ISLAND,EX=q?.eastX??EAST.x0,o=.38,pr=G.terrain?.piers||[],gap=(x,z,v)=>city.bridges.some(b=>Math.abs(z-b.z)<b.w/2+1.9&&x>b.x0-8&&x<b.x1+8)||pr.some(p=>z>p.z0-1.6&&z<p.z1+1.6&&x>p.x0-4&&x<p.x1+4)||v&&ZS.some((r,j)=>(v===1&&[1,5,9,13,17].includes(j)&&z>r-15.9&&z<r-5.3)||(v===2&&[1,5,9,13,17].includes(j)&&z>r+(j===9||j===15?22:-15.9)&&z<r+(j===9||j===15?32.5:-5.3))||(v===3&&[4,8,12].includes(j)&&z>r+2&&z<r+12.6)),line=(a,b,f,yaw,v)=>{const n=Math.floor((b-a)/3);for(let k=0;k<n;k++){const [x,z]=f(a+1.5+k*3+(b-a-n*3)/2);if(!gap(x,z,v))add('railing',x,z,yaw,{})}};
+  {const q=G.terrain?.quay,I=q?.island||ISLAND,EX=q?.eastX??EAST.x0,o=.38,pr=G.terrain?.piers||[],gap=(x,z,v)=>atExit(x,z,1.7)||city.bridges.some(b=>Math.abs(z-b.z)<b.w/2+1.9&&x>b.x0-8&&x<b.x1+8)||pr.some(p=>z>p.z0-1.6&&z<p.z1+1.6&&x>p.x0-4&&x<p.x1+4)||v&&ZS.some((r,j)=>(v===1&&[1,5,9,13,17].includes(j)&&z>r-15.9&&z<r-5.3)||(v===2&&[1,5,9,13,17].includes(j)&&z>r+(j===9||j===15?22:-15.9)&&z<r+(j===9||j===15?32.5:-5.3))||(v===3&&[4,8,12].includes(j)&&z>r+2&&z<r+12.6)),line=(a,b,f,yaw,v)=>{const n=Math.floor((b-a)/3);for(let k=0;k<n;k++){const [x,z]=f(a+1.5+k*3+(b-a-n*3)/2);if(!gap(x,z,v))add('railing',x,z,yaw,{})}};
     line(I.z0+.4,I.z1-.4,t=>[I.x0+o,t],PI/2,1);line(I.z0+.4,I.z1-.4,t=>[I.x1-o,t],-PI/2,2);line(I.x0+.4,I.x1-.4,t=>[t,I.z0+o],0);line(I.x0+.4,I.x1-.4,t=>[t,I.z1-o],PI);line(EAST.z0-15,EAST.z1+6,t=>[EX+o,t],PI/2,3)}
   /* ---- beach ---- */
   {const x0=EAST.x0+6,x1=EAST.x1-4;let k=0;for(let x=x0;x<x1;x+=6.4)for(const z0 of[461,467.5]){const x2=x+R.range(-1.2,1.2),z=z0+R.range(-1,1);const g=ground(x2,z);if(g<-.85||R.chance(.34)||(k++,Math.abs((x2-x0)%118-60)<6))continue;const c=R.pick(CLO);if(put('umbrella',x2,z,R.range(0,6),1.4,{tint:c}))for(const o of[-.85,.85])add('lounger',x2+o,z+.7,PI+R.range(-.1,.1),{tint:R.chance(.6)?'#f4f1e8':c})}

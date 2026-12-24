@@ -4,14 +4,14 @@
 // Events: activityStart {id} activityEnd {id,ok,pay} collectible {n} stuntJump {i,dist,first} raceEnd {route,rank,time}
 import {kit} from './heist-kit.js';
 import taxi from './act-taxi.js';import race from './act-race.js';import cars from './act-cartheft.js';import bounty from './act-bounty.js';import turf from './act-turf.js';
-import stunt from './act-stunt.js';import collect from './act-collect.js';import atm from './act-atm.js';import events from './act-events.js';import gym from './act-gym.js';
+import stunt from './act-stunt.js';import collect from './act-collect.js';import atm from './act-atm.js';import events from './act-events.js';import gym from './act-gym.js';import view from './act-view.js';
 export default function create(G){
  const K=kit(G),A={active:null,K,starters:{}};let job=null;
  A.pathLen=(a,b)=>{const p=G.city.path(a.x,a.z,b.x,b.z);let l=0;for(let i=1;i<p.length;i++)l+=Math.hypot(p[i].x-p[i-1].x,p[i].z-p[i-1].z);return l};
  // 1 at the start of the game, up to 2.2 for the rich, so side jobs stay worth a detour
  A.scale=()=>1+Math.min(1.2,Math.log10(1+G.state.d.earned/4000)*.45);
  // random front door whose road distance from p is inside [min,max]
- A.door=(p,min,max,R=Math.random,filter)=>{const B=G.city.buildings;let best=null,bd=1e9;for(let k=0;k<60;k++){const b=B[Math.floor(R()*B.length)];if(filter&&!filter(b))continue;const e=Math.abs(b.door.x-p.x)+Math.abs(b.door.z-p.z);if(e<min*.55||e>max)continue;const f=K.front(b,2.6),q=K.kerb(f.x,f.z);if(Math.hypot(q.x-f.x,q.z-f.z)>24)continue;const l=A.pathLen(p,q);const m=l<min?min-l:l>max?l-max:0;if(m<bd){bd=m;best={b,x:q.x,z:q.z,yaw:q.yaw,fx:f.x,fz:f.z,y:f.y,len:l};if(!m)break}}return best};
+ A.door=(p,min,max,R=Math.random,filter)=>{const B=G.city.inCore(p.x,p.z)?G.city.core.buildings:G.city.buildings;let best=null,bd=1e9;for(let k=0;k<60;k++){const b=B[Math.floor(R()*B.length)];if(filter&&!filter(b))continue;const e=Math.abs(b.door.x-p.x)+Math.abs(b.door.z-p.z);if(e<min*.55||e>max)continue;const f=K.front(b,2.6),q=K.kerb(f.x,f.z);if(Math.hypot(q.x-f.x,q.z-f.z)>24)continue;const l=A.pathLen(p,q);const m=l<min?min-l:l>max?l-max:0;if(m<bd){bd=m;best={b,x:q.x,z:q.z,yaw:q.yaw,fx:f.x,fz:f.z,y:f.y,len:l};if(!m)break}}return best};
  A.begin=(id,name,o={})=>{if(job||K.busy()&&!o.force)return null;const S=K.scope();
   const J=job={id,name,type:id,S,t:0,left:null,mk:null,over:false,update:null,
    time(s,label){J.left=s;J.tl=label;K.timer(s,label)},addTime(s){if(J.left!=null)J.time(J.left+s,J.tl)},
@@ -25,7 +25,7 @@ export default function create(G){
  A.offer=(id,fn,info)=>{A.starters[id]=fn;if(info)A.list.push({id,...info})};
  A.list=[];const parts=[];A.parts=parts;
  A.init=()=>{A.list.push({id:'abort',name:'Nebenjob abbrechen',desc:'Schicht oder Rennen sofort beenden',icon:'x',anywhere:true});A.starters.abort=()=>false;
-  for(const [n,f] of Object.entries({taxi,race,cars,bounty,turf,stunt,collect,atm,events,gym})){try{const m=f(G,A,K)||{};A[n]=m;parts.push([n,m])}catch(e){console.error('[activity '+n+']',e)}}};
+  for(const [n,f] of Object.entries({taxi,race,cars,bounty,turf,stunt,collect,atm,events,gym,view})){try{const m=f(G,A,K)||{};A[n]=m;parts.push([n,m])}catch(e){console.error('[activity '+n+']',e)}}};
  const st=A.start;A.start=(id,o)=>id==='abort'?(A.abort(),true):st(id,o);
  A.onStart=()=>{if(job)job.end(false,{title:null});for(const [,m] of parts)m.onStart?.()};
  const bad={};

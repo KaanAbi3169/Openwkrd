@@ -60,37 +60,42 @@ float park(vec2 w,float e,out float plz){float d=abs(e-6.);
   plz=length(w-vec2(8.,-226.))-13.;return min(d-1.8,plz);}
 float fieldD(vec2 w,out vec2 q){q=vec2(-14.-w.x+(-168.-w.y),w.x+14.+(-168.-w.y))*.7071;float fan=max(length(q)-24.,max(-q.x-1.5,-q.y-1.5));vec2 a=abs(q-9.5);return max(fan,6.5-max(a.x,a.y));}
 float green(vec2 q){return min(min(abs(q.y-5.*sin(q.x*.06))-1.7,abs(q.x)-1.7),min(length(q)-8.,abs(abs(q.x)-abs(q.y)*1.3-14.)-1.3));}
+// open land of the regions (kind 12): weights of grass, rock, sand, earth; the two strongest are blended
+vec2 land(vec3 q,float n1,float n2,out float t){vec4 a=vec4(.42+(n1-.5)*.25,q.x+(n2-.5)*.5,q.y+(n2-.5)*.22,q.z+(n1-.5)*.6);vec4 id=vec4(7.,11.,8.,9.);
+ vec2 A=a.x>a.y?vec2(a.x,id.x):vec2(a.y,id.y),B=a.x>a.y?vec2(a.y,id.y):vec2(a.x,id.x);if(a.z>A.x){B=A;A=vec2(a.z,id.z);}else if(a.z>B.x)B=vec2(a.z,id.z);if(a.w>A.x){B=A;A=vec2(a.w,id.w);}else if(a.w>B.x)B=vec2(a.w,id.w);
+ t=clamp(.5-(A.x-B.x)*2.6,0.,.5);return vec2(A.y,B.y);}
 `;
 const FRAG=`
 {
- vec2 w=vWP.xz;vec3 an=abs(vWN);vec2 uv=an.y>.55?w:(an.x>an.z?vWP.zy:vWP.xy);if(vM.w<3.5&&vP.x>.5&&vM.w<.5)uv=uv.yx;
+ vec2 w=vWP.xz;vec3 an=abs(vWN);vec2 uv=an.y>(vM.w>11.5?.76:.55)?w:(an.x>an.z?vWP.zy:vWP.xy);if(vM.w<3.5&&vP.x>.5&&vM.w<.5)uv=uv.yx;
  vec2 gx=dFdx(uv),gy=dFdy(uv);float kind=vM.w;float wear=vTi.a;
  vec4 n1=texture2D(uNoi,w*.0117);vec4 n2=texture2D(uNoi,w*.093+.3);
- vec3 c;float t=vMix;if(vM.y!=vM.x)t=clamp((vMix+(n2.r*.65+n1.g*.35-.5)*.9-.5)*4.+.5,0.,1.);else t=0.;
+ vec3 c;float t=vMix,LA=vM.x,LB=vM.y;if(kind>11.5){vec2 q=land(vP.xyz,n1.r,n2.r,t);LA=q.x;LB=q.y;}else if(LB!=LA)t=clamp((vMix+(n2.r*.65+n1.g*.35-.5)*.9-.5)*4.+.5,0.,1.);else t=0.;
  gDet=vec4(.5,.8,.5,.5);float hard=0.;
 #ifdef DET
- float nk=texture2D(uNoi,w*.021+.7).r;vec4 dA=vec4(0.),dB=vec4(0.);float hA=step(vM.x,4.5),hB=step(vM.y,4.5);vec3 cA,cB=vec3(0.);
- if(hA>.5){dA=det(vM.x,uv,gx,gy,nk);cA=DC[int(vM.x+.5)]*dA.r*dA.r*4.;}else{cA=lay(vM.x,uv,gx,gy);dA=vec4(.5,.85,.5,.5);}
- if(t>.003){if(hB>.5){dB=det(vM.y,uv,gx,gy,nk);cB=DC[int(vM.y+.5)]*dB.r*dB.r*4.;}else{cB=lay(vM.y,uv,gx,gy);dB=vec4(.5,.85,.5,.5);}}
+ float nk=texture2D(uNoi,w*.021+.7).r;vec4 dA=vec4(0.),dB=vec4(0.);float hA=step(LA,4.5),hB=step(LB,4.5);vec3 cA,cB=vec3(0.);
+ if(hA>.5){dA=det(LA,uv,gx,gy,nk);cA=DC[int(LA+.5)]*dA.r*dA.r*4.;}else{cA=lay(LA,uv,gx,gy);dA=vec4(.5,.85,.5,.5);}
+ if(t>.003){if(hB>.5){dB=det(LB,uv,gx,gy,nk);cB=DC[int(LB+.5)]*dB.r*dB.r*4.;}else{cB=lay(LB,uv,gx,gy);dB=vec4(.5,.85,.5,.5);}}
  c=mix(cA,cB,t);gDet=mix(dA,dB,t);hard=mix(hA,hB,t);
- if(abs(vM.x-2.)<.1&&vM.w<.5&&an.y>.8){ // cast concrete flags, 5 ft grid with tooled joints
+ if(abs(LA-2.)<.1&&vM.w<.5&&an.y>.8){ // cast concrete flags, 5 ft grid with tooled joints
   vec2 g=w/1.524,fl=floor(g),e=(abs(fract(g)-.5)-.5)*-1.524;float px=max(fwidth(w.x),fwidth(w.y)),d=min(e.x,e.y),k=(1.-t);float h=h21(fl+3.),j=(1.-smoothstep(.006,.013+px,d))*min(1.,.02/max(px,.004))*k;
   c*=1.+(h-.5)*.2*k;c=mix(c,c*vec3(.93,.97,1.06),step(.86,h)*k*.8);c*=1.-.62*j;c*=1.-.1*smoothstep(.07,.01,d)*k;
   vec2 s=sign(fract(g)-.5);float ed=smoothstep(.028,.012,d)*smoothstep(.0,.008,d)*k*smoothstep(.02,.004,px);gDet.ba+=(e.x<e.y?vec2(s.x,0.):vec2(0.,-s.y))*ed*.28;
   vec2 gc=floor(w/.62);float gh=h21(gc+57.);if(gh<.16+wear*.2){float r=length(w-(gc+.2+.6*vec2(fract(gh*93.),fract(gh*57.)))*.62)-(.012+.014*fract(gh*31.));c*=1.-.5*(1.-smoothstep(-.004-px,.004+px,r))*k*min(1.,.012/max(px,.003));}  // old chewing gum
  }
 #else
- c=lay(vM.x,uv,gx,gy);if(t>.003)c=mix(c,lay(vM.y,uv,gx,gy),t);
+ c=lay(LA,uv,gx,gy);if(t>.003)c=mix(c,lay(LB,uv,gx,gy),t);
 #endif
  c*=vTi.rgb*1.275;
  float paint=0.;vec3 pc=vec3(.74,.73,.69);float road=0.,ygr=0.;
  float pudBase=.12;
- if(kind>7.5){ // carriageway: u across (+ = direction of travel a->b), v along from the junction box
+ if(kind>7.5&&kind<11.5){ // carriageway: u across (+ = direction of travel a->b), v along from the junction box
   float u=vP.x,v=vP.y;float hw0=floor(vP.z/64.+.001),W=vP.z-hw0*64.;float nb=floor(vP.w/1024.),LN=vP.w-nb*1024.;float bits=kind-8.;bool za=mod(bits,2.)>.5,zb=bits>1.5;
   float au=abs(u),hw=W*.5;road=1.;float e0=za?5.2:.6,e1=zb?5.2:.6;float in01=step(e0,v)*step(v,LN-e1);
   float side=u>0.?1.:-1.;float ve=u>0.?LN-v:v;bool stopS=u>0.?zb:za; // distance to the junction ahead for this lane
   if(W>15.){ygr=ln(au-.17,.065);paint=max(ygr,ln(au-hw+.28,.05));float dv=ln(au-hw+4.,.06);float ds=smoothstep(0.,fwidth(v)+.05,abs(fract(v/6.)-.5)*6.-1.5);paint=max(paint,dv*max(ds*step(12.,min(v,LN-v)),step(min(v,LN-v),12.)));
    if(stopS){float lx=au-hw;vec2 a=vec2((lx+2.1)*1.,10.5-ve);vec2 b=vec2((lx+5.8),10.5-ve);if(abs(a.y)<3.){paint=max(paint,cov(arrow(a,1.)));paint=max(paint,cov(arrow(b,-1.)));}}
+  }else if(nb>60.){float ds=smoothstep(0.,fwidth(v)+.05,abs(fract(v/9.)-.5)*9.-2.2);paint=max(ln(u,.065)*ds,ln(au-hw+.34,.07)); // country road: dashed centre, solid edges
   }else{paint=ln(au-.15,.06);ygr=paint;
    float vb=v+hw0-15.25;if(vb>-.06&&vb<nb*7.5+.06){paint=max(paint,ln(au-hw+2.35,.05));float q=abs(fract(vb/7.5+.5)-.5)*7.5;paint=max(paint,ln(q,.05)*step(hw-2.35,au)*step(au,hw-.25));}
   }
@@ -109,14 +114,16 @@ const FRAG=`
   if(on>0.){vec3 g=mix(lay(0.,uv,gx,gy)*vec3(1.2,1.16,1.08),lay(9.,uv,gx,gy),.25);if(pz<0.){float R=kind<3.5?13.:8.;float r=pz+R;g=lay(6.,uv,gx,gy)*vec3(1.25,1.16,1.02);float ring=max(max(ln(r-R+.4,.3),ln(r-R*.62,.2)),ln(r-R*.3,.2));g=mix(g,vec3(.33,.16,.1)*(.7+n2.r*.6),ring*.85);}c=mix(c,g,on);}
   c*=1.-.32*smoothstep(.45,.0,abs(d))*(1.-on*.5)*step(0.,pz);c*=1.-.35*smoothstep(1.6,0.,e);
   float lawn=1.-on;c*=mix(vec3(1.),mix(vec3(.72,.76,.66),vec3(1.18,1.1,1.),n1.r),lawn);}
+ if(kind>11.5){float a=abs(vP.w);if(a>.45){float r=abs(fract((vP.w>0.?w.x:w.y)/1.15)-.5)*2.,f=clamp(fwidth(r)*1.3,0.,1.);c*=mix(1.,mix(.62+.62*smoothstep(.25,.75,r),.95,f),smoothstep(.45,.6,a));}   // crop rows
+  c*=mix(vec3(.86,.9,.8),vec3(1.14,1.08,1.),n1.r)*mix(1.,.8+.4*texture2D(uNoi,w*.0031+.2).r,.8);}
  // large scale variation
- float org=ORG[int(vM.x+.5)];c*=mix(.93,1.,org*.2+.6)+(n1.r-.5)*mix(.22,.5,org)+(n2.r-.5)*.16;
+ float org=ORG[int(LA+.5)];c*=mix(.93,1.,org*.2+.6)+(n1.r-.5)*mix(.22,.5,org)+(n2.r-.5)*.16;
  float lf0=fwidth(w.x)+fwidth(w.y);
  if(road>.5){ // asphalt life: patches, cracks, stains, manholes
   vec2 pc0=floor(w/vec2(9.,13.));vec2 pf=w-(pc0+.5)*vec2(9.,13.);float h=h21(pc0+7.);if(h<.16+wear*.38){vec2 sz=vec2(.9+2.2*fract(h*37.),1.+4.*fract(h*91.));float d=bx(pf-(vec2(fract(h*53.),fract(h*71.))-.5)*2.,sz);float m=cov(d);c=mix(c,c*mix(.62,1.28,step(.6,fract(h*17.))),m*.85);c*=1.-.45*ln(d,.05);}
   c=mix(c,lay(1.,uv+3.7,gx,gy)*vTi.rgb*1.2,smoothstep(.62-wear*.35,.8-wear*.3,n1.g)*.9);
   vec2 oc=floor(w/6.5);float oh=h21(oc+31.);vec2 of=w-(oc+.2+.6*vec2(fract(oh*29.),fract(oh*47.)))*6.5;if(oh<.34)c*=1.-.5*smoothstep(.8,.1,length(of)+(n2.r-.5)*1.1);
-  if(kind<1.5||kind>7.5){float hw2=(vP.z-floor(vP.z/64.+.001)*64.)*.5;float LN2=vP.w-floor(vP.w/1024.)*1024.;vec2 mf=kind<1.5?vP.xy-vec2(1.3,-.9):vec2(vP.x-(hw2>7.?-1.1:1.2),vP.y-LN2*.42);float r=length(mf);if(r<.6){float m=cov(r-.38);float g=max(ln(r-.38,.025),ln(fract(mf.x*7.)-.5,.12)*step(r,.32));c=mix(c,vec3(.11,.105,.1)*(1.-.55*g),m);c*=1.-.4*ln(r-.46,.08);paint*=1.-m;}}
+  if(kind<1.5||kind>7.5&&kind<11.5){float hw2=(vP.z-floor(vP.z/64.+.001)*64.)*.5;float LN2=vP.w-floor(vP.w/1024.)*1024.;vec2 mf=kind<1.5?vP.xy-vec2(1.3,-.9):vec2(vP.x-(hw2>7.?-1.1:1.2),vP.y-LN2*.42);float r=length(mf);if(r<.6){float m=cov(r-.38);float g=max(ln(r-.38,.025),ln(fract(mf.x*7.)-.5,.12)*step(r,.32));c=mix(c,vec3(.11,.105,.1)*(1.-.55*g),m);c*=1.-.4*ln(r-.46,.08);paint*=1.-m;}}
 #ifdef DET
   {vec4 q=texture2D(uNoi,w*.0173+.11),r=texture2D(uNoi,w*.19);float a=(q.r-.5)+(r.r-.5)*.035,z=smoothstep(.12,.03,lf0);        // sealed cracks: glossy tar bands wandering over the lane
    float tar=(1.-smoothstep(.0035,.007,abs(a)))*smoothstep(.5-wear*.12,.62-wear*.12,n1.g);
@@ -128,7 +135,7 @@ const FRAG=`
  }
  float lf=fwidth(w.x)+fwidth(w.y);if(wear>.62&&lf<.12){ // litter
   vec2 lc=floor(w/1.7);float lh=h21(lc+91.);if(lh<(wear-.55)*.55){vec2 q=w-(lc+.2+.6*vec2(fract(lh*131.),fract(lh*71.)))*1.7;float a=lh*400.;q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;float m=cov(bx(q,vec2(.05+.09*fract(lh*19.),.04+.06*fract(lh*43.))));vec3 lcx=fract(lh*61.)<.5?vec3(.55,.53,.48):fract(lh*61.)<.7?vec3(.32,.22,.12):fract(lh*61.)<.85?vec3(.42,.08,.05):vec3(.08,.16,.3);c=mix(c,lcx,m*.85*smoothstep(.12,.05,lf));}}
- float soft=(vM.x>6.5&&vM.x<9.5&&!(vM.x>8.5&&t>.5))?1.:0.;
+ float soft=(LA>6.5&&LA<9.5&&!(LA>8.5&&t>.5))?1.:0.;
  gFlat=smoothstep(.8,.97,vWN.y);float ps=n1.g*.55+n2.r*.45;gPud=smoothstep(.65-pudBase-.15*uWetT,.72-pudBase-.15*uWetT+.02,ps)*smoothstep(.25,.7,uWetT)*gFlat*(1.-soft*.75)*(1.-step(3.5,kind)*step(kind,4.5));
  c*=1.-.35*uWetT;c=mix(c,c*vec3(.5,.52,.55),gPud);
  diffuseColor.rgb=max(c,vec3(.004));
@@ -164,7 +171,7 @@ export function groundMaterial(U){const m=new THREE.MeshLambertMaterial({color:0
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nin vec4 aT;in vec4 aM;in vec4 aP;out vec3 vWP;out vec3 vWN;flat out vec4 vM;out float vMix;out vec4 vTi;out vec4 vP;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;vM=vec4(aM.x,aM.y,0.,aM.w);vMix=aM.z/255.;vTi=aT;vP=aP;`);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+PARS+'float gWet;').replace('#include <map_fragment>',FRAG).replace('#include <normal_fragment_maps>','{vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition);vec3 r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 gd=sign(dt)*(gB.x*r1+gB.y*r2)*.1;vec3 nn=abs(dt)*normal-gd;float ll=length(nn);if(ll>1e-9)normal=nn/ll;\n#ifdef DET\n if(abs(vWN.y)>.5){vec2 dn=(gDet.ba*2.-1.)*(1.-gPud)*1.15;vec3 wn=normalize(vec3(vWN.x+dn.x,vWN.y,vWN.z-dn.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}\n#endif\n}').replace('#include <opaque_fragment>',OUT+'#include <opaque_fragment>\ngl_FragColor.a=1.-gRef;')};
-  m.customProgramCacheKey=()=>'ground3'+(m.defines.HQ||0);return m}
+  m.customProgramCacheKey=()=>'ground5'+(m.defines.HQ||0);return m}
 
 /* ---------------------------------------------------------------- water */
 export const WAVES=[[.045,.021,.9,.16],[-.031,.052,1.15,.11],[.09,-.07,1.7,.05]];   // kx,kz,omega,amp

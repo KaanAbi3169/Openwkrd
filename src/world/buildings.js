@@ -2,10 +2,10 @@
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
 import * as THREE from 'three';import {Geo} from './building-geo.js';import {F,facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
 import {doorPicture,neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {SIDEWALK} from './city.js';
-const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
+export const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
 const POOL=12,CELL=250;
 export default function create(G){
-  const t0=performance.now(),B=G.city.buildings,ht=G.city.height,group=new THREE.Group();group.name='buildings';
+  const t0=performance.now(),B=G.city.core.buildings,ht=G.city.height,group=new THREE.Group();group.name='buildings';
   const img=G.assets.textures.facade.image,mat=makeMaterial(G,facadeArray(img)),U=mat.userData.U;G.assets.textures.facade.dispose();
   const st=G.assets.tex('facade_signs'),smat=makeSignMaterial(G,st,U),t1=performance.now();
   neighbours(G.city);const sp=B.map(makeSpec),sg=new Signs(G.assets.meta.facade_signs),parts=new Map(),byBlock=new Map();
@@ -48,7 +48,7 @@ export default function create(G){
     for(let k=0;k<2;k++){if(k>=D.n){im.setMatrixAt(i+k,zero);continue}const sd=k?1:-1;let hx=sd*D.w/2,yaw=b.yaw,off=k?-w:0;if(D.slide)hx+=sd*e*w*.94;else yaw+=-sd*e*1.75;
       const cy=Math.cos(yaw),sy=Math.sin(yaw),z=-.3-(D.slide&&e>0?.02*k:0),px=b.door.x+hx*c+z*s+off*cy,pz=b.door.z-hx*s+z*c-off*sy;
       M.set(w*cy,0,sy,px,0,D.h-.02,0,b.door.y+.02,-w*sy,0,cy,pz,0,0,0,1);im.setMatrixAt(i+k,M)}im.instanceMatrix.needsUpdate=true};
-  const slotFor=(id,force)=>{let s=slots.find(s=>s.id===id);if(s||!force)return s;const p=G.camera3.position;s=slots.find(s=>s.id<0)||slots.filter(s=>!s.to&&s.t<.01).sort((a,b)=>dd(B[b.id],p)-dd(B[a.id],p))[0]||slots[0];assign(s,id);return s};
+  const slotFor=(id,force)=>{if(id>=B.length)return null;let s=slots.find(s=>s.id===id);if(s||!force)return s;const p=G.camera3.position;s=slots.find(s=>s.id<0)||slots.filter(s=>!s.to&&s.t<.01).sort((a,b)=>dd(B[b.id],p)-dd(B[a.id],p))[0]||slots[0];assign(s,id);return s};
   const dd=(b,p)=>(b.door.x-p.x)**2+(b.door.z-p.z)**2;
   const near=[],refreshDoors=()=>{const p=G.camera3.position;near.length=0;for(const b of B){const d=dd(b,p);if(d<1600)near.push([d,b.id])}near.sort((a,b)=>a[0]-b[0]);if(near.length>POOL)near.length=POOL;const want=new Set(near.map(n=>n[1]));for(const s of slots)if(s.id>=0&&!want.has(s.id)&&!s.to&&s.t<.01)assign(s,-1);for(const id of want)if(!slots.some(s=>s.id===id)){const s=slots.find(s=>s.id<0);if(s)assign(s,id)}};
   /* ---- detail chunks ---- */
@@ -59,12 +59,13 @@ export default function create(G){
   const dist=(c,p)=>Math.hypot(Math.max(c.x0-p.x,0,p.x-c.x1),Math.max(c.z0-p.z,0,p.z-c.z1),Math.max(0,p.y-25));
   const range=()=>[75,100,140,190][G.render&&G.render.quality?G.render.quality.tier:1]||120;
   let tick=0,lx=1e9,lz=1e9;
-  const scan=()=>{const p=G.camera3.position;if(p.x>2000)return;trim(p);const r=range(),jump=Math.hypot(p.x-lx,p.z-lz)>60;lx=p.x;lz=p.z;let best=null;
+  const scan=()=>{const p=G.camera3.position;if(p.x>2400)return;trim(p);const r=range(),jump=Math.hypot(p.x-lx,p.z-lz)>60;lx=p.x;lz=p.z;let best=null;
     for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<28;if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
     if(jump){if(job)stepJob(1e9);for(const c of chunks)if(!c.mesh&&c.d<55){startJob(c);stepJob(1e9)}U.uNear.value=[38,60,80,100][G.render&&G.render.quality?G.render.quality.tier:1]||60}
     else if(!job&&best)startJob(best)};
-  const api={group,farSkyline:true,material:mat,specs:sp,windows:win,
-    openDoor(id,hold=4){const s=slotFor(id,true);if(!s.to&&s.t<.05)G.audio&&G.audio.play&&G.audio.play('door_open',{pos:{x:B[id].door.x,y:B[id].y+1,z:B[id].door.z}});s.to=1;s.hold=hold},
+  const api={group,farSkyline:true,material:mat,signMaterial:smat,signMeta:G.assets.meta.facade_signs,specs:sp,windows:win,
+    openDoor(id,hold=4){const s=slotFor(id,true);if(!s){const d=G.city.buildings[id].door;G.audio?.play?.('door_open',{pos:{x:d.x,y:d.y+1,z:d.z}});return}   // houses of the regions: painted door
+      if(!s.to&&s.t<.05)G.audio&&G.audio.play&&G.audio.play('door_open',{pos:{x:B[id].door.x,y:B[id].y+1,z:B[id].door.z}});s.to=1;s.hold=hold},
     closeDoor(id){const s=slotFor(id);if(s&&s.to){s.to=0;s.hold=0;G.audio&&G.audio.play&&G.audio.play('door_close',{pos:{x:B[id].door.x,y:B[id].y+1,z:B[id].door.z}})}},
     setVisible(v){group.visible=v},
     /** build every detail chunk around (x,z) now (cut scenes, teleports) */
@@ -75,7 +76,7 @@ export default function create(G){
       for(const b of B){const s=sp[b.id];if(!WARM.has(s.g))continue;const col=['#ffd2a0','#ffe6c8','#ffc68c','#f2ecff'][b.seed&3];   // lit shop windows spill onto the pavement
         for(let k=0;k<4;k++){if(k&&!(b._nb[k].g>6))continue;const a=b.yaw+k*Math.PI/2,sx=Math.sin(a),cx=Math.cos(a),o=(k&1?b.w:b.d)/2+1.6,l=(k&1?b.d:b.w)-3,n=Math.max(1,Math.round(l/4.5));for(let i=0;i<n;i++){const q=n>1?(i/(n-1)-.5)*l:0;T.addLight(b.x+sx*o+cx*q,b.z+cx*o-sx*q,4.6,col,.19)}}}
       for(const b of B){if(sp[b.id].st!=='times')continue;for(const k of[1,3])if(b._nb[k].g>6){const a=b.yaw+k*Math.PI/2,o=b.w/2+5;T.addLight(b.x+Math.sin(a)*o,b.z+Math.cos(a)*o,12,['#ff2fa0','#22d8ff','#8a5cff'][(b.seed+k)%3],.5)}}},
-    lateUpdate(dt){if(G.camera3.position.x>2000||!group.visible)return;tick-=dt;if(tick<=0||Math.hypot(G.camera3.position.x-lx,G.camera3.position.z-lz)>60){tick=.2;scan();refreshDoors()}if(job)stepJob(1.5);
+    lateUpdate(dt){if(G.camera3.position.x>2400||!group.visible)return;tick-=dt;if(tick<=0||Math.hypot(G.camera3.position.x-lx,G.camera3.position.z-lz)>60){tick=.2;scan();refreshDoors()}if(job)stepJob(1.5);
       if(mat.userData.own){U.uTime.value+=dt;if(G.sky){U.uNight.value=G.sky.night||0;U.uWet.value=G.sky.wet||0}}
       const pl=G.player,foot=pl&&!pl.vehicle&&!pl.dead;
       for(const s of slots){if(s.id<0)continue;const D=DOORS[sp[s.id].door];if(D.slide&&foot){if(dd(B[s.id],pl.pos)<7){if(!s.to){s.to=1}s.hold=Math.max(s.hold,.6)}}

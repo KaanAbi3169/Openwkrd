@@ -3,7 +3,8 @@
 //      park{lawnFree(x,z,pad),pathD,lakeE,plazaD,LAKE,PLAZA,FIELD} · manholes[{x,y,z}] · pier · piers · rocks · tris · group · water
 import {FOG} from '../render/shading.js';
 import * as THREE from 'three';
-import {CURB,SIDEWALK,SEA,ISLAND,EAST,STATUE} from './city.js';import {villaDrive} from './building-parts.js';
+import {CURB,SIDEWALK,SEA,ISLAND,EAST,STATUE,CORE,inCore} from './city.js';
+import {villaDrive} from './building-parts.js';import {waterLevel} from './land.js';import {surfaceAt} from './ground.js';
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
 import {Builder,L,K} from './terrain-geo.js';
 import {groundMaterial,waterMaterial,layerArray,detailArray,noiseTex,WAVES,waveAmp} from './terrain-mat.js';
@@ -20,7 +21,8 @@ const WEAR={gosse:.62,altstadt:.45,sonnenberg:.05,gartenstadt:.28,hafen:.6,downt
 const GLOW={club:['#ff2fa0',13,1],casino:['#ffb21a',15,1],casino_small:['#ffb21a',11,.9],bar:['#ff7a30',9,.75],restaurant:['#ffc070',9,.65],kiosk:['#d8ecff',9,.8],pawnshop:['#ffd23a',8,.7],burger:['#ff5038',11,.9],clothing:['#ffe2c0',8,.6],hotel:['#ffcf90',10,.6],bank:['#cfe2ff',9,.5],hospital:['#d8f0ff',11,.7],police:['#5c8cff',11,.75],garage:['#ffd9a0',10,.6],gunshop:['#ff6040',7,.55],jewelry:['#e8f0ff',8,.7],cardealer:['#ffffff',12,.7],barber:['#a8d8ff',7,.5],cafe:['#ffc880',7,.5],gym:['#7dffb0',8,.5]};
 
 export default function create(G){
-  const C=G.city,{XS,ZS,WX,WZ}=C,H=C.baseHeight,BD=C.bounds;
+  // everything built here belongs to the old city; the regions around it come from stream.js
+  const C=Object.assign(Object.create(G.city),{nodes:G.city.core.nodes,edges:G.city.core.edges,buildings:G.city.core.buildings}),{XS,ZS,WX,WZ}=C,H=C.baseHeight,BD=CORE,EXW=C.exits[0],EXN=C.exits[1],EXE=C.exits[2],EXS=C.exits[3];
   const pb=C.blocks.find(b=>b.open==='pier'),px=pb?(pb.x0+pb.x1)/2:640;
   /* ---- land frames: kerb rectangle of the outermost roads, derived from the graph ---- */
   const frame=f=>{const r={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9};for(const n of C.nodes)if(f(n)){r.x0=Math.min(r.x0,n.x-n.hw);r.x1=Math.max(r.x1,n.x+n.hw);r.z0=Math.min(r.z0,n.z-n.hd);r.z1=Math.max(r.z1,n.z+n.hd)}return r};
@@ -109,8 +111,8 @@ export default function create(G){
   const ring=(axis,c,s,F,back,gaps)=>{const ax=axis==='x',lo=ax?F.x0:F.z0,hi=ax?F.x1:F.z1;const cut=[[lo,-1]];for(const g of gaps||[])cut.push([g[0],1],[g[1],1]);cut.push([hi,-1]);
     for(let i=0;i<cut.length;i+=2){const [a,ea]=cut[i],[b,eb]=cut[i+1],n=Math.ceil((b-a)/165);const lat=ax?LX:LZ,snap=v=>lat.reduce((p,q)=>Math.abs(q-v)<Math.abs(p-v)?q:p);let p=a;for(let k=1;k<=n;k++){const q=k===n?b:snap(a+(b-a)*k/n),m=(p+q)/2,dis=C.districtAt(ax?m:c-s*2,ax?c-s*2:m),e=[k===1?ea:0,k===n?eb:0];
         const f=strip(axis,c,s,p,q,e,dis,back);const u=e[0]<0?p-SW:p,v=e[1]<0?q+SW:q;if(!f)steps(axis,c,s,u,v);else{const w0=Math.min(c,c+s*SW),w1=Math.max(c,c+s*SW);ax?slab(u,v,w0,w1):slab(w0,w1,u,v)}p=q}}};
-  ring('x',FI.z0,-1,FI,false);ring('x',FI.z1,1,FI,false);ring('z',FI.x0,-1,FI,false);ring('z',FI.x1,1,FI,false,rowsAt);
-  ring('x',FE.z0,-1,FE,true);ring('x',FE.z1,1,FE,false);ring('z',FE.x1,1,FE,true);ring('z',FE.x0,-1,FE,false,rowsAt);
+  ring('x',FI.z0,-1,FI,false,[[EXN.x0,EXN.x1]]);ring('x',FI.z1,1,FI,false,[[EXS.x0,EXS.x1]]);ring('z',FI.x0,-1,FI,false,[[EXW.z0,EXW.z1]]);ring('z',FI.x1,1,FI,false,rowsAt);
+  ring('x',FE.z0,-1,FE,true);ring('x',FE.z1,1,FE,false);ring('z',FE.x1,1,FE,true,[[EXE.z0,EXE.z1]]);ring('z',FE.x0,-1,FE,false,rowsAt);
 
   /* ---- quays: stone walls, granite coping, bollards, landing stairs ---- */
   const conc={A:L.cobble,B:L.concrete,mix:.45,tint:[.86,.84,.8],wear:.5,kind:K.plain,level:true},cope={A:L.concrete,kind:K.kerb,tint:[1.12,1.08,1],level:true},iron={A:L.concrete,kind:K.kerb,tint:[.2,.2,.21]};
@@ -121,10 +123,13 @@ export default function create(G){
   const deckSplit=(x0,x1,z0,z1,o)=>{ // quay paving cut around the bridge approaches
     let p=z0;for(const b of [...C.bridges].sort((a,b)=>a.z-b.z)){const u=b.z-b.w/2,v=b.z+b.w/2;if(u<z0||v>z1)continue;B.rect(x0,x1,p,u,o,CURB);p=v}B.rect(x0,x1,p,z1,o,CURB)};
   const q=.5;{const o=QI,i={x0:FI.x0-SW,x1:FI.x1+SW,z0:FI.z0-SW,z1:FI.z1+SW};
-    B.rect(o.x0+q,o.x1-q,o.z0+q,i.z0,conc,CURB);B.rect(o.x0+q,o.x1-q,i.z1,o.z1-q,conc,CURB);B.rect(o.x0+q,i.x0,i.z0,i.z1,conc,CURB);deckSplit(i.x1,o.x1-q,i.z0,i.z1,conc);
-    B.rect(o.x0,o.x1,o.z0,o.z0+q,cope,CURB);B.rect(o.x0,o.x1,o.z1-q,o.z1,cope,CURB);B.rect(o.x0,o.x0+q,o.z0+q,o.z1-q,cope,CURB);deckSplit(o.x1-q,o.x1,o.z0+q,o.z1-q,cope);
-    wall(o.x0,o.z0,o.x1,o.z0,[0,0,-1]);wall(o.x0,o.z1,o.x1,o.z1,[0,0,1]);wall(o.x0,o.z0,o.x0,o.z1,[-1,0,0]);wall(o.x1,o.z0,o.x1,o.z1,[1,0,0]);
-    slab(o.x0,o.x1,o.z0,i.z0,CURB,-9);slab(o.x0,o.x1,i.z1,o.z1,CURB,-9);slab(o.x0,i.x0,i.z0,i.z1,CURB,-9);let p=i.z0;for(const b of C.bridges){slab(i.x1,o.x1,p,b.z-b.w/2,CURB,-9);p=b.z+b.w/2}slab(i.x1,o.x1,p,i.z1,CURB,-9)}
+    // openings for the roads to the regions: paving, coping and collision stop beside them, a kerb closes the cut
+    const sx=(x0,x1,z0,z1,m,e)=>{B.rect(x0,e.x0,z0,z1,m,CURB);B.rect(e.x1,x1,z0,z1,m,CURB)},sz=(x0,x1,z0,z1,m,e)=>{B.rect(x0,x1,z0,e.z0,m,CURB);B.rect(x0,x1,e.z1,z1,m,CURB)},lip=(x0,z0,x1,z1,n)=>B.quad([x0,-.3,z0],[x0,CURB,z0],[x1,CURB,z1],[x1,-.3,z1],n,cope);
+    sx(o.x0+q,o.x1-q,o.z0+q,i.z0,conc,EXN);sx(o.x0+q,o.x1-q,i.z1,o.z1-q,conc,EXS);sz(o.x0+q,i.x0,i.z0,i.z1,conc,EXW);
+    lip(EXN.x0,o.z0,EXN.x0,i.z0,[1,0,0]);lip(EXN.x1,o.z0,EXN.x1,i.z0,[-1,0,0]);lip(EXS.x0,i.z1,EXS.x0,o.z1,[1,0,0]);lip(EXS.x1,i.z1,EXS.x1,o.z1,[-1,0,0]);lip(o.x0,EXW.z0,i.x0,EXW.z0,[0,0,1]);lip(o.x0,EXW.z1,i.x0,EXW.z1,[0,0,-1]);deckSplit(i.x1,o.x1-q,i.z0,i.z1,conc);
+    sx(o.x0,o.x1,o.z0,o.z0+q,cope,EXN);sx(o.x0,o.x1,o.z1-q,o.z1,cope,EXS);sz(o.x0,o.x0+q,o.z0+q,o.z1-q,cope,EXW);deckSplit(o.x1-q,o.x1,o.z0+q,o.z1-q,cope);
+    const wallx=(z,e,n)=>{wall(o.x0,z,e.x0,z,n);wall(e.x0,z,e.x1,z,n,-8.3,-.05);wall(e.x1,z,o.x1,z,n)};wallx(o.z0,EXN,[0,0,-1]);wallx(o.z1,EXS,[0,0,1]);wall(o.x0,o.z0,o.x0,EXW.z0,[-1,0,0]);wall(o.x0,EXW.z0,o.x0,EXW.z1,[-1,0,0],-8.3,-.05);wall(o.x0,EXW.z1,o.x0,o.z1,[-1,0,0]);wall(o.x1,o.z0,o.x1,o.z1,[1,0,0]);
+    slab(o.x0,EXN.x0,o.z0,i.z0,CURB,-9);slab(EXN.x1,o.x1,o.z0,i.z0,CURB,-9);slab(o.x0,EXS.x0,i.z1,o.z1,CURB,-9);slab(EXS.x1,o.x1,i.z1,o.z1,CURB,-9);slab(o.x0,i.x0,i.z0,EXW.z0,CURB,-9);slab(o.x0,i.x0,EXW.z1,i.z1,CURB,-9);let p=i.z0;for(const b of C.bridges){slab(i.x1,o.x1,p,b.z-b.w/2,CURB,-9);p=b.z+b.w/2}slab(i.x1,o.x1,p,i.z1,CURB,-9)}
   {deckSplit(QX+q,eX0,JN+q,JS-q,conc);deckSplit(QX,QX+q,JN,JS,cope);B.rect(QX+q,eX0,JN,JN+q,cope,CURB);B.rect(QX+q,eX0,JS-q,JS,cope,CURB);wall(QX,JN,QX,JS,[-1,0,0]);wall(QX,JN,eX0,JN,[0,0,-1]);wall(QX,JS,eX0,JS,[0,0,1]);wall(eX0,JN,eX0,eZ0,[1,0,0]);wall(eX0,BW,eX0,JS,[1,0,0]);
     let p=JN;for(const b of C.bridges){slab(QX,eX0,p,b.z-b.w/2,CURB,-9);p=b.z+b.w/2}slab(QX,eX0,p,JS,CURB,-9)}
   /* finger piers (Hudson side and docks) */
@@ -134,9 +139,9 @@ export default function create(G){
   const zMid=(i,j)=>{const b=C.blocks.find(b=>b.i===i&&b.j===j);return b?(b.z0+b.z1)/2:0};
   for(const j of [12,14,16])finger(QI.x0,QI.x0-48,zMid(0,j),8);for(const j of [11,13])finger(QX,QX-30,zMid(6,j),6);
   const atPier=(z,x)=>piers.some(p=>z>p.z0-3&&z<p.z1+3&&Math.abs((x<p.x0?p.x0:p.x1)-x)<4);
-  for(const [x,s] of [[QI.x0,1],[QI.x1,-1],[QX,1]])for(let z=(x===QX?JN:QI.z0)+14;z<(x===QX?JS:QI.z1)-6;z+=31){if(inBridge(z,3)||atPier(z,x))continue;B.box(x+s*.9-.2,x+s*.9+.2,CURB,.62,z-.2,z+.2,iron,false);B.box(x+s*.9-.32,x+s*.9+.32,.62,.8,z-.32,z+.32,iron);col({x:x+s*.9,z,hx:.25,hz:.25,y0:0,y1:.8,tag:'bollard'})}
+  for(const [x,s] of [[QI.x0,1],[QI.x1,-1],[QX,1]])for(let z=(x===QX?JN:QI.z0)+14;z<(x===QX?JS:QI.z1)-6;z+=31){if(inBridge(z,3)||atPier(z,x)||x===QI.x0&&z>EXW.z0-2&&z<EXW.z1+2)continue;B.box(x+s*.9-.2,x+s*.9+.2,CURB,.62,z-.2,z+.2,iron,false);B.box(x+s*.9-.32,x+s*.9+.32,.62,.8,z-.32,z+.32,iron);col({x:x+s*.9,z,hx:.25,hz:.25,y0:0,y1:.8,tag:'bollard'})}
   const stairs=(x,s,z)=>{for(let i=0;i<16;i++){const y=CURB-.2*(i+1),a=Math.min(x,x+s*1.7),b=Math.max(x,x+s*1.7);B.box(a,b,-6,y,z+i*.42,z+(i+1)*.42,{...cope,tint:y<-.8?[.45,.5,.42]:[.95,.9,.82]});slab(a,b,z+i*.42,z+(i+1)*.42,y,-8)}};
-  for(const j of [1,5,9,13,17]){stairs(QI.x0,-1,ZS[j]-14);stairs(QI.x1,1,ZS[j]+(j===9||j===15?24:-14))}for(const j of [4,8,12])stairs(QX,-1,ZS[j]+4);
+  for(const j of [1,5,9,13,17]){stairs(QI.x0,-1,ZS[j]+(j===9?24:-14));stairs(QI.x1,1,ZS[j]+(j===9||j===15?24:-14))}for(const j of [4,8,12])stairs(QX,-1,ZS[j]+4);
 
   /* ---- boardwalk, beach, rocky shore, statue islet ---- */
   B.rect(eX0,eX1,eZ1,BW-.4,{A:L.wood,kind:K.plain,tint:[.92,.93,.95],wear:.05,level:true},CURB);B.rect(eX0,eX1,BW-.4,BW,{...dk,tint:[.9,.84,.76],level:true},CURB);
@@ -170,21 +175,21 @@ export default function create(G){
   FOG.lb.copy(U.uLB.value);
   const mat=groundMaterial(U);delete mat.defines.DET;delete mat.defines.HQ;const group=B.build(mat);G.scene.add(group);
   // one dark mesh below everything: sea floor + bed under both land masses (closes sub-pixel T-junction gaps)
-  {const p=[],ix=[],r=(x0,x1,z0,z1,y)=>{const v=p.length/3;p.push(x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0);ix.push(v,v+1,v+2,v,v+2,v+3)};r(FI.x0,FI.x1,FI.z0,FI.z1,-.5);r(FE.x0,FE.x1,FE.z0+280,FE.z1,-.5);r(BD.x0-100,BD.x1+100,BD.z0-100,BD.z1+100,-8.25);
+  {const p=[],ix=[],r=(x0,x1,z0,z1,y)=>{const v=p.length/3;p.push(x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0);ix.push(v,v+1,v+2,v,v+2,v+3)};r(FI.x0,FI.x1,FI.z0,FI.z1,-.5);r(FE.x0,FE.x1,FE.z0+280,FE.z1,-.5);r(-5200,5000,-5000,4700,-8.25);
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setIndex(ix);g.computeBoundingSphere();const bed=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x1c2220}));bed.name='bed';bed.matrixAutoUpdate=false;bed.renderOrder=5;bed.frustumCulled=false;group.add(bed)}
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bulbs),3));const lights=new THREE.Points(bg,new THREE.PointsMaterial({color:new THREE.Color(3,2.5,1.7),size:.55,sizeAttenuation:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));lights.name='bridgeLights';lights.visible=false;lights.matrixAutoUpdate=false;G.scene.add(lights);
 
   /* ---- ocean ---- */
   const land=(x,z)=>x>QI.x0&&x<QI.x1&&z>QI.z0&&z<QI.z1,dep=(x,z)=>land(x,z)?9:SEA-H(x,z);
   const water=(()=>{const seg=(a,b,s)=>{const r=[],n=Math.max(1,Math.round((b-a)/s));for(let i=0;i<n;i++)r.push(a+(b-a)*i/n);return r},S=STATUE;
-    const X=[-3200,-1700,-900,-600,...seg(BD.x0,S.x-40,30),...seg(S.x-40,S.x+40,8),...seg(S.x+40,QX,30),QX,...seg(eX0,CX1,18),CX1,BD.x1,1000,1300,2000,3500],Z=[-3500,-1900,-1100,...seg(BD.z0,CZ0-10,40),...seg(CZ0-10,eZ0,8),...seg(eZ0,BW,32),...seg(BW,S.z-40,6),...seg(S.z-40,S.z+40,8),S.z+40,BD.z1,900,1200,2000,3500];
+    const X=[...seg(BD.x0,S.x-40,30),...seg(S.x-40,S.x+40,8),...seg(S.x+40,QX,30),QX,...seg(eX0,CX1,18),CX1,BD.x1],Z=[...seg(BD.z0,CZ0-10,40),...seg(CZ0-10,eZ0,8),...seg(eZ0,BW,32),...seg(BW,S.z-40,6),...seg(S.z-40,S.z+40,8),S.z+40,BD.z1];
     const p=[],d=[],ix=[],id=new Map(),vt=(i,j)=>{const k=i*1000+j;let v=id.get(k);if(v===undefined){id.set(k,v=p.length/3);p.push(X[i],SEA,Z[j]);d.push(clamp(dep(X[i],Z[j]),-2,9))}return v};
     for(let i=0;i<X.length-1;i++)for(let j=0;j<Z.length-1;j++){let m=-9,all=true;for(let u=0;u<=4;u++)for(let v=0;v<=4;v++){const x=X[i]+(X[i+1]-X[i])*u/4,z=Z[j]+(Z[j+1]-Z[j])*v/4;m=Math.max(m,SEA-H(x,z));if(!land(x,z))all=false}if(m<-.35||all)continue;const a=vt(i,j),b=vt(i,j+1),c=vt(i+1,j+1),e=vt(i+1,j);ix.push(a,b,c,a,c,e)}
     const P=PK.LAKE,n=56,c0=p.length/3;p.push(P.x,POND_Y,P.z);d.push(-60);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,r=PK.lakeR(a)*.972;p.push(P.x+Math.cos(a)*P.a*r,POND_Y,P.z+Math.sin(a)*P.b*r);d.push(-60);ix.push(c0,c0+1+(i+1)%n,c0+1+i)}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setAttribute('aD',new THREE.BufferAttribute(new Float32Array(d),1));g.setIndex(ix);g.computeBoundingSphere();const m=new THREE.Mesh(g,waterMaterial(U));m.name='water';m.frustumCulled=false;m.renderOrder=-2;m.matrixAutoUpdate=false;G.scene.add(m);return m})();
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setAttribute('aD',new THREE.BufferAttribute(new Float32Array(d),1));g.setIndex(ix);g.computeBoundingSphere();const m=new THREE.Mesh(g,waterMaterial(U));m.frustumCulled=false;m.renderOrder=-2;m.matrixAutoUpdate=false;const w=new THREE.Group();w.name='water';w.matrixAutoUpdate=false;w.material=m.material;w.geometry=g;w.add(m);G.scene.add(w);return w})();   // stream.js adds the sea around the regions to the same group
 
   /* ---- world limits ---- */
-  {const cx=(BD.x0+BD.x1)/2,cz=(BD.z0+BD.z1)/2,hx=(BD.x1-BD.x0)/2+8,hz=(BD.z1-BD.z0)/2+8;for(const [x,z,a,b] of [[BD.x0-4,cz,4,hz],[BD.x1+4,cz,4,hz],[cx,BD.z0-4,hx,4],[cx,BD.z1+4,hx,4]])col({x,z,hx:a,hz:b,y0:-80,y1:300,tag:'limit'})}
+  {const BD=C.bounds,cx=(BD.x0+BD.x1)/2,cz=(BD.z0+BD.z1)/2,hx=(BD.x1-BD.x0)/2+8,hz=(BD.z1-BD.z0)/2+8;for(const [x,z,a,b] of [[BD.x0-4,cz,4,hz],[BD.x1+4,cz,4,hz],[cx,BD.z0-4,hx,4],[cx,BD.z1+4,hx,4]])col({x,z,hx:a,hz:b,y0:-80,y1:300,tag:'limit'})}
 
   /* ---- queries ---- */
   const GC=32,grid=new Map();for(const b of C.blocks)for(let i=Math.floor(b.x0/GC);i<=Math.floor(b.x1/GC);i++)for(let j=Math.floor(b.z0/GC);j<=Math.floor(b.z1/GC);j++){const k=i*4096+j;let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(b)}
@@ -195,17 +200,19 @@ export default function create(G){
     if(inF(QI,x,z,0)||inF(FE,x,z,SW)||(x>=QX&&x<=eX0&&z>=JN&&z<=JS))return's';if(x>=eX0&&x<=eX1&&z>eZ1&&z<=BW)return'w';
     const P=PIER;if((x>P.x0&&x<P.x1&&z>=P.z0&&z<=P.z1)||(x>P.ex0&&x<P.ex1&&z>P.z1&&z<P.ez1))return'w';for(const p of piers)if(x>p.x0&&x<p.x1&&z>p.z0&&z<p.z1)return'w';return'o'};
   const YS={[L.grass]:'grass',[L.dirt]:'dirt',[L.sand]:'sand',[L.wood]:'wood'};
-  function surface(x,z){if(x>2000)return'wood';const t=classify(x,z);if(t==='r')return'asphalt';if(t==='s'||t==='b')return'sidewalk';if(t==='w')return'wood';
+  // regions: built surface, water, or open land by height, slope and coast
+  const SF={},outer=(x,z)=>{const s=surfaceAt(x,z,false,SF),g=G.city.height(x,z);if(s&&g<=s.y+.02)return s.type;if(g<waterLevel(x,z)-.05)return'water';if(g<SEA+2.1&&x<900)return'sand';const q=Math.hypot(H(x+2,z)-H(x-2,z),H(x,z+2)-H(x,z-2))/4;return q>.62?'dirt':'grass'};
+  function surface(x,z){if(x>2400)return'wood';if(!inCore(x,z)||surfaceAt(x,z,false,SF))return outer(x,z);const t=classify(x,z);if(t==='r')return'asphalt';if(t==='s'||t==='b')return'sidewalk';if(t==='w')return'wood';
     if(t==='i')switch(blk.open){case'park':return PK.lakeE(x,z)<-.7?'water':PK.plazaD(x,z)<0||PK.pathD(x,z)<0?'sidewalk':PK.fieldD(x,z)<0?'dirt':'grass';case'green':return greenAt(x,z)<0?'sidewalk':'grass';case'square':return'sidewalk';case'lot':return'asphalt';case'pier':return'wood';default:return YS[YARD[blk.district][0]]||'sidewalk'}
     const h=H(x,z);if(h<SEA-.05)return'water';if(z>BW&&x>eX0)return'sand';if(x<0){const r=Math.hypot(x-STATUE.x,z-STATUE.z);return r<12.5?'sidewalk':r<23?'grass':'dirt'}return h<.4||grad(x,z)>.35?'dirt':'grass'}
   const greenAt=(x,z)=>PK.greenD(x-(blk.x0+blk.x1)/2,z-(blk.z0+blk.z1)/2);
-  function surfaceY(x,z){if(x>2000)return G.collision.groundAt(x,z);const t=classify(x,z);if(t==='r')return C.height(x,z);if(t==='b')return C.height(x,z)+CURB;if(t==='w')return CURB;if(t==='s')return H(x,z)*(x>eX0?1:0)+CURB;if(t==='i')return blk.open==='park'&&PK.lakeE(x,z)<0?0:H(x,z)+(blk.flat?CURB:.02);return H(x,z)}
-  function waterHeight(x,z,t=U.uTimeT.value){const a=waveAmp(SEA-H(x,z));let h=0;if(a>0)for(const [kx,kz,w,k] of WAVES)h+=k*Math.sin(x*kx+z*kz+t*w);return SEA+h*a}
+  function surfaceY(x,z){if(x>2400)return G.collision.groundAt(x,z);if(!inCore(x,z))return G.city.height(x,z);const e=surfaceAt(x,z,false,SF);if(e)return e.y;const t=classify(x,z);if(t==='r')return C.height(x,z);if(t==='b')return C.height(x,z)+CURB;if(t==='w')return CURB;if(t==='s')return H(x,z)*(x>eX0?1:0)+CURB;if(t==='i')return blk.open==='park'&&PK.lakeE(x,z)<0?0:H(x,z)+(blk.flat?CURB:.02);return H(x,z)}
+  function waterHeight(x,z,t=U.uTimeT.value){const lv=waterLevel(x,z);if(lv>SEA)return lv;const a=waveAmp(SEA-H(x,z));let h=0;if(a>0)for(const [kx,kz,w,k] of WAVES)h+=k*Math.sin(x*kx+z*kz+t*w);return SEA+h*a}
   const tc=new THREE.Color();
   function addLight(x,z,r=8,color='#ffd9a0',k=.7){const u=(x-BD.x0)*LS,v=(z-BD.z0)*LS;if(u<0||v<0||u>LWd||v>LHt)return;r*=LS;const h=tc.set(color).getHexString(),g=lx.createRadialGradient(u,v,0,u,v,r*1.35),f=a=>'#'+h+Math.round(clamp(a)*255).toString(16).padStart(2,'0');k*=.5;/* half strength: overlapping lamps must not clip to yellow; bdLamp() in shading.js undoes it */g.addColorStop(0,f(k));g.addColorStop(.35,f(k*.62));g.addColorStop(.7,f(k*.2));g.addColorStop(1,f(0));lx.fillStyle=g;lx.fillRect(u-r*1.4,v-r*1.4,r*2.8,r*2.8);T.dirty=true}
 
   let hq=0;
-  const T={group,water,uniforms:U,park:PK,pier:PIER,piers,rocks,manholes,quay:{island:QI,eastX:QX},beachZ:BW,tris:B.tris,surface,surfaceY,waterHeight,addLight,dirty:true,lamps:0,
+  const T={group,water,uniforms:U,material:mat,park:PK,pier:PIER,piers,rocks,manholes,quay:{island:QI,eastX:QX},beachZ:BW,tris:B.tris,surface,surfaceY,waterHeight,addLight,dirty:true,lamps:0,
     init(){for(const b of C.buildings){const g=GLOW[b.kind]||(b.district==='neon'?['#b060ff',9,.6]:b.district==='downtown'?['#ffe0b8',9,.35]:null);if(g){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),n=b.district==='neon';addLight(b.door.x+s*3,b.door.z+c*3,g[1]*(n?1.15:1),n&&hash(b.seed,9)<.6?['#ff2fa0','#22d8ff','#8a5cff'][b.seed%3]:g[0],n?Math.min(.7,g[2]):g[2])}}
       for(const b of C.blocks)if(b.open==='square')for(let i=0;i<9;i++)addLight(b.x0+(b.x1-b.x0)*hash(i,1),b.z0+(b.z1-b.z0)*hash(i,2),14,['#ff2fa0','#22d8ff','#ffd23a','#ff4a30','#ffffff'][i%5],.34);
       const l=G.props&&G.props.lamps;if(Array.isArray(l))for(const p of l){addLight(p.x,p.z,(p.r||11)*2,p.color||'#ffa050',(p.k||.62)*1.2);T.lamps++}

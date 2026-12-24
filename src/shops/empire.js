@@ -19,7 +19,7 @@ export default function create(G){
   const side=(b,r,f)=>{const s=Math.sin(b.door.yaw),c=Math.cos(b.door.yaw);return{x:b.door.x-c*r+s*f,z:b.door.z+s*r+c*f,y:b.door.y,yaw:b.door.yaw}};   // r metres to the right when facing out
   const signAt=b=>side(b,Math.min(b.w/2-.8,3.1),1.3);
   /** nearest street, bridges excluded */
-  function edgeAt(x,z){let b=null,d=1e9,t=0;for(const e of G.city.edges){if(e.bridge)continue;const A=G.city.nodes[e.a],C=G.city.nodes[e.b],u=clamp(((x-A.x)*(C.x-A.x)+(z-A.z)*(C.z-A.z))/(e.len*e.len)),q=Math.hypot(A.x+(C.x-A.x)*u-x,A.z+(C.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}return{edge:b,t}}
+  function edgeAt(x,z){let b=null,d=1e9,t=0;for(const e of G.city.core.edges){if(e.bridge)continue;const A=G.city.nodes[e.a],C=G.city.nodes[e.b],u=clamp(((x-A.x)*(C.x-A.x)+(z-A.z)*(C.z-A.z))/(e.len*e.len)),q=Math.hypot(A.x+(C.x-A.x)*u-x,A.z+(C.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}return{edge:b,t}}
   /** stopping place on the road in front of a building */
   function kerb(b,off=0){const p=side(b,0,6),q=edgeAt(p.x,p.z),e=q.edge,A=G.city.nodes[e.a],t=clamp(q.t+off,Math.min(13,e.len/2),Math.max(e.len-13,e.len/2)),o=e.w/2-1.3,sd=e.axis==='x'?(p.z>A.z?1:-1):(p.x>A.x?1:-1);return e.axis==='x'?{x:A.x+t,z:A.z+sd*o,yaw:sd>0?Math.PI/2:-Math.PI/2}:{x:A.x+sd*o,z:A.z+t,yaw:sd>0?Math.PI:0}}
   function freeKerb(b){for(const o of [0,7,-7,13,-13,19,-19]){const k=kerb(b,o);if(!(G.vehicles.near?.(k.x,k.z,4.4)||[]).some(v=>v.persistent||v.occupants?.[0]===G.player)){for(const v of G.vehicles.near?.(k.x,k.z,4.4)||[])safe(()=>G.vehicles.remove(v));return k}}return kerb(b)}

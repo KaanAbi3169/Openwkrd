@@ -28,7 +28,7 @@ export function kit(G){
  // dispatches officers to the place; keeps an existing higher wanted level
  K.alarm=(p,n)=>{if(n<=K.stars())return;if(G.police.alarm)safe(()=>G.police.alarm(p,{stars:n,delay:0,silent:true}));else K.setStars(n)};
  K.crime=(t,o)=>safe(()=>G.police.crime(t,o));
- K.indoor=()=>!!G.interiors?.current||G.player.pos.x>2000;
+ K.indoor=()=>!!G.interiors?.current||G.player.pos.x>2400;
  K.driving=()=>G.player.vehicle||null;
  K.dist=(p,q=G.player.pos)=>Math.hypot(p.x-q.x,p.z-q.z);
  K.day=()=>G.state.d.day+(G.state.d.time||0)/24;                  // fractional game day
@@ -37,8 +37,8 @@ export function kit(G){
  K.busy=()=>!!(G.missions?.active||G.heists?.active||G.activities?.active);
  K.building=(kind,i=0)=>G.city.buildings[(G.city.pois[kind]||[])[i]];
  K.front=(b,d=3)=>({x:b.door.x+Math.sin(b.door.yaw)*d,z:b.door.z+Math.cos(b.door.yaw)*d,y:b.door.y,yaw:b.door.yaw});
- K.kerb=(x,z)=>{const q=G.city.nearestEdge(x,z),e=q.edge,A=G.city.nodes[e.a];const t=clamp(q.t,14,e.len-14);      // stopping place on the road beside a point
-   const side=e.axis==='x'?(z>A.z?1:-1):(x>A.x?1:-1),o=Math.min(e.w/2-1.6,e.w/2);return e.axis==='x'?{x:A.x+t,z:A.z+side*o,yaw:side>0?Math.PI/2:-Math.PI/2}:{x:A.x+side*o,z:A.z+t,yaw:side>0?0+Math.PI:0}};
+ K.kerb=(x,z)=>{const q=G.city.nearestEdge(x,z),e=q.edge;const t=clamp(q.t,14,e.len-14);      // stopping place on the road beside a point
+   const p=G.city.sidePoint(e,t,G.city.sideOf(q,x,z),e.w/2-1.6);return{x:p.x,z:p.z,yaw:p.yaw}};
  K.freeSpot=(x,z,r=2.6,maxR=26)=>{for(let k=0;k<40;k++){const a=k*2.4,d=k===0?0:Math.min(maxR,2+k*.8),px=x+Math.sin(a)*d,pz=z+Math.cos(a)*d;let hit=false;G.collision.query(px,pz,r,b=>{if(!hit&&Math.abs(px-b.x)<b.hx+b.hz+r&&b.y1>K.ground(px,pz)+.4){const dx=px-b.x,dz=pz-b.z,lx=Math.abs(dx*b.c-dz*b.s)-b.hx,lz=Math.abs(dx*b.s+dz*b.c)-b.hz;if(lx<r&&lz<r)hit=true}});
    if(!hit&&!(G.vehicles.list||[]).some(v=>Math.hypot(v.pos.x-px,v.pos.z-pz)<r+2.4))return{x:px,z:pz}}return{x,z}};
  K.ground=(x,z)=>G.collision.groundAt(x,z);

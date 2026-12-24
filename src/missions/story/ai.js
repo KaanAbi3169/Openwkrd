@@ -82,8 +82,8 @@ export class Fighter{
     const w=a.weapon||'fists',R=o.range||RANGE[w]||14,melee=R<3;const want=melee?R*.8:R*(.55+.35*((a.id*7919%100)/100||.4));
     const yaw=Math.atan2(tp.x-a.pos.x,tp.z-a.pos.z);
     if(o.leash&&this.home===undefined)this.home={x:a.pos.x,z:a.pos.z};
-    if(this.stuck>7&&d>25){this.stuck=0;const s=G.city.sidewalkNear(tp.x,tp.z,16,30);if(s&&tp.x<2000&&!G.interiors?.current){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.floorAt(s.x,s.z,a.pos.y+3)}}
-    if(d>want||!this.los){a.aiming=!melee&&this.los&&d<R*1.6;if(a.aiming)a.aimAt?.(tp);const nx=!this.los&&a.pos.x>2000&&indoorStep(G,a.pos,tp)||tp;this.walk(a,nx.x,nx.z,melee?5.2:d>R*1.4||!this.los?4.6:2.4,dt)}
+    if(this.stuck>7&&d>25){this.stuck=0;const s=G.city.sidewalkNear(tp.x,tp.z,16,30);if(s&&tp.x<2400&&!G.interiors?.current){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.floorAt(s.x,s.z,a.pos.y+3)}}
+    if(d>want||!this.los){a.aiming=!melee&&this.los&&d<R*1.6;if(a.aiming)a.aimAt?.(tp);const nx=!this.los&&a.pos.x>2400&&indoorStep(G,a.pos,tp)||tp;this.walk(a,nx.x,nx.z,melee?5.2:d>R*1.4||!this.los?4.6:2.4,dt)}
     else if(melee){a.move(0,0);a.face(yaw)}
     else{a.aiming=true;const st=Math.sin(G.time*.7+(a.id*13%7||0))>.2?this.side*1.3:0;a.move(-Math.cos(yaw)*st,Math.sin(yaw)*st);a.face(yaw)}
     this.fireT-=dt;if(this.fireT>0)return;

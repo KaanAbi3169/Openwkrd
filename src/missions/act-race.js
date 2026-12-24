@@ -1,15 +1,15 @@
 // Street races and time trials. Routes are derived from the road graph (avenues, bridges, park ring), never from fixed coordinates.
 import {clamp} from '../core/util.js';
 import {receipt} from './heist-board.js';
-import {BRIDGES,ISLAND,EAST} from '../world/city.js';
+import {BRIDGES,ISLAND,EAST} from '../world/city.js';import {RACES} from '../world/regions/play.js';
 const RIV=[['Turbo-Toni','muscle','#d8481e',.97],['Lady Schub','sport','#7a2bd0',1.03],['Zylinder-Zoe','coupe','#12a39a',1],['Der Notar','roadster','#e8e4da',.94],['Bleifuß-Bernd','hatchback','#e5b400',.9],['Kurven-Kim','coupe','#d81e6a',.98]];
 export default function(G,A,K){const C=G.city,P=()=>G.player;const R={routes:[],best:()=>K.bag('race',{times:{},wins:{}})};
  const node=(x,z)=>C.nearestNode(x,z);
  const chain=(pts,loop)=>{const N=pts.map(p=>node(p[0],p[1]));if(loop)N.push(N[0]);const out=[];for(let i=1;i<N.length;i++){for(const q of C.path(N[i-1].x,N[i-1].z,N[i].x,N[i].z)){const l=out[out.length-1];if(!l||Math.hypot(l.x-q.x,l.z-q.z)>2)out.push({x:q.x,z:q.z})}}
   for(let i=1;i<out.length-1;){const a=out[i-1],b=out[i],c=out[i+1],d=(b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z);if(d<0&&Math.abs((b.x-a.x)*(c.z-b.z)-(b.z-a.z)*(c.x-b.x))<1){out.splice(i,1);if(i>1)i--}else i++}
   if(loop&&Math.hypot(out[0].x-out[out.length-1].x,out[0].z-out[out.length-1].z)<3)out.pop();return out};
- const add=(id,name,desc,pts,o)=>{const c=chain(pts,o.loop);const L=K.line(c,{off:1.6,R:11,ds:6,lat:10,brake:9,vmax:46,loop:!!o.loop});if(L.length<20)return;const laps=o.loop?o.laps||2:1,total=L.len*laps;let t0=0;for(let i=0;i<L.length;i++)t0+=(L.len/L.length)/Math.min(L[i].v,34);t0*=laps;
-  const n=Math.max(4,Math.round(L.len/120)),cps=[];for(let i=1;i<=n;i++){const s=i===n?(o.loop?0:L.len):L.len*i/n;let k=0;while(k<L.length-1&&L[k].s<s)k++;cps.push({x:L[k].x,z:L[k].z,s:i===n?L.len:L[k].s})}
+ const add=(id,name,desc,pts,o)=>{const c=o.raw?pts.map(([x,z])=>({x,z})):chain(pts,o.loop);const L=K.line(c,{off:1.6,R:11,ds:6,lat:10,brake:9,vmax:46,loop:!!o.loop});if(L.length<20)return;const laps=o.loop?o.laps||2:1,total=L.len*laps;let t0=0;for(let i=0;i<L.length;i++)t0+=(L.len/L.length)/Math.min(L[i].v,34);t0*=laps;
+  const n=Math.max(4,Math.round(L.len/(o.gap||120))),cps=[];for(let i=1;i<=n;i++){const s=i===n?(o.loop?0:L.len):L.len*i/n;let k=0;while(k<L.length-1&&L[k].s<s)k++;cps.push({x:L[k].x,z:L[k].z,s:i===n?L.len:L[k].s})}
   R.routes.push({id,name,desc,L,laps,total,cps,prize:o.prize,unlock:o.unlock||0,par:[t0*1.32,t0*1.55,t0*1.9],cls:o.cls||0})};
  // anchors
  const park=C.blocks.find(b=>b.open==='park'),sq=C.blocks.find(b=>b.open==='square'),I=ISLAND,E=EAST,mx=(I.x0+I.x1)/2,ex=(E.x0+E.x1)/2,b0=BRIDGES[0],b1=BRIDGES[1];
@@ -21,6 +21,7 @@ export default function(G,A,K){const C=G.city,P=()=>G.player;const R={routes:[],
  add('hafen','Hafenkurs','Container, Pfützen, schlechte Laune',[e([0,.5]),e([1,.5]),e([1,.98]),e([.35,.98])],{loop:true,laps:2,prize:3200,unlock:30000,cls:1});
  add('hoehen','Sonnenberg-Klassiker','Durch die Villen, dann über die Kronenbrücke',[e([.4,0]),e([1,.12]),e([1,.4]),[b0.x1,b0.z],[b0.x0,b0.z],[mx,b0.z]],{prize:5000,unlock:80000,cls:2});
  add('grosser','Großer Preis von Port Varro','Die ganze Stadt, eine Runde',[w([.1,.02]),w([.9,.02]),[b0.x0,b0.z],[b0.x1,b0.z],e([1,.6]),[b1.x1,b1.z],[b1.x0,b1.z],w([.6,1]),w([.1,.8])],{loop:true,laps:1,prize:12000,unlock:250000,cls:2});
+ for(const r of RACES)add(r.id,r.name,r.desc,r.raw||r.nodes.map(k=>{const n=C.nodes.find(q=>q.key===k);return[n.x,n.z]}),{...r,raw:!!r.raw});
  R.byId=id=>R.routes.find(r=>r.id===id);
  const poseAt=(L,s,lat)=>{const n=L.length;if(L.loop)s=((s%L.len)+L.len)%L.len;let i=0;while(i<n-1&&L[i+1].s<=s)i++;const a=L[i],b=L[L.loop?(i+1)%n:Math.min(n-1,i+1)],c=L[Math.max(0,i-1)];let dx=b.x-a.x,dz=b.z-a.z;if(!dx&&!dz){dx=a.x-c.x;dz=a.z-c.z}const l=Math.hypot(dx,dz)||1,u=(s-a.s)/l;dx/=l;dz/=l;return{x:a.x+dx*l*u-dz*lat,z:a.z+dz*l*u+dx*lat,yaw:Math.atan2(dx,dz)}};
  R.pose=poseAt;const fmt=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0').replace('.',',')}`;R.fmt=fmt;

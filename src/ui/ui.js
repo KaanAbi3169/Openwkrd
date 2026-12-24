@@ -1,14 +1,14 @@
 // UI module: HUD, touch/mouse/gamepad controls, map, phone, menus, dialogue, title. API: docs/CONTRACT.md "ui", plus
 //   sms(from,text) · pause() · settings() · photo() · openMap() · district(name) · minigame(opts)->bool · closeMenu() · closeDialog()
 //   menuView {x,y,w,h} (0..1, screen part left free by an open menu) · busy (an overlay is open) · dev 'touch'|'mouse'|'pad' · icon(name) · autoDialog
-import {el,K,S} from './dom.js';import {injectStyle} from './style.js';import {icon,gunIcon} from './icons.js';import {createScreens} from './screens.js';import {createControls} from './controls.js';import {createMap} from './map.js';import {createHud} from './hud.js';import {createPhone} from './phone.js';import {createTitle} from './title.js';
+import {el,K,S} from './dom.js';import {injectStyle} from './style.js';import {icon,gunIcon} from './icons.js';import {createScreens} from './screens.js';import {createControls} from './controls.js';import {createMap} from './map.js';import {createHud} from './hud.js';import {createPhone} from './phone.js';import {createTitle} from './title.js';import {createPads} from './pads.js';import {createSaves} from './saves.js';
 export default function create(G){
   injectStyle();const root=G.uiRoot,Q=G.Q;const ui={busy:false,dev:matchMedia('(pointer:coarse)').matches||('ontouchstart'in window)?'touch':'mouse',ticks:new Set(),icon,gunIcon,menuView:null,autoDialog:!!Q.get('autodialog')};
   const lazyQ=[];ui.lazy=f=>lazyQ.push(f);const waits=new Set();
   // resolves after secs of game OR real time, whichever comes first (works in headless tests too)
   ui.wait=secs=>new Promise(r=>{const w={t:secs,f:()=>{if(waits.delete(w)){clearTimeout(w.i);r()}}};waits.add(w);w.i=setTimeout(w.f,secs*1000)});
   ui.fadeEl=el('div.layer#fade');root.append(ui.fadeEl);const ban=el('div.layer#ban',{hidden:true});root.append(ban);
-  const scr=ui.scr=createScreens(G,ui);const map=ui.map=createMap(G,ui);const hud=ui.hud=createHud(G,ui,map);const ctl=ui.controls=createControls(G,ui);const phone=createPhone(G,ui);const title=createTitle(G,ui);
+  const scr=ui.scr=createScreens(G,ui);const map=ui.map=createMap(G,ui);const hud=ui.hud=createHud(G,ui,map);const ctl=ui.controls=createControls(G,ui);const phone=createPhone(G,ui);const title=createTitle(G,ui);createPads(G,ui);createSaves(G,ui);
   root.insertBefore(ctl.el,ui.fadeEl);root.insertBefore(hud.el,ui.fadeEl);root.insertBefore(hud.wheel,ui.fadeEl);K(ctl.el,'off',true);K(hud.el,'off',true);
   ui.setDev=d=>{if(d===ui.dev&&ui._d)return;ui._d=1;ui.dev=d;root.classList.toggle('mouse',d!=='touch');if(d!=='touch')ctl.releaseAll();ui.rescale?.()};ui.setDev(ui.dev);
   // interface scale for mouse, keyboard and gamepad (1 = phone size)

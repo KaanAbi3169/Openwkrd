@@ -2,11 +2,12 @@
 import {el,K,H,S} from './dom.js';import {icon,gunIcon} from './icons.js';
 // id:[x,y,size] = centre distance from the action-side/bottom edge, in px at scale 1
 const FOOT={fire:[96,112,82],jump:[40,40,58],crouch:[112,33,50],sprint:[176,42,52],aim:[38,172,56],reload:[178,110,48],weapon:[140,190,56],enter:[66,227,56]};
-const CAR={gas:[56,66,90],brake:[152,50,70],handbrake:[140,130,54],nitro:[50,154,54],fire:[204,112,54],horn:[212,42,46],exit:[36,218,54],siren:[104,194,48],radio:[158,194,46],view:[254,42,46]};
+const CAR={gas:[56,66,90],brake:[152,50,70],handbrake:[140,130,54],nitro:[50,154,54],fire:[204,112,54],horn:[212,42,46],exit:[36,218,54],siren:[104,194,48],radio:[158,194,46],view:[210,194,46]};
 const HELI={up:[56,66,86],down:[150,50,70],fire:[136,128,58],exit:[36,218,54],radio:[104,194,46]};
 const MAP={exit:'enter',up:'jump',down:'crouch'};   // UI button -> input button (helicopter lift = jump/crouch)
 const IC={fire:'fist',jump:'jump',crouch:'crouch',sprint:'run',aim:'aim',reload:'reload',weapon:'fist',enter:'car',gas:'gas',brake:'brake',handbrake:'park',nitro:'nitro',horn:'horn',exit:'exit',siren:'siren',radio:'radio',view:'camera',up:'up',down:'down',left:'left',right:'right'};
 const NAME={fire:'Angriff',jump:'Springen',crouch:'Ducken',sprint:'Sprinten',aim:'Zielen',reload:'Nachladen',weapon:'Waffe wechseln, halten für Auswahl',enter:'Einsteigen',gas:'Gas',brake:'Bremse',handbrake:'Handbremse',nitro:'Nitro',horn:'Hupe',exit:'Aussteigen',siren:'Sirene',radio:'Radio',view:'Kamera wechseln',up:'Steigen',down:'Sinken',left:'Links lenken',right:'Rechts lenken'};
+export {IC as PAD_ICON,NAME as PAD_NAME};
 export function createControls(G,ui){
   const I=G.input,L=el('div.layer#ctl'),B={},P=new Map();const cfg=()=>G.state.d.settings;let mode='',visible=false,held={},steerL=0,steerR=0,aimOn=false,runLock=false,sprintOn=false;
   const stick=el('div#stick',{html:`<div class="ring"></div><div class="lk">${icon('lock')}</div><div class="nub"></div>`}),nub=stick.lastChild;L.append(stick);
@@ -17,10 +18,16 @@ export function createControls(G,ui){
   const scale=()=>(cfg().btnSize||1)*(innerWidth<innerHeight?Math.min(1,innerWidth/420):Math.min(1,innerHeight/372));
   const lefty=()=>!!cfg().lefty;
   let sx=0,sy=0; // stick rest position
-  C.layout=()=>{const k=scale(),side=lefty()?'left':'right',opp=lefty()?'right':'left',port=innerWidth<innerHeight;const T=mode==='car'?CAR:mode==='heli'?HELI:FOOT;const safe=`max(6px,env(safe-area-inset-${side}))`;
-    for(const id in B){const t=T[id];if(!t)continue;const e=B[id],d=Math.max(44,Math.round(t[2]*k));e.style.width=e.style.height=d+'px';e.style[opp]='auto';e.style[side]=`calc(${safe} + ${Math.round(t[0]*k-d/2)}px)`;e.style.bottom=`calc(max(6px,env(safe-area-inset-bottom)) + ${Math.round(t[1]*k-d/2)}px)`}
-    const d=Math.round((port?70:78)*k);['left','right'].forEach((id,i)=>{const e=B[id];e.style.width=e.style.height=d+'px';const n=lefty()?1-i:i;e.style[side]='auto';e.style[opp]=`calc(max(10px,env(safe-area-inset-${opp})) + ${n*(d+10)}px)`;e.style.bottom='calc(max(14px,env(safe-area-inset-bottom)) + 14px)'});
-    G.uiRoot.classList.toggle('lefty',lefty()&&ui.dev==='touch');S(L,'--op',cfg().btnOpacity??.85);sx=lefty()?innerWidth-96:96;sy=innerHeight-(port?104:92);home()};
+  /* Placement. Own positions live in settings.pads[mode, +'P' for upright][button] = [x, y, size]: shift in layout px away from the action side / the bottom, and a size factor. */
+  const TAB={foot:FOOT,car:CAR,heli:HELI},probe=el('div',{style:'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'});G.uiRoot.append(probe);
+  C.padKey=md=>md+(innerWidth<innerHeight?'P':'');
+  /** every control of a mode as {x,y,d} = centre and diameter in px, plus k (scale), ax/ay (px per unit of the stored shift) */
+  C.spots=(md,pads=cfg().pads?.[C.padKey(md)]||{})=>{const cs=getComputedStyle(probe),px=n=>parseFloat(cs['padding'+n])||0,W=G.uiRoot.clientWidth||innerWidth,H=G.uiRoot.clientHeight||innerHeight,k=scale(),left=lefty(),port=innerWidth<innerHeight,o={};
+    const put=(id,cx,cy,d,mir)=>{const q=pads[id]||[0,0,1],flip=mir?!left:left;d=id==='stick'?d:Math.max(44,Math.round(d*(q[2]||1)));const ax=flip?1:-1,r=d/2+2;o[id]={id,d,k,ax:ax*k,ay:-k,x:Math.min(W-r,Math.max(r,(flip?cx:W-cx)+ax*k*q[0])),y:Math.min(H-r,Math.max(r,H-cy-k*q[1]))}};
+    const m=Math.max(6,px(left?'Left':'Right')),mb=Math.max(6,px('Bottom')),T=TAB[md];for(const id in T)put(id,m+T[id][0]*k,mb+T[id][1]*k,Math.max(44,Math.round(T[id][2]*k)));
+    if(md==='car'&&cfg().steer!=='stick'){const d=Math.round((port?70:78)*k),mo=Math.max(10,px(left?'Right':'Left'));['left','right'].forEach((id,i)=>put(id,mo+(left?1-i:i)*(d+10)+d/2,Math.max(14,px('Bottom'))+14+d/2,d,true))}else put('stick',96,port?104:92,116,true);return o};
+  C.layout=()=>{const q=C.spots(mode||'foot');for(const id in q){const s=q[id];if(id==='stick'){sx=s.x;sy=s.y;continue}const e=B[id].style;e.width=e.height=s.d+'px';e.left=Math.round(s.x-s.d/2)+'px';e.top=Math.round(s.y-s.d/2)+'px'}
+    G.uiRoot.classList.toggle('lefty',lefty()&&ui.dev==='touch');S(L,'--op',cfg().btnOpacity??.85);home()};
   const home=()=>{stick.style.transform=`translate(${sx}px,${sy}px)`;nub.style.transform='';stick.style.opacity=.6};
   const steer=()=>{I.touchSteer=steerR-steerL};
   const setSprint=v=>{if(v===sprintOn)return;sprintOn=v;v?down('sprint'):up('sprint');K(stick,'run',v);K(B.sprint,'on',v)};
@@ -40,7 +47,7 @@ export function createControls(G,ui){
   const release=p=>{const b=p.b;K(B[b],'dn',false);if(b==='left'){steerL=0;steer()}else if(b==='right'){steerR=0;steer()}else if(b==='aim'||b==='sprint'){}else if(b==='weapon'){clearTimeout(p.t);if(p.wheel)ui.wheel.release();else if(!p.dead)I.tap('next')}else up(MAP[b]||b)};
   const onDown=e=>{if(!visible||P.has(e.pointerId))return;e.preventDefault();I.lastDevice='touch';const t=e.target.closest&&e.target.closest('[data-b]');const p={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,k:'look'};
     if(t){p.k='btn';press(t.dataset.b,p)}
-    else{const left=lefty()?e.clientX>innerWidth*.6:e.clientX<innerWidth*.4,low=e.clientY>innerHeight*.36;const useStick=mode!=='car'||cfg().steer==='stick';if(left&&low&&useStick&&![...P.values()].some(q=>q.k==='stick')){if(runLock)stopStick();p.k='stick';const m=60;p.x0=Math.max(m,Math.min(innerWidth-m,p.x0));p.y0=Math.min(innerHeight-m,p.y0);stick.style.opacity=1;moveStick(p,p.x,p.y)}}
+    else{const left=lefty()?e.clientX>innerWidth*.6:e.clientX<innerWidth*.4,low=e.clientY>innerHeight*.36;const useStick=mode!=='car'||cfg().steer==='stick';if((left&&low||Math.hypot(e.clientX-sx,e.clientY-sy)<76)&&useStick&&![...P.values()].some(q=>q.k==='stick')){if(runLock)stopStick();p.k='stick';const m=60;p.x0=Math.max(m,Math.min(innerWidth-m,p.x0));p.y0=Math.min(innerHeight-m,p.y0);stick.style.opacity=1;moveStick(p,p.x,p.y)}}
     P.set(e.pointerId,p)};
   const onMove=e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
     if(p.k==='stick')moveStick(p,p.x,p.y);else if(p.wheel)ui.wheel.point(p.x,p.y);else if(p.k==='look'||p.b==='fire'||p.b==='aim')look(dx,dy,.0062)};
@@ -49,9 +56,9 @@ export function createControls(G,ui){
   C.releaseAll=()=>{for(const [id,p] of [...P]){p.dead=true;P.delete(id);if(p.k==='btn')release(p)}if(I.touchMove||runLock||sprintOn)stopStick();steerL=steerR=0;I.touchSteer=null;C.setAim(false);for(const b in held)if(held[b]){held[b]=0;I.up(b)}for(const b in B)K(B[b],'dn',false);home();ui.wheel.close()};
   L.addEventListener('pointerdown',onDown);addEventListener('pointermove',onMove);addEventListener('pointerup',onUp);addEventListener('pointercancel',onUp);
   // the iOS/Android browser must not start scroll/zoom/callout gestures or emulate mouse events
-  L.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});for(const g of ['gesturestart','contextmenu','dblclick'])document.addEventListener(g,e=>e.preventDefault());
+  L.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});for(const g of ['gesturestart','contextmenu','dblclick'])document.addEventListener(g,e=>{if(!/INPUT|TEXTAREA/.test(e.target?.tagName||''))e.preventDefault()});   // text fields keep their paste menu
   addEventListener('blur',C.releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)C.releaseAll()});
-  const rs=()=>{C.releaseAll();C.layout()};addEventListener('resize',rs);addEventListener('orientationchange',rs);
+  const rs=()=>{C.releaseAll();C.layout()};addEventListener('resize',rs);addEventListener('orientationchange',rs);new ResizeObserver(()=>C.layout()).observe(G.uiRoot);
 
   /* ---- desktop mouse ---- */
   // edge = view turn while the cursor touches the window border; only used where the browser refuses to capture the mouse

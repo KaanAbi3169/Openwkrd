@@ -63,6 +63,10 @@ export function createScreens(G,ui){
     const next=()=>{if(n<lines[i].text.length){n=1e4;draw();return}snd('ui_tap');if(++i>=lines.length)return end();show()};
     const tick=dt=>{const L=lines[i].text.length;if(n<L){n+=dt*55;draw()}else if((t+=dt)>2.2+L*.045)next()};i=0;show();ui.ticks.add(tick)});
 
+  /* ---- answers in a conversation: choose([{id,label}]) -> Promise<id>; no way back, one of them has to be picked ---- */
+  ui.choose=list=>new Promise(res=>{if(ui.autoDialog)return res(list[0].id);let done=false;const end=id=>{if(done)return;done=true;s.close();ui.closeChoose=null;res(id)};
+    const s=S.open(el('div',null,el('div.dlg.ask',null,el('div',{role:'group','aria-label':'Antwort wählen'},...list.map(i=>el('button.btn',{html:'<span>'+esc(i.label)+'</span>',onclick:()=>end(i.id)}))))),{kind:'ask',onBack:null});ui.closeChoose=()=>end(list[0].id);if(ui.dev!=='touch')s.node.querySelector('button').focus()});
+
   /* ---- timing minigame: stop the needle inside the amber zone. minigame({title,text,rounds,zone(0..1),speed,tries}) -> Promise<bool> ---- */
   ui.minigame=(o={})=>new Promise(res=>{const R=o.rounds||3,Z=o.zone||.2;let r=0,miss=0,p=0,d=1,z=.4,v=o.speed||.9,done=false;const zn=el('div.zn'),nd=el('div.nd'),pp=el('div.pp',null,Array.from({length:R},()=>el('i')));
     const go=el('button.btn.pri',{textContent:o.action||'Jetzt!','data-q':1});const node=el('div.dim.cen',null,el('div.mg',null,el('div.kerb'),el('h2',{textContent:o.title||'Schloss knacken'}),el('p',{textContent:o.text||'Drück, wenn der Zeiger im gelben Feld steht.'}),pp,el('div.trk',null,zn,nd),go));

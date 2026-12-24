@@ -53,7 +53,7 @@ export default function create(G){
   let eased={k:'',n:0};
   async function go(i){const r=run;const tok=r.snap&&r.attempts;try{await r.play(i);if(r===run&&!r.dead)pass(r)}catch(e){if(e!==CANCEL){console.error('[missions]',e);G.errors.push('missions: '+(e.stack||e));if(r===run&&!r.dead)M._failed(r,'Etwas ist schiefgelaufen')}}}
 
-  function pass(r){const d=r.def,D=G.state.d,rw={...(d.reward||{}),...(r.data.reward||{})};r.kill();r.cleanup(true);run=null;M.active=null;M.lastFailed=null;if(!done(d.id))S().done.push(d.id);S().active=null;
+  function pass(r){const d=r.def,D=G.state.d,rw={...(d.reward||{}),...(r.data.reward||{})},ex=r.data.extra;if(ex){rw.cash=Math.max(0,(rw.cash||0)+ex.cash);rw.rep=Math.max(0,(rw.rep||0)+ex.rep)}r.kill();r.cleanup(true);run=null;M.active=null;M.lastFailed=null;if(!done(d.id))S().done.push(d.id);S().active=null;
     if(rw.cash)G.state.earn(rw.cash,'Mission');if(rw.rep)D.rep=(D.rep||0)+rw.rep;for(const k of rw.unlock||[]){D.flags['unlock_'+k]=true;G.bus.emit('unlock',{key:k})}for(const [w,n] of rw.weapons||[])try{G.combat.give?.(w,n)}catch{}if(rw.flags)Object.assign(D.flags,rw.flags);
     const sub=[rw.cash?'+'+money(rw.cash):'',rw.rep?'+'+rw.rep+' Respekt':'',rw.note||''].filter(Boolean).join(' · ');
     G.audio?.play?.('mission_pass');G.ui.banner?.('Mission geschafft',sub,'pass');G.bus.emit('missionPass',{id:d.id,title:d.title,reward:rw});G.state.save?.();scan=1.5;ringT=12;d.after?.(G)}

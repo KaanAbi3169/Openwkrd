@@ -10,7 +10,7 @@ import {createPeople} from './people.js';
 import {Face} from './face.js';
 import {ITEMS,LOOKS,randomLook,apply,remove,defaults,previewLook} from './clothing.js';
 const SLOTS=39,TW=32,TH=10,PAL=248,FACE=288; // 62 bones*4 texels, 39 palette texels, 4 texels of face weights, last texel = params
-const lin=new THREE.Color();
+const lin=new THREE.Color(),KEY={value:new THREE.Vector4(0,0,1,0)};
 /** gloss per slot (leather, sunglasses, gold...) */
 const GLOSS=[.11,.22,.09,.09,.09,.1,.1,.1,.05,.05,.08,.1,.1,.05,.08,.1,.1,.14,.12,.1,.1,.1,.1,.1, .06,.06,1.1,.7,1.6,.03,.3,1.4,.2,.1,1.5,.12,.2,.1,.1];
 
@@ -33,9 +33,9 @@ void RE_IndirectDiffuse_BlinnPhong(const in vec3 irradiance,const in vec3 geomet
 #define RE_IndirectDiffuse RE_IndirectDiffuse_BlinnPhong
 `;
 function makeMaterial(G,people,tex){
-  const wet=G.sky&&G.sky.uniforms&&G.sky.uniforms.uWet||{value:0},night=G.sky&&G.sky.uniforms&&G.sky.uniforms.uNight||{value:0};
+  const wet=G.sky&&G.sky.uniforms&&G.sky.uniforms.uWet||{value:0},night=G.sky&&G.sky.uniforms&&G.sky.uniforms.uNight||{value:0};KEY.value.w=0;   // KEY: film light on people in cutscenes, direction in view space, w = strength
   const m=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:26});m.name='character';
-  m.onBeforeCompile=s=>{s.uniforms.uWet=wet;s.uniforms.uNight=night;s.uniforms.uSkins={value:tex};s.uniforms.uMorph=people.morph;s.uniforms.uLay=people.layers;
+  m.onBeforeCompile=s=>{s.uniforms.uWet=wet;s.uniforms.uNight=night;s.uniforms.uKey=KEY;s.uniforms.uSkins={value:tex};s.uniforms.uMorph=people.morph;s.uniforms.uLay=people.layers;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 _slot;attribute float _paint;attribute float _mid;uniform highp sampler2D uMorph;uniform float uLay[8];attribute vec2 _tuv;'+PARS)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
       if(_mid>.5){float w[16];float any=0.;for(int i=0;i<4;i++){vec4 q=texelFetch(boneTexture,ivec2((${FACE}+i)%${TW},(${FACE}+i)/${TW}),0);any+=dot(abs(q),vec4(1.));for(int c=0;c<4;c++)w[i*4+c]=q[c];}
@@ -45,7 +45,7 @@ function makeMaterial(G,people,tex){
       {int j=${PAL}+int(_slot.x+.5);vTuv=vec3(_tuv,_slot.y>254.5?-1.:_slot.y>99.5?uLay[int(_slot.y-99.5)]:_slot.y);{int h=${PAL}+37;vHair=vec4(texelFetch(boneTexture,ivec2(h%${TW},h/${TW}),0).rgb,_paint+(_mid>.5?4.:0.));}{int k=int(_slot.x+.5);vKind=vec2(k==0||(k>1&&k<5)?1.:0.,k==1?1.:0.);}
        vPal=texelFetch(boneTexture,ivec2(j%${TW},j/${TW}),0);vPar=texelFetch(boneTexture,ivec2(${TW-1},${TH-1}),0);
        vAo=mix(.80,1.,smoothstep(0.,.9,position.y))*mix(1.,.86,(1.-smoothstep(.0,.13,abs(position.x)))*smoothstep(1.02,.7,position.y));}`);
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+PARS+'uniform float uWet;uniform float uNight;uniform mediump sampler2DArray uSkins;\nfloat hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=p-i;f*=f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y);}')
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+PARS+'uniform float uWet;uniform float uNight;uniform vec4 uKey;uniform mediump sampler2DArray uSkins;\nfloat hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=p-i;f*=f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y);}')
       .replace('#include <lights_phong_pars_fragment>',LIGHT)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       #if BDPORE
@@ -54,7 +54,8 @@ function makeMaterial(G,people,tex){
       .replace('#include <color_fragment>','float wetK=clamp(max(uWet*vPar.z,vPar.y),0.,1.);\n        vec3 base=vPal.rgb;float gloss=mod(vPal.a,10.);{vec2 tuv=vTuv.xy;vec4 tx=texture(uSkins,vec3(tuv,max(vTuv.z,0.)));if(vTuv.z>-.5){if(tx.a<.42)discard;gloss*=.3+.5*dot(tx.rgb,vec3(.33));base*=vPal.a>9.9?vec3(dot(tx.rgb,vec3(.3,.55,.15))+.03):tx.rgb;}\n          float vh=vHair.a>1.5?vHair.a-4.:vHair.a;bool own=vHair.a>1.5;if(own&&vh>0.){float n=hh(floor(tuv*vec2(1500.,420.))),c=clamp((1.-tx.a)*2.1,0.,1.)*smoothstep(0.,.35,vh);base=mix(base,vHair.rgb*(.75+.7*n),min(c,.95));}else if(own&&vh<-.01){float n=hh(floor(tuv*vec2(1100.,900.))),c=clamp((1.-tx.a)*2.1,0.,1.)*smoothstep(0.,.18,-vh);base=mix(base,vHair.rgb*(.8+.5*n),c*mix(.42,.95,smoothstep(.5,.85,-vh)));}\n          else if(abs(vh)>.01){float f=clamp(1.-length(fwidth(tuv))*260.,0.,1.),n=mix(.5,hh(floor(tuv*vec2(900.,420.))),f);float a=vh>0.?smoothstep(.12,.55,vh):smoothstep(.03,.8,-vh);a*=vh>0.?1.:mix(.75+.5*n,1.,smoothstep(.6,1.,-vh));base=mix(base,vHair.rgb*(.62+.76*n),clamp(a,0.,.96));}}\n        if(vTuv.z>-.5)base=max(base,vec3(0.))+vec3(.016,.017,.02)*exp(-28.*dot(base,vec3(.33)));diffuseColor.rgb=base*vAo*mix(1.,.62,wetK);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.12,.06),vPar.x*.55);')
       .replace('#include <specularmap_fragment>','float specularStrength=gloss*.55+wetK*.55;')
       .replace('#include <opaque_fragment>',`{float rim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);vec3 up=vec3(viewMatrix[1][0],viewMatrix[1][1],viewMatrix[1][2]);
-        outgoingLight+=(diffuseColor.rgb*.7+.018)*rim*(1.-.55*vKind.x)*mix(vec3(.62,.70,.85),vec3(.16,.2,.34),uNight)*(.45+.55*clamp(dot(normal,up)*.7+.5,0.,1.));outgoingLight+=vec3(1.,.25,.15)*vPar.x*.25;}
+        outgoingLight+=(diffuseColor.rgb*.7+.018)*rim*(1.-.55*vKind.x)*mix(vec3(.62,.70,.85),vec3(.16,.2,.34),uNight)*(.45+.55*clamp(dot(normal,up)*.7+.5,0.,1.));outgoingLight+=vec3(1.,.25,.15)*vPar.x*.25;
+        if(uKey.w>0.){float kl=max(0.,dot(normal,uKey.xyz)*.8+.2);outgoingLight+=diffuseColor.rgb*vec3(1.,.93,.84)*(kl*kl*uKey.w);}}
       #include <opaque_fragment>`);
   };m.defines={...m.defines,BDPORE:(G.render?.quality?.tier??2)>1?1:0};m.customProgramCacheKey=()=>'bordstein-char';return m}
 function gunMaterial(){return new THREE.MeshPhongMaterial({vertexColors:true,specular:0x555555,shininess:40})}
@@ -136,7 +137,7 @@ export default function create(G){
   // convert the raw parts in small slices so the first crowd does not hitch
   let queue=null;const warm=()=>{if(!queue){queue=[];for(const lo of [true,false])for(const id of people.ids)for(const r of 'HTLF')queue.push(()=>people.bit(id,r,lo));for(const v of ['tactical','hivis','armor'])queue.push(()=>vest('joe',v))}const t=performance.now();while(queue.length&&performance.now()-t<1.2)queue.shift()()};
   people.onGuest=id=>{for(const m of list)if((m.look.who||'').split('/')[0]===id){m.look=norm(m.look);m._look()}};
-  const api={update(){if(!queue||queue.length)warm()},create:l=>new Model(l),randomLook,ITEMS,LOOKS,apply,remove,previewLook,ROOT,rigs,list,material:mat,people,
+  const api={update(){if(!queue||queue.length)warm()},create:l=>new Model(l),randomLook,ITEMS,LOOKS,apply,remove,previewLook,ROOT,rigs,list,material:mat,people,key:KEY.value,
     /** all playable names */
     clips:()=>[...Object.keys(Rig.defs),...G.assets.rigs.m.animations.map(a=>a.name)],LOOPS,UPPER,
     init(){for(const s of ['m','f'])for(const c of ['idle','Walk','Run','jump','fall','crouch','crouch_walk','drive','fall_back','fall_front','getup_back','getup_front','HitRecieve','Punch_Right','Punch_Left','cower','panic_arms','guard'])rigs[s].clip(c);

@@ -2,7 +2,7 @@
 // Scripts are plain async functions; every await goes through until(), which is driven by game time and rejects when the attempt ends.
 import * as THREE from 'three';
 import {flood,Driver,Fighter,Follower,Runner,roadRoute,place,flat} from './ai.js';
-import {line,CAST} from './cast.js';import {moodOf} from '../../actors/face.js';
+import {line,CAST} from './cast.js';import {Director} from './director.js';import {moodOf} from '../../actors/face.js';
 import {clamp,wrap} from '../../core/util.js';
 export const CANCEL=Symbol('mission-cancel');
 const GOLD='#ffb21a',RED='#ff3b30',BLUE='#2f8cff',GREEN='#34c759';
@@ -161,17 +161,29 @@ export class Run{
   ots(a,b,k=1){const A=a.pos,B=b.pos,dx=B.x-A.x,dz=B.z-A.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;const d=Math.min(l+1.1,3.2);let cx=A.x+ux*d-uz*.75*k,cz=A.z+uz*d+ux*.75*k;
     const y=A.y+1.62;const from=new THREE.Vector3(cx,y+.12,cz);const h=this.G.collision.raycast(A.x,y,A.z,(cx-A.x)/d,0,(cz-A.z)/d,d);if(h&&h.t<d){const q=Math.max(1,h.t-.3)/d;from.x=A.x+(cx-A.x)*q;from.z=A.z+(cz-A.z)*q}
     this.G.camera.cut?.({pos:from,look:new THREE.Vector3(A.x,y-.08,A.z),fov:38,dur:0})}
-  /** Scene list items: ['who','text'] | {cam:[a,b,opts]} | {do:fn} | {wait:s} | {ots:[actor,actor]}. Fully skippable. o.with = conversation partner (auto shot / reverse shot). */
-  async talk(items,o={}){this.chk();const G=this.G;this._cineBegin();const st={type:'dialog'};this.steps.add(st);const W=o.with,p=G.player;this.talkW=W||null;const faces=[p,W].map(a=>a&&a.model&&a.model.face).filter(Boolean),off=G.bus.on('dialogLine',l=>{for(const f of faces){f.hush();f.look(0,0)}this._voice(l,Math.max(.7,l.text.length*.062))}),rest=()=>{off();for(const f of faces){f.hush();f.mood('neutral');f.look(null)}this.talkW=null};this.offs.push(off);
+  /** Scene list items: ['who','text',mood?] | {cam:[a,b,opts]} | {do:fn} | {wait:s} | {ots:[actor,actor]} | {ask:key,of:[{id,label,say,re:[lines],fn}]}.
+   *  Fully skippable. o.with = conversation partner: the director picks the shots, a {cam} then only holds for the next line. */
+  async talk(items,o={}){this.chk();const G=this.G;this._cineBegin();const st={type:'dialog'};this.steps.add(st);const W=o.with,p=G.player;this.talkW=W||null;const dir=this.dir=new Director(this,W||null);if(!W||o.fixed)dir.hold=1e9;
+    const faces=()=>[p,W,...Object.values(this.named)].map(a=>a&&a.model&&a.model.face).filter(Boolean),off=G.bus.on('dialogLine',l=>{for(const f of faces()){f.hush();f.look(0,0)}this._voice(l,Math.max(.7,l.text.length*.062));dir.line(l)}),tick=this.loop(dt=>dir.update(dt)),rest=()=>{off();tick();dir.done();for(const f of faces()){f.hush();f.mood('neutral');f.look(null)}this.talkW=null};this.offs.push(off);
    try{
-    if(W){W.move?.(0,0);p.move?.(0,0);const y=Math.atan2(p.pos.x-W.pos.x,p.pos.z-W.pos.z);W.yaw=y;W.face?.(y);p.yaw=y+Math.PI;p.face?.(y+Math.PI)}
-    let last=null;const flow=W&&!o.fixed;for(let ii=0;ii<items.length;ii++){const it=items[ii];this.chk();if(Array.isArray(it)){if(this.skip)continue;const grp=[it];if(!flow)while(Array.isArray(items[ii+1]))grp.push(items[++ii]);if(W&&!o.fixed&&last!==it[0]){last=it[0];const isW=it[0]===(W._cast||o.id);try{isW?this.ots(W,p,1):this.ots(p,W,1)}catch{}}
-        const who=it[0]==='mika'?p:this.named['npc_'+it[0]]||(W&&W._cast===it[0]?W:null);who&&who.play?.('Talk'in(who.clips||{})?'Talk':'Interact',{upper:true});
+    if(W){W.move?.(0,0);p.move?.(0,0);if(!o.fixed)this._meet(p,W);dir.quiet(W);const y=Math.atan2(p.pos.x-W.pos.x,p.pos.z-W.pos.z);W.yaw=y;W.face?.(y);p.yaw=y+Math.PI;p.face?.(y+Math.PI)}
+    const list=[...items];for(let ii=0;ii<list.length;ii++){const it=list[ii];this.chk();if(Array.isArray(it)){if(this.skip)continue;const grp=[it];while(Array.isArray(list[ii+1]))grp.push(list[++ii]);
         let d=false;Promise.resolve(G.ui.dialog?.(grp.map(line))).then(()=>d=true,()=>d=true);const e=this.t+Math.max(14,grp.reduce((a,l)=>a+l[1].length*.16+4,0));await this.until(()=>d||this.skip||this.t>e);if(!d&&(this.skip||this.t>e))G.ui.closeDialog?.()}
-      else if(it.cam)this.skip||this.cam(...it.cam);else if(it.ots)this.skip||this.ots(...it.ots);else if(it.do)await it.do(this);
+      else if(it.ask){const q=await this._ask(it);list.splice(ii+1,0,...(q.say?[['mika',q.say]]:[]),...(q.re||[]))}
+      else if(it.cam){if(!this.skip){this.cam(...it.cam);if(W&&!o.fixed)dir.hold=1}}else if(it.ots)this.skip||this.ots(...it.ots);else if(it.do)await it.do(this);
       else if(it.wait){const e=this.t+it.wait;await this.until(()=>this.skip||this.t>=e)}}
     }finally{rest()}
     this.steps.delete(st);if(!o.hold){this._cineEnd()}else this.cine=1}
+  /** Conversations happen at arm's length: somebody too far away or too close is put in front of the partner (behind the cut, so nobody sees it). */
+  _meet(p,W){const C=this.G.collision,d=flat(p.pos,W.pos);if(p.vehicle||W.vehicle||p.sitting||d>1.1&&d<2.7&&Math.abs(p.pos.y-W.pos.y)<.5)return;const a0=d<40&&d>.3?Math.atan2(p.pos.x-W.pos.x,p.pos.z-W.pos.z):W.yaw;
+    for(const da of [0,.5,-.5,1,-1,1.6,-1.6,2.3,-2.3,3.1]){const a=a0+da,s=Math.sin(a),c=Math.cos(a),x=W.pos.x+s*1.6,z=W.pos.z+c*1.6,h=C.raycast(W.pos.x,W.pos.y+1,W.pos.z,s,0,c,2.1),y=C.floorAt(x,z,W.pos.y+.6);
+      if(h&&h.t<2.05||Math.abs(y-W.pos.y)>.35||this.G.actors.list.some(q=>q!==p&&q!==W&&!q.removed&&Math.hypot(q.pos.x-x,q.pos.z-z)<.6))continue;p.pos.set(x,W.pos.y+Math.max(0,y-W.pos.y),z);p.vel?.set?.(0,0,0);return}}
+  /** The player picks an answer. It is stored in the savegame (see said) and may change pay or later lines. */
+  async _ask(it){const st={type:'choice',items:it.of.map(i=>i.id)};this.steps.add(st);const id=await this.ext(Promise.race([Promise.resolve(this.G.ui.choose?.(it.of)),new Promise(ok=>st.solve=ok)]),600);this.steps.delete(st);this.G.ui.closeChoose?.();
+    const q=it.of.find(i=>i.id===id)||it.of[0],F=this.G.state.d.flags;(F.said=F.said||{})[it.ask]=q.id;q.fn?.(this);return q}
+  said(key){return this.G.state.d.flags.said?.[key]||null}
+  /** more (or less) pay than agreed */
+  extra(cash=0,rep=0){const e=this.data.extra=this.data.extra||{cash:0,rep:0};e.cash+=cash;e.rep+=rep}
   endScene(){if(this.cine)this._cineEnd()}
   async choice(title,sub,items){this.chk();const st={type:'choice',items:items.map(i=>i.id),pick:null};this.steps.add(st);let r=null;for(let k=0;k<4&&!r;k++){r=await this.ext(Promise.race([Promise.resolve(this.G.ui.menu?.({title,subtitle:sub,items,wide:true})),new Promise(ok=>st.solve=ok)]),600);if(!r)await this.wait(.3)}
     this.steps.delete(st);this.G.ui.closeMenu?.();return r||items[0].id}

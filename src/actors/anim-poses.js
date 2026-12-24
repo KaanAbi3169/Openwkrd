@@ -161,8 +161,21 @@ d.cheer=fn(1,17,t=>{const u=Math.abs(s1(t,0,1));return{dy:-.06+.05*u,sp:[-6,0,0]
 d.point=still({sp:[2,-10,0],hd:[0,8,0],R:{p:[-.16,-.02,.5],f:[0,.02,1],n:[.3,-1,0],e:[-.6,-1,0]},gr:.6});
 d.salute=still({R:{p:[-.19,.2,.16],f:[.75,.6,-.12],n:[.1,-.5,.7],e:[-1,.0,.25]},gr:-1});
 d.radio=fn(2,9,t=>({hd:[4,-16,0],R:{p:[-.09,-.015,.16],f:[.35,.85,.2],n:[.3,-.1,-1],e:[-.7,-1,.1]},gr:.7,L:HIPHAND}));
+/* short gestures that go with a sentence (missions/story/director.js picks them); upper body only */
+const OPEN={p:[.36,-.27,.2],f:[.75,.1,.75],n:[-.25,.95,.1],e:[.5,-1,-.5]},HK=[0,{}];
+const act=(dur,a,b,c)=>kf(dur,[HK,[a,c],[b,{...c,hd:[(c.hd||[0])[0]+2,(c.hd||[0,0])[1],(c.hd||[0,0,0])[2]]}],[dur,{}]]);
+d.g_shrug=act(1.8,.38,1.05,{sp:[-2,0,0],hd:[2,0,9],sh:[17,17],...both(OPEN),gl:-.4,gr:-.4});
+d.g_ask=act(1.7,.35,1.1,{sp:[3,4,0],hd:[-3,0,8],sh:[0,6],R:{p:[-.27,-.23,.33],f:[-.25,.15,1],n:[.2,1,0],e:[-.6,-1,-.4]},gr:-.4});
+d.g_there=act(1.8,.4,1.1,{sp:[0,-12,0],hd:[0,-26,0],R:{p:[-.42,-.03,.3],f:[-.75,.22,.6],n:[.5,.7,.2],e:[-.5,-1,-.3]},gr:-.3});
+d.g_chest=act(1.7,.35,1.0,{sp:[-1,0,0],hd:[3,0,-5],R:{p:[-.02,-.17,.165],f:[.85,.3,-.05],n:[.1,0,-1],e:[-.9,-1,.1]},gr:-.1});
+d.g_sigh=act(2.1,.5,1.35,{sp:[6,0,0],hd:[17,0,0],R:{p:[-.03,.165,.185],f:[.62,.75,-.1],n:[.2,-.2,-1],e:[-.8,-1,.2]},gr:.1});
+d.g_lean=act(2.2,.45,1.6,{sp:[13,0,0],hd:[-9,0,3],R:{p:[-.16,-.17,.36],f:[.1,.6,.85],n:[.7,.1,-.6],e:[-.7,-1,-.2]},gr:.3});
+d.g_point=fn(1.7,35,t=>{const w=Math.min(1,Math.sin(t*Math.PI)*2.2),b=Math.max(0,s1(t,-.1,3))*w,m=(a,q)=>a.map((v,i)=>v+(q[i]-v)*w);return{sp:[2+5*w+2*b,-6*w,0],hd:[1-2*w+3*b,5*w,0],R:{p:m(HANG.R.p,[-.13,-.1-.05*b,.42]),f:m(HANG.R.f,[.06,.12-.25*b,1]),n:m(HANG.R.n,[1,-.15,0]),e:m(HANG.R.e,[-.7,-1,-.2])},gr:-.4*w}});
+d.g_count=fn(2,41,t=>{const w=Math.min(1,Math.sin(t*Math.PI)*2.6),b=Math.abs(s1(t,0,1.5)),m=(a,q)=>a.map((v,i)=>v+(q[i]-v)*w);return{sp:[4*w,0,0],hd:[8*w,3*w,2],L:{p:m(HANG.L.p,[.07,-.25,.32]),f:m(HANG.L.f,[-.8,.12,.6]),n:m(HANG.L.n,[0,1,.1]),e:m(HANG.L.e,[.8,-1,-.3])},R:{p:m(HANG.R.p,[-.02,-.2+.07*b,.35]),f:m(HANG.R.f,[.55,-.35,.75]),n:m(HANG.R.n,[.2,-1,0]),e:m(HANG.R.e,[-.8,-1,-.2])},gl:-.3*w,gr:.1}});
+d.g_no=fn(1.6,33,t=>{const w=Math.min(1,Math.sin(t*Math.PI)*2.2),a=s1(t,0,2)*w,m=(p,q)=>p.map((v,i)=>v+(q[i]-v)*w);return{sp:[-1,2*a,0],hd:[3*w,13*a,0],R:{p:m(HANG.R.p,[-.2-.09*a,-.17,.34]),f:m(HANG.R.f,[-.12-.2*a,.8,.55]),n:m(HANG.R.n,[.1,-.35,1]),e:m(HANG.R.e,[-.7,-1,-.2])},gr:-.4*w}});
+d.g_nod=fn(1.3,27,t=>({hd:[1+9*Math.max(0,s1(t,0,2))*Math.sin(t*Math.PI),0,0],sp:[1.5,0,0]}));
 /** gameplay data: horizontal/vertical displacement the caller applies when/while a clip plays */
 export const ROOT={climb:{y:1.5,z:.75,dur:1.35,atEnd:true},vault:{y:0,z:1.8,dur:.8},enter_car:{dur:1.15},exit_car:{dur:.9},enter_bike:{dur:.8},getup_back:{dur:1.7},getup_front:{dur:1.6}};
 /** upper-body-only by default */
-export const UPPER=new Set(['door_handle','phone','text','carry','bag','eat','drink','panic_arms','Wave','Interact','point','salute','radio','HitRecieve','HitRecieve_2','work_up']);
+export const UPPER=new Set(['door_handle','phone','text','carry','bag','eat','drink','panic_arms','Wave','Interact','point','salute','radio','HitRecieve','HitRecieve_2','work_up','g_shrug','g_ask','g_there','g_chest','g_sigh','g_lean','g_point','g_count','g_no','g_nod']);
 export const LOOPS=new Set(['idle','idle_look','idle_cross','idle_hips','guard','lean_wall','smoke','sit','sit_ground','bench','sit_type','passenger','swim','tread','fall','crouch','phone','text','carry','bag','eat','drink','handsup','kneel_up','cuffed','cower','panic_arms','lie_back','lie_front','sleep','dance1','dance2','dance3','dance_slow','talk1','talk2','talk_angry','listen','counter','register','lean_counter','kneel_work','work_up','loot','pushup','squat','curl','block','cheer','point','salute','radio','Idle','Idle_Neutral','Idle_Gun','Idle_Sword','Walk','Run']);

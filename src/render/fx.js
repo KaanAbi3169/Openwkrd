@@ -73,14 +73,14 @@ void main(){vec4 t=texture2D(uTex,vUv);float a=t.a*vC.a;if(a<.01)discard;gl_Frag
   #include <colorspace_fragment>
   gl_FragColor.a=a;}`;
 
-const MVERT=`precision highp float;uniform float uTime;attribute vec4 mP,mC;varying vec4 vC;varying float vH;varying float vA;varying float vK;
+const MVERT=`precision highp float;uniform float uTime;attribute vec4 mP,mC;varying vec4 vC;varying float vH;varying float vA;varying float vK;varying float vF;
 void main(){if(mP.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
   float pul=1.+.035*sin(uTime*3.+mP.x);vec3 p=vec3(position.x*mP.w*pul,position.y*mC.a,position.z*mP.w*pul)+mP.xyz;
-  vH=position.y;vA=atan(position.x,position.z);vC=mC;{vec3 cd=cameraPosition-mP.xyz;cd.y*=.5;vK=mix(.3,1.,smoothstep(5.,26.,length(cd)-mP.w))*smoothstep(-.2,2.5,distance(p,cameraPosition));}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
-const MFRAG=`precision highp float;uniform float uTime;varying vec4 vC;varying float vH;varying float vA;varying float vK;
-void main(){float g=(1.-vH);float a=.34*g*g*g*vK+.6*smoothstep(.05,.0,vH);   // soft light column; close up only the ring on the ground stays strong
-  a+=.1*g*vK*smoothstep(.75,1.,sin(vH*16.-uTime*3.));a*=.86+.14*sin(vA*6.+uTime*1.2);
-  gl_FragColor=vec4(vC.rgb*(1.+.7*smoothstep(.09,0.,vH)),1.);
+  vF=abs(dot(normalize(vec2(position.x,position.z)),normalize(cameraPosition.xz-p.xz+1e-4)));vH=position.y;vA=atan(position.x,position.z);vC=mC;{vec3 cd=cameraPosition-mP.xyz;cd.y*=.5;vK=mix(.3,1.,smoothstep(5.,26.,length(cd)-mP.w))*smoothstep(-.2,2.5,distance(p,cameraPosition));}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+const MFRAG=`precision highp float;uniform float uTime;varying vec4 vC;varying float vH;varying float vA;varying float vK;varying float vF;
+void main(){float g=(1.-vH);float rim=smoothstep(0.,.75,vF),a=.2*g*g*g*vK*rim+.6*smoothstep(.05,.0,vH);   // soft light column; close up only the ring on the ground stays strong
+  a+=.05*g*vK*rim*smoothstep(.75,1.,sin(vH*16.-uTime*3.));a*=.86+.14*sin(vA*6.+uTime*1.2);
+  gl_FragColor=vec4(mix(vec3(dot(vC.rgb,vec3(.3,.59,.11))),vC.rgb,.72)*(1.+.4*smoothstep(.09,0.,vH)),1.);   // muted, no hard edge at the silhouette
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor.a=a;}`;

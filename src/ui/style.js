@@ -39,7 +39,7 @@ const CSS=`
 #hint{background:rgba(0,0,0,.62);color:#fff;text-shadow:none;border-radius:2px;padding:8px 12px;font-weight:600;font-size:15px;line-height:1.25;max-width:360px;box-shadow:0 3px 14px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center;text-align:left;text-wrap:balance}#hint .ic{color:var(--gold)}#hint kbd,.keycap{font:700 15px/1 var(--disp);background:#16181c;color:var(--ink);border-radius:4px;padding:3px 6px;display:inline-block;min-width:20px;text-align:center}
 #toasts{position:absolute;left:var(--sl);top:calc(var(--st) + 146px);width:min(290px,60vw);display:grid;gap:5px;justify-items:start}
 .toast{display:flex;gap:9px;align-items:center;background:rgba(0,0,0,.6);border-radius:2px;padding:6px 11px 6px 8px;font-weight:600;font-size:15px;line-height:1.2;animation:tin .18s ease-out;transition:opacity .25s}.toast .ic{width:20px;height:20px;color:var(--tc,var(--ink))}.toast.out{opacity:0}@keyframes tin{0%{transform:translateX(-20px);opacity:0}}
-#toasts.few{transform:translateY(-34px)}#toasts.few>.toast:not(:last-child){display:none}
+#toasts.few{transform:translateY(-20px)}#toasts.few>.toast:not(:last-child){display:none}
 #toasts.scrn{position:absolute!important;left:50%;top:calc(var(--st) + 4px);width:max-content;max-width:min(420px,80vw);transform:translateX(-50%)}
 #toasts.mn{left:calc(var(--mx,0)*100% + 12px);top:var(--st)}
 #bot{position:absolute;bottom:var(--sb);left:calc(var(--sl) + 172px);right:calc(var(--sr) + 236px);display:flex;flex-direction:column;align-items:center;gap:8px}

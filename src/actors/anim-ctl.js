@@ -157,7 +157,7 @@ export class Anim{
     if(key==='bike'&&L.grips&&aw<1){const g=L.grips,s=L.seat,y=L.seatY||0,w=ease(this.keyT/.3)*(1-aw); // hands on the real handlebar (points in vehicle space)
       S.arm(0,g[0]-s[0],g[1]-s[1]+y,g[2]-s[2],-.2,-.12,1,-.1,-1,-.05,1,-.1,-.5,w);S.arm(1,g[3]-s[0],g[4]-s[1]+y,g[5]-s[2],.2,-.12,1,.1,-1,-.05,-1,-.1,-.5,w)}
     if(key==='bike'&&Math.abs(L.speed)<.6&&this.keyT>.35){const y=this.yOff;B[PL]=.33;B[PL+1]=.05-Math.min(0,-y*0);B[PL+2]=.1;Q[0]=Q[1]=Q[2]=0;Q[3]=1;qlerp(B,68,B,68,Q,0,1)}
-    this.ground(B,P,dt,key);{const b=L.bal,g=this.g,w=b&&b.on&&key==='stand'?Math.sin(Math.PI*clamp(b.u)):0;S.soft[0]=g.st[0]===3?w:0;S.soft[1]=g.st[1]===3?w:0}S.legs(B);this.gl=gl;this.gr=gr}
+    this.ground(B,P,dt,key);{const g=this.g,m=key==='stand'&&!this.act?15*dt:0;S.soft[0]=g.st[0]>1?m:0;S.soft[1]=g.st[1]>1?m:0}S.legs(B);this.gl=gl;this.gr=gr}
   /** the pelvis sits only as high as the legs that carry it can reach (kerbs, stairs, slopes and long strides all end up here) */
   ground(B,P,dt,key){const g=this.g;let lim=0;
     if(key==='stand'&&!this.yOff){const D=this.S.D,o=this.rig.off,L=this.rig.leg[0]+this.rig.leg[1]-.004,w=this.act?1-ease(this.act.w):1;if(w>.01)for(let s=0;s<2;s++){const c=g.contact[s],sl=c?0:g.st[s]?(g.u[s]>.65?(1-g.u[s])*.9:9):9;if(sl>1)continue;const j=s?54:45,p=s?PR:PL;qrot(V,20,D,0,o[j],o[j+1],o[j+2]);const x=B[p]-P[0]-V[20],z=B[p+2]-P[2]-V[22],q=L*L-x*x-z*z,top=B[p+1]+Math.sqrt(Math.max(.09,q))-P[1]-V[21]+sl;if(top*w<lim)lim=top*w}lim=Math.max(lim,-.42)}

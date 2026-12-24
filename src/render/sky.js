@@ -98,7 +98,9 @@ export default function create(G){
   /* environment cube */
   const envRT=new THREE.WebGLCubeRenderTarget(128,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),envScene=new THREE.Scene(),envCam=new THREE.CubeCamera(.5,2200,envRT);
   const envDome=new THREE.Mesh(geo,mk({ENV:1}));envDome.frustumCulled=false;envScene.add(envDome);envRT.texture.name='bordstein-env';
-  uniforms.uEnv.value=envRT.texture;scene.environment=envRT.texture;scene.environmentIntensity=.4;const line=createSkyline(G,uniforms,light);scene.add(line.main);envScene.add(line.env);const envPos=V();let envAt=-1e9,envHour=-9,envWx=0;
+  uniforms.uEnv.value=envRT.texture;scene.environment=envRT.texture;scene.environmentIntensity=.4;const line=createSkyline(G,uniforms,light);scene.add(line.main);envScene.add(line.env);const envPos=V();let envAt=-1e9,envHour=-9,envWx=0;let envFace=6,envReady=false;
+  /** one side of the environment cube; a refresh takes six frames, so no single frame carries all of it */
+  const envShot=r=>{const t=envRT.texture,tg=r.getRenderTarget(),need=r.shadowMap.needsUpdate;t.generateMipmaps=envFace===5;r.shadowMap.needsUpdate=false;try{r.setRenderTarget(envRT,envFace);r.render(envScene,envCam.children[envFace])}finally{t.generateMipmaps=true;r.setRenderTarget(tg);r.shadowMap.needsUpdate=need}if(++envFace>5)t.needsPMREMUpdate=true};
   /* rain */
   const MAXR=2000,rg=new THREE.InstancedBufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));rg.setIndex([0,1,2,0,2,3]);{const a=new Float32Array(MAXR*4),q=makeRng(5);for(let i=0;i<a.length;i++)a[i]=q();rg.setAttribute('seed',new THREE.InstancedBufferAttribute(a,4))}rg.instanceCount=700;
   const RU={uFall:u(V()),uVel:u(V().set(2,-17,1)),uPlane:u(new THREE.Vector4()),uRain:uniforms.uRain,uT:uniforms.uTime,uCol:u(new THREE.Color())};
@@ -107,7 +109,7 @@ export default function create(G){
   const cur=WX.clear.slice(),from=WX.clear.slice();let to=WX.clear,wt=1,wd=1,nextAt=0;
   const sky={time:8,night:0,wet:0,rain:0,weather:'clear',sunDir:light.dir,uniforms,light,envMap:envRT.texture,flash:0,auto:true,
     setWeather(w,secs=20,hold=4){if(!WX[w])return false;const ch=w!==sky.weather;for(let i=0;i<cur.length;i++)from[i]=cur[i];to=WX[w];wt=0;wd=Math.max(0,secs);sky.weather=w;nextAt=clock()+(hold||4);if(wd===0){for(let i=0;i<cur.length;i++)cur[i]=to[i];wt=1;sky.wet=Math.max(sky.wet*(to[5]>0||to[6]>0?1:0),to[6]);envAt=-1e9}if(ch)G.bus.emit('weather',{weather:w});return true},
-    refreshEnv(){envAt=-1e9},
+    refreshEnv(){envAt=-1e9;envReady=false},
     /** Lightning now (missions may call it). */
     lightning(dist=300+rng()*1500){bolt=1;boltN=2+Math.floor(rng()*3);boltT=0;thunders.push({t:dist/340,vol:clamp(1.15-dist/2200,.25,1)})}};
   const clock=()=>(G.state.d.day||1)*24+G.state.d.time;
@@ -161,7 +163,8 @@ export default function create(G){
     if(!inside)line.sync(q.drawDist,scene.fog);const cp=G.camera3.position;
     if(rain.visible){rg.instanceCount=Math.min(MAXR,q.rain);const c=G.camera3,e=c.matrixWorld.elements,l=Math.hypot(e[8],e[10])||1,fx=-e[8]/l,fz=-e[10]/l;RU.uPlane.value.set(fx,fz,Math.max((G.city.SEA??-1.2)+.02,G.collision.groundAt(c.position.x+fx*9,c.position.z+fz*9)),0)}
     if(inside)return;const now=uniforms.uTime.value,h=sky.time;let dh=Math.abs(h-envHour);if(dh>12)dh=24-dh;const wx=cur[1]*4+cur[0];
-    if(envAt<-1e8||dh>.6||(dh>.2||Math.abs(wx-envWx)>.35||envPos.distanceToSquared(cp)>14400)&&Math.abs(now-envAt)>12){if(sky.flash>0&&envAt>-1e8)return;envAt=now;envHour=h;envWx=wx;envPos.copy(cp);envCam.position.copy(cp);envCam.position.y+=5;envCam.updateMatrixWorld();envCam.update(r,envScene);envRT.texture.needsPMREMUpdate=true}};
+    if(envAt<-1e8||dh>.6||(dh>.2||Math.abs(wx-envWx)>.35||envPos.distanceToSquared(cp)>14400)&&Math.abs(now-envAt)>12){if(sky.flash>0&&envAt>-1e8)return;envAt=now;envHour=h;envWx=wx;envPos.copy(cp);envCam.position.copy(cp);envCam.position.y+=5;envCam.updateMatrixWorld(true);if(envCam.coordinateSystem!==r.coordinateSystem){envCam.coordinateSystem=r.coordinateSystem;envCam.updateCoordinateSystem()}envFace=0;if(!envReady){while(envFace<6)envShot(r);envReady=true}}
+    if(envFace<6)envShot(r)};
   sky.init=()=>{lastH=Math.floor(G.state.d.time);const w=G.Q.get('weather'),t=G.Q.get('time');if(w)sky.setWeather(w,0,999);if(t!=null)G.state.d.time=+t;sky.always(0)};
   sky.onStart=()=>{lastH=Math.floor(G.state.d.time);const w=G.Q.get('weather'),t=G.Q.get('time');if(t!=null)G.state.d.time=+t;if(!w){sky.setWeather('clear',0,5+rng()*4);sky.wet=0}envAt=-1e9};
   return sky}

@@ -1,6 +1,6 @@
 // Street wear of the near facades: moulded shop fronts, belt courses, corner strips, drain pipes, conduits, meters, standpipes, air conditioners, ducts.
 // Drawn into the detail chunks only (buildings.js). Everything has its own random stream, so nothing else on the house moves when this file changes.
-import {makeRng} from '../core/util.js';import {W,T} from './building-mat.js';import {level} from './building-geo.js';
+import {makeRng,tierOf} from '../core/util.js';import {W,T} from './building-mat.js';
 const {round,max,min,abs,PI}=Math,H=PI/2,IRON='#3b3a38',ZINC='#8b8e8e',COPPER='#6f8a7c';
 /** window opening (left, bottom, right, top as fraction of the cell) of the layers that take an air conditioner */
 const OPEN={24:[.279,.188,.721,.794],28:[.307,.152,.693,.788]};
@@ -19,9 +19,10 @@ export function awning(g,a0,a1,c){const Y=2.66,y=2.24,z=1.2;g.mat(0,W.awning).co
   g.ao(.8);g.tri3(a0,y,.2,a0,y,z,a0,Y,.2);g.tri3(a1,y,z,a1,y,.2,a1,Y,.2);g.ao(.4);g.tri3(a0+.01,y,z,a0+.01,y,.2,a0+.01,Y,.2);g.tri3(a1-.01,y,.2,a1-.01,y,z,a1-.01,Y,.2);
   g.mat(0,W.plain).col(IRON).ao(.9);g.box(a0,a1,Y-.03,Y+.07,.13,.25,61);for(const x of[a0+.05,a1-.05]){g.beam(x,2.2,.14,x,y-.02,z-.03,.03)}}
 /** distance up to which a detail mesh also draws its small fittings (they stand at the end of the index), per quality tier */
-export const FINE=[24,34,60,1e9];
-export const THIN=.08,PLAIN=[34,46,100,1e9];   // from PLAIN metres on nothing thinner than THIN is drawn
-export const fine=(mesh,d,tier)=>level(mesh.geometry,d<FINE[tier]?0:d<PLAIN[tier]?1:2);
+const FINE=[24,34,60,1e9];
+export const THIN=.08;const PLAIN=[34,46,100,1e9];   // from PLAIN metres on nothing thinner than THIN is drawn
+/** the two distances for lean() */
+export const fitLimits=G=>()=>{const q=tierOf(G);return[FINE[q],PLAIN[q]]};
 const SKIP=new Set(['house','villa','varro','cbank','cars','tanke','club','burger','casino','times']);
 /** wear for side k of the main body; bare = wall pieces without openings at street level */
 export function wear(g,b,s,v,l,k,bare,busy){if(SKIP.has(s.st))return;const R=makeRng(b.seed^0x7e19^(k*977)),e=l/2,top=v.y1,gh=s.gh,tall=top>40,iron=s.wal>=W.corr,lay=OPEN[s.win],street=!k||b._nb[k].g>6,n=max(1,round(l/s.bay)),bw=l/n,F=round(top/s.fh);

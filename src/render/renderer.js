@@ -58,7 +58,7 @@ export default function create(G){
     // snap relative to a nearby anchor so the slowly turning sun does not make the texel grid crawl
     rt.crossVectors(Y,L.dir).normalize();up.crossVectors(L.dir,rt);an.set(Math.round(f.x/64)*64,0,Math.round(f.z/64)*64);f.sub(an);const tx=2*R/T.shadowSize,a=f.dot(rt),b=f.dot(up);
     f.addScaledVector(rt,Math.round(a/tx)*tx-a).addScaledVector(up,Math.round(b/tx)*tx-b).add(an);
-    sun.target.position.copy(f);sun.position.copy(f).addScaledVector(L.dir,380);sun.target.updateMatrixWorld();return true}
+    sun.target.position.copy(f);sun.shadow.camera.userData.middle=sun.target.position;sun.position.copy(f).addScaledVector(L.dir,380);sun.target.updateMatrixWorld();return true}
 
   /* ---- grade, flash, hurt ---- */
   const g={sat:.74,con:1.1,vig:.3,tint:[1,1,1]},flashC=new THREE.Color(),fl={a:0,k:3};let gName='normal',gTo=GRADES.normal,gK=4,hurt=0,cssOn=false,overlay=null;

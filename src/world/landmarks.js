@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import {key,tileOf} from './tile-ground.js';import {REGIONS} from './outland.js';import {SEA} from './land.js';
 import {along,latticeHeight} from './ground.js';
-import {Geo} from './building-geo.js';import {W,F,T} from './building-mat.js';
-import {makeRng} from '../core/util.js';
+import {Geo,lean} from './building-geo.js';import {W,F,T} from './building-mat.js';
+import {makeRng,tierOf} from '../core/util.js';
 import {createFx} from './landmarks-fx.js';import {createSigns} from './worldsigns.js';
 const PI=Math.PI,CONT=['#b4432f','#2d5d8c','#3c7a55','#c98a2b','#7d868c','#8c3a56','#d9d4c6','#285866'];
 export function marksOf(){const M=new Map();for(const r of REGIONS)for(const m of r.marks||[]){if(m.x===undefined)continue;const[i,j]=tileOf(m.x,m.z),k=key(i,j);(M.get(k)||M.set(k,[]).get(k)).push(m)}return M}
@@ -119,20 +119,22 @@ function dam(c,e){const g=c.g,Q={};g.frame(0,0,0,0);const S=[];for(let s=0;s<=e.
   // valve towers on the lake side, power house at the foot
   for(const i of[8,14]){const q=S[i];g.frame(q.x-q.nx*8.5,40,q.z-q.nz*8.5,Math.atan2(q.nx,q.nz));block(g,-3,3,0,27,-3,3,F.low,W.ashlar,'#cfc8b6',3,4.5);paint(g,W.slate,'#55605e');for(const[a,b]of[[[-3.5,3.5],[3.5,3.5]],[[3.5,3.5],[3.5,-3.5]],[[3.5,-3.5],[-3.5,-3.5]],[[-3.5,-3.5],[-3.5,3.5]]])g.tri3(a[0],27,a[1],b[0],27,b[1],0,30.5,0)}
   const q=S[11],o=6+(q.top-q.y)*.44+9,x=q.x+q.nx*o,z=q.z+q.nz*o;g.frame(x,Math.max(latticeHeight(x,z)-1,SEA-1),z,Math.atan2(q.nx,q.nz));block(g,-15,15,0,10,-6,6,F.arch,W.ashlar,'#cdc4b0',5,10);paint(g,W.corr,'#7c8a86');g.box(-15.5,15.5,10,10.7,-6.5,6.5);c.at(x,g.oy,z,Math.atan2(q.nx,q.nz));c.box(0,0,15,6,0,10.6)}
-function fence(c,P){const g=c.g;g.frame(0,0,0,0);for(let i=0;i<P.length-1;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(L/6)),X=k=>ax+(bx-ax)*k/n,Z=k=>az+(bz-az)*k/n,Y=k=>latticeHeight(X(k),Z(k));for(let k=0;k<n;k++){const y0=Y(k),y1=Y(k+1);paint(g,W.plain,'#8f9795');g.beam(X(k),y0-.6,Z(k),X(k),y0+2.7,Z(k),.09);for(const h of[.15,.55,.95,1.35,1.75,2.15,2.5])g.beam(X(k),y0+h,Z(k),X(k+1),y1+h,Z(k+1),h===2.5?.06:.022)}
+function fence(c,P){const g=c.g;g.frame(0,0,0,0);for(let i=0;i<P.length-1;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(L/6)),X=k=>ax+(bx-ax)*k/n,Z=k=>az+(bz-az)*k/n,Y=k=>latticeHeight(X(k),Z(k));for(let k=0;k<n;k++){if(k%8===0)g.mark();const y0=Y(k),y1=Y(k+1);paint(g,W.plain,'#8f9795');g.beam(X(k),y0-.6,Z(k),X(k),y0+2.7,Z(k),.09);for(const h of[.15,.55,.95,1.35,1.75,2.15,2.5])g.beam(X(k),y0+h,Z(k),X(k+1),y1+h,Z(k+1),h===2.5?.06:.022)}
     const m=Math.max(1,Math.ceil(L/60));for(let k=0;k<m;k++){const u=(k+.5)/m,x=ax+(bx-ax)*u,z=az+(bz-az)*u,y=latticeHeight(x,z);c.box(x,z,L/m/2,.08,y-3,y+2.6,Math.atan2(-(bz-az),bx-ax))}}}
 function boardwalk(c,P){const g=c.g;g.frame(0,0,0,0);for(let i=0;i<P.length-1;i++){const[ax,az]=P[i],[bx,bz]=P[i+1],L=Math.hypot(bx-ax,bz-az),yaw=Math.atan2(bx-ax,bz-az),n=Math.ceil(L/9),dx=(bx-ax)/L,dz=(bz-az)/L;const Y=u=>Math.max(SEA+1.15,latticeHeight(ax+dx*u,az+dz*u)+.3);
-    for(let k=0;k<n;k++){const u0=L*k/n,u1=L*(k+1)/n,y=Math.max(Y(u0),Y(u1),Y((u0+u1)/2)),m=(u0+u1)/2,x=ax+dx*m,z=az+dz*m;const o=[g.ox,g.oy,g.oz,g.c,g.s];g.frame(x,y,z,yaw);const h=(u1-u0)/2+.08;paint(g,W.wood,'#a48a6a');g.box(-1.15,1.15,-.16,0,-h,h,63);paint(g,W.wood,'#7c664d');for(const e of[-1,1]){g.beam(e*1.1,-2.6,0,e*1.1,1.02,0,.13);g.beam(e*1.1,.98,-h,e*1.1,.98,h,.09);g.beam(e*1.1,.52,-h,e*1.1,.52,h,.06)}g.pop(o);c.at(x,y,z,yaw);c.box(0,0,1.15,h,-.6,0,0,'floor');for(const e of[-1,1])c.box(e*1.14,0,.05,h,0,1.02,0,'rail')}}}
+    for(let k=0;k<n;k++){if(k%6===0)g.mark();const u0=L*k/n,u1=L*(k+1)/n,y=Math.max(Y(u0),Y(u1),Y((u0+u1)/2)),m=(u0+u1)/2,x=ax+dx*m,z=az+dz*m;const o=[g.ox,g.oy,g.oz,g.c,g.s];g.frame(x,y,z,yaw);const h=(u1-u0)/2+.08;paint(g,W.wood,'#a48a6a');g.box(-1.15,1.15,-.16,0,-h,h,63);paint(g,W.wood,'#7c664d');for(const e of[-1,1]){g.beam(e*1.1,-2.6,0,e*1.1,1.02,0,.13);g.beam(e*1.1,.98,-h,e*1.1,.98,h,.09);g.beam(e*1.1,.52,-h,e*1.1,.52,h,.06)}g.pop(o);c.at(x,y,z,yaw);c.box(0,0,1.15,h,-.6,0,0,'floor');for(const e of[-1,1])c.box(e*1.14,0,.05,h,0,1.02,0,'rail')}}}
 
 export function createMarks(G,parent){const A=G.buildings;if(!A||!A.material)return null;const t0=performance.now(),mat=A.material,ht=G.city.height,big=new Map(),small=new Map(),all=[];
-  const writer=(M,k)=>{let g=M.get(k);if(!g)M.set(k,g=new Geo(4096));return g};
+  const writer=(M,k)=>{let g=M.get(k);if(!g){M.set(k,g=new Geo(4096));g.both=-.1}return g};   // bars and wires thinner than 10 cm are not drawn from far off
+  const limits=()=>{const d=[150,200,480,1e9][tierOf(G)];return[d,d]};
   const c={g:null,x:0,y:0,z:0,yaw:0,at(x,y,z,yaw){this.x=x;this.y=y;this.z=z;this.yaw=yaw},box(lx,lz,hx,hz,y0,y1,yaw=0,tag='building'){const s=Math.sin(this.yaw),k=Math.cos(this.yaw);G.collision.add({x:this.x+lx*k+lz*s,z:this.z-lx*s+lz*k,hx,hz,y0:this.y+y0,y1:this.y+y1,yaw:this.yaw+yaw,tag,data:{mark:1}})}};
   for(const r of REGIONS)for(const m of r.marks||[]){all.push(m);
     if(m.t==='dam'){const e=G.city.edges.find(e=>e.name==='Staudamm');c.g=writer(big,'dam');c.at(0,0,0,0);if(e)dam(c,e);continue}
     if(m.path){const[x,z]=m.path[0];c.g=writer(small,Math.floor(x/420)+','+Math.floor(z/420));c.at(0,0,0,0);(m.t==='fence'?fence:boardwalk)(c,m.path);continue}
-    if(!B[m.t])continue;m.y=m.t==='ship'?SEA:ht(m.x,m.z);c.g=LOW.has(m.t)?writer(small,Math.floor(m.x/420)+','+Math.floor(m.z/420)):writer(big,r.id);c.at(m.x,m.y,m.z,m.yaw||0);c.g.frame(m.x,m.y,m.z,m.yaw||0);c.g.seed=Math.abs(m.x*7+m.z)%251|0;c.g.ao(1,1);B[m.t](c,m)}
+    if(!B[m.t])continue;m.y=m.t==='ship'?SEA:ht(m.x,m.z);c.g=writer(LOW.has(m.t)?small:big,Math.floor(m.x/420)+','+Math.floor(m.z/420));   // by place, so that the view and the sun leave out what is far off
+    c.at(m.x,m.y,m.z,m.yaw||0);c.g.frame(m.x,m.y,m.z,m.yaw||0);c.g.seed=Math.abs(m.x*7+m.z)%251|0;c.g.ao(1,1);c.g.mark();B[m.t](c,m)}
   const group=new THREE.Group();group.name='landmarks';group.matrixAutoUpdate=false;parent.add(group);let tris=0;const near=[];
-  const mesh=(g,cast)=>{tris+=g.ni/3;const q=new THREE.Mesh(g.build(),mat);q.castShadow=cast;q.receiveShadow=true;q.matrixAutoUpdate=false;group.add(q);return q};
+  const mesh=(g,cast)=>{tris+=g.ni/3;const q=new THREE.Mesh(g.build(),mat);q.castShadow=cast;q.receiveShadow=true;q.matrixAutoUpdate=false;group.add(q);return lean(q,limits)};
   for(const g of big.values())near.push(mesh(g,true));for(const g of small.values()){const q=mesh(g,true);q.userData.small=true;near.push(q)}
   G._marks=all;const fx=createFx(G,group,all),signs=createSigns(G,group);delete G._marks;
   return{group,tris,marks:all,ms:performance.now()-t0,fx,signs,

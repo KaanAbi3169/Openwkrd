@@ -22,5 +22,5 @@ export const VOICED={crowd:[mob(5,{}),mob(23,{})],crowd_bar:[mob(41,{voices:12,l
 for(const n in VOICED)RECIPES[n]={n:2,loop:1,amb:1,max:2,pr:2,lufs:-33,sr:24000,voiced:1};
 /** names used by older code -> recipe */
 export const ALIAS={step:'st_asphalt',step_grass:'st_grass',step_sand:'st_sand',step_wood:'st_wood',step_metal:'st_metal',step_wet:'st_wet',starter:'start_petrol',tire:'tire_pop',tyre:'tire_pop',ui_ok:'ui_tap',ui_close:'ui_back',
-  engine:'eng_i4_l1',engine_bike:'eng_twin_l1',engine_truck:'eng_hd_l1',engine_boat:'eng_boat_l1',horn_loop:'horn_sedan',horn_truck:'horn_truck',taxi_horn:'horn_taxi',crash_s:'cr_dent',crash_m:'cr_crunch',crash_l:'cr_heavy',brake:'brake_squeal',bell:'register',camera_shot:'camera',splash_s:'swim'};
+  engine:'eng_i4_l1',engine_bike:'eng_twin_l1',engine_truck:'eng_hd_l1',engine_boat:'eng_boat_l1',horn_loop:'horn_sedan',horn_truck:'horn_truck',taxi_horn:'horn_taxi',crash_s:'cr_dent',crash_m:'cr_crunch',crash_l:'cr_heavy',brake:'brake_squeal',bell:'register',camera_shot:'camera',splash_s:'swim',punch_heavy:'punch_ko',horn:'horn_sedan',hurt_m:'punch_body',hurt_f:'punch_body',club:'club_thump',lounge:'room',music:'room'};
 export const resolve=n=>RECIPES[n]?n:RECIPES[ALIAS[n]]?ALIAS[n]:null;

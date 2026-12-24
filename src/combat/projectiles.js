@@ -31,7 +31,7 @@ export function createProjectiles(G,C){
           p.trail+=dt;while(p.trail>.018){p.trail-=.018;V.copy(p.pos).addScaledVector(D,-.4-p.trail*s);G.fx?.smoke?.(V,{size:.42,color:0xb9b4ab,alpha:.42,life:1.1,up:.25});}G.fx?.glow?.(V.copy(p.pos).addScaledVector(D,-.35),0xffa030,1.1,.05)}
         else if(!p.rest){p.vel.y-=G0*dt;let left=dt;for(let k=0;k<3&&left>1e-4;k++){const s=p.vel.length();if(s<.05)break;D.copy(p.vel).divideScalar(s);const h=C.trace(p.pos,D,s*left+.09,p.by,p.by?.vehicle);if(!h||!h.kind){p.pos.addScaledVector(p.vel,left);break}
             const go=Math.max(0,h.t-.09);p.pos.addScaledVector(D,go);left-=go/s;const vn=p.vel.x*h.nx+p.vel.y*h.ny+p.vel.z*h.nz;if(vn>=0){p.pos.addScaledVector(p.vel,left);break}
-            const e=h.kind==='actor'?.1:.36;p.vel.x-=(1+e)*vn*h.nx;p.vel.y-=(1+e)*vn*h.ny;p.vel.z-=(1+e)*vn*h.nz;p.vel.multiplyScalar(.78);if(vn<-2)G.audio?.play?.('step',{pos:p.pos,vol:.7,rate:1.8});if(h.ny>.6&&Math.abs(vn)<1.1){p.vel.y=0;if(p.vel.length()<.7)p.rest=true}}
+            const e=h.kind==='actor'?.1:.36;p.vel.x-=(1+e)*vn*h.nx;p.vel.y-=(1+e)*vn*h.ny;p.vel.z-=(1+e)*vn*h.nz;p.vel.multiplyScalar(.78);if(vn<-2)G.audio?.play?.('hit_metal',{pos:p.pos,vol:.5,rate:.8,cd:.08});if(h.ny>.6&&Math.abs(vn)<1.1){p.vel.y=0;if(p.vel.length()<.7)p.rest=true}}
           if(p.pos.y<(G.city.SEA??-1.2)&&p.pos.x<2900){G.fx?.splash?.(p.pos);G.audio?.play?.('splash',{pos:p.pos});end(p);continue}
           p.mesh.rotation.x+=dt*p.spin*Math.min(1,p.vel.length()*.2);p.mesh.rotation.z+=dt*p.spin*.6*Math.min(1,p.vel.length()*.2)}
         if(p.on){p.mesh.position.copy(p.pos);if(p.type==='grenade'){p.trail+=dt;const blink=p.fuse<1?.1:.28;if(p.trail>blink){p.trail=0;G.fx?.glow?.(p.pos,0xff3020,.55,.09)}}}}

@@ -62,7 +62,7 @@ export default function create(G){
     if(target.dead||target.removed)return 0;if(sameSide(by,target)&&o.type!=='explosion'||allied(by,target))return 0;
     const pl=isPl(target);if(target.guarded&&by&&!isPl(by))n*=.4;if(pl){n*=o.type==='explosion'?.62:PLAYER_TAKES*(G.state.d.flags?.hard?1.5:1);n*=1-.22*(G.missions?.ease||0);if(target.vehicle&&o.type!=='explosion')n*=.65}
     // guarding with raised fists
-    if(o.type==='melee'&&target.blocking&&o.dir){const f=Math.sin(target.yaw)*o.dir.x+Math.cos(target.yaw)*o.dir.z;if(f<-.2){n*=.22;sfx('punch',target.pos,.4,1.5);if(pl)G.camera?.shake?.(.08)}}
+    if(o.type==='melee'&&target.blocking&&o.dir){const f=Math.sin(target.yaw)*o.dir.x+Math.cos(target.yaw)*o.dir.z;if(f<-.2){n*=.22;sfx('punch_body',target.pos,.6);if(pl)G.camera?.shake?.(.08)}}
     const was=target.health;const dealt=safe('hurt',()=>(target.hurt||G.actors.hurt).call(target,...(target.hurt?[n,o]:[target,n,o])))??0;
     if(by&&!isPl(by)&&pl)by.lastAttack=target;
     if(pl&&dealt>0){G.camera?.shake?.(clamp(dealt*.012,.04,.3));bus.emit('playerHurt',{amount:dealt,from:by?by.pos:o.pos,by});if(by)lastDir.copy(by.pos)}
@@ -90,8 +90,8 @@ export default function create(G){
     const yaw=tx!=null?Math.atan2(tx-a.pos.x,tz-a.pos.z):a.yaw,s=Math.sin(yaw),c=Math.cos(yaw);
     if(a.vehicle){const v=a.vehicle,bike=v.bike||v.isBike||/^bike/.test(v.model||''),f=bike?.45:Math.min(1.25,v.hx+.15);return out.set(a.pos.x+s*f,a.pos.y+(bike?1.25:.95),a.pos.z+c*f)}
     const len=.42+(G.assets.meta?.guns?.[w.geo]?.size?.[2]||.3)*.62;return out.set(a.pos.x+s*len-c*.13,a.pos.y+(a.crouch?.95:1.44),a.pos.z+c*len+s*.13)}
-  function impactFx(h,p,d){const fx=G.fx;if(!fx)return;U.set(h.nx,h.ny,h.nz);if(h.kind==='vehicle'){fx.sparks?.(p,U,5);return}
-    if(h.box==null&&p.x<2900&&p.y<(G.city.SEA??-1.2)+.1){fx.splash?.(p,.35);return}(fx.impact||fx.dust)?.(p,U);if(Math.random()<.35)fx.sparks?.(p,U,3);if(h.box?.tag!=='dyn')fx.bulletHole?.(p,U)}
+  function impactFx(h,p,d){const fx=G.fx;if(!fx)return;U.set(h.nx,h.ny,h.nz);if(h.kind==='vehicle'){fx.sparks?.(p,U,5);G.audio?.impact?.('vehicle',p);return}
+    if(h.box==null&&p.x<2900&&p.y<(G.city.SEA??-1.2)+.1){fx.splash?.(p,.35);G.audio?.impact?.('water',p);return}G.audio?.impact?.(h.box?G.audio.materialOf(h.box):G.terrain?.surface?.(p.x,p.z),p);(fx.impact||fx.dust)?.(p,U);if(Math.random()<.35)fx.sparks?.(p,U,3);if(h.box?.tag!=='dyn')fx.bulletHole?.(p,U)}
   function bullet(a,w,o,d,first){let left=w.range*(w.pellets>1?1.6:1.8),dm=1,ox=o.x,oy=o.y,oz=o.z;R.copy(o);const igV=a.vehicle||null;
     for(let pen=0;pen<4;pen++){const h=trace(R,d,left,a,igV);const t=h.t;T.copy(R).addScaledVector(d,t);const dist=Math.hypot(T.x-ox,T.y-oy,T.z-oz);
       const fall=clamp(1.25-dist/w.range*.75,.3,1)*dm;
@@ -100,7 +100,7 @@ export default function create(G){
         O.copy(d);if(!b.dead){if(b.model?.flinch){const c=Math.cos(b.yaw),q=Math.sin(b.yaw);b.model.flinch(d.x*c-d.z*q,d.x*q+d.z*c,Math.min(1.8,w.dmg/28))}G.fx?.blood?.(T,O,head?1.8:1);damage(b,w.dmg*m*fall,{by:a,type:'bullet',weapon:w.id,dir:O,pos:T,head})}else{G.fx?.blood?.(T,O,.5);b.vel.x+=d.x*1.2;b.vel.z+=d.z*1.2}break}
       if(h.kind==='vehicle'){const v=h.vehicle,hy=h.hy,hz=h.hz,nx=h.nx,ny=h.ny,nz=h.nz,occ=rayOccupant(v,R,d,left);const dmgV=w.dmg*fall*(w.type==='gun'?1.7:1);O.set(nx,ny,nz);
         if(occ&&(hy>.5||occ.pos&&(v.bike||/^bike/.test(v.model||'')))){W2.copy(R).addScaledVector(d,H.occT);if(hy>.5&&!/^bike/.test(v.model||'')&&v.model!=='boat')G.fx?.glass?.(T,d,7);G.fx?.blood?.(W2,d);damage(occ,w.dmg*fall*.8,{by:a,type:'bullet',weapon:w.id,dir:D2.copy(d),pos:W2});damage(v,dmgV*.4,{by:a,type:'bullet',weapon:w.id,pos:T,dir:d});break}
-        if(hy>.62&&hy<.95&&Math.random()<.5)G.fx?.glass?.(T,d,6);impactFx(h,T,d);damage(v,dmgV,{by:a,type:'bullet',weapon:w.id,pos:T,dir:d,normal:O});if(first)sfx('punch',T,.35,2.2);break}
+        if(hy>.62&&hy<.95&&Math.random()<.5)G.fx?.glass?.(T,d,6);impactFx(h,T,d);damage(v,dmgV,{by:a,type:'bullet',weapon:w.id,pos:T,dir:d,normal:O});break}
       if(h.kind==='world'){if(h.box?.tag==='prop'||h.box?.data?.breakable)bus.emit('propHit',{box:h.box,pos:T,dmg:w.dmg});impactFx(h,T,d);nearMiss(a,o,d,t);break}
       nearMiss(a,o,d,t);break}
     return T}
@@ -118,10 +118,10 @@ export default function create(G){
     V.set(a.pos.x,O2.y,a.pos.z);D.subVectors(O2,V);const ml=D.length()||1;D.divideScalar(ml);const bl=a.vehicle?null:G.collision.raycast(V.x,V.y,V.z,D.x,D.y,D.z,ml);if(bl)O2.copy(V).addScaledVector(D,Math.max(0,bl.t-.08));
     D.subVectors(B,O2);if(D.lengthSq()<.6){D.set(Math.sin(a.yaw),0,Math.cos(a.yaw))}D.normalize();
     s.next=t+(w.auto?1/w.rate:Math.max(1/w.rate,.12));s.shotT=t;setClip(a,id,clipOf(a,id)-1);
-    if(w.type==='launcher'){projectiles.fireRocket(O2,D,a,w);G.fx?.muzzle?.(O2,D,1.6);V.copy(O2).addScaledVector(D,-1.1);G.fx?.smoke?.(V,{n:5,size:.9,color:0xc8c2b8,life:1.4});sfx('rocket',a.pos)}
+    if(w.type==='launcher'){projectiles.fireRocket(O2,D,a,w);G.fx?.muzzle?.(O2,D,1.6);V.copy(O2).addScaledVector(D,-1.1);G.fx?.smoke?.(V,{n:5,size:.9,color:0xc8c2b8,life:1.4});sfx('rocket',a.pos,1)}
     else{const wide=pl?spread(a,w):w.pellets>1?w.spread:w.spread*.4;U.set(-D.z,0,D.x).normalize();W2.crossVectors(U,D);dir0.copy(D);u0.copy(U);v0.copy(W2);let tr=0;
       for(let i=0;i<w.pellets;i++){const r=wide*Math.sqrt(Math.random()),q=Math.random()*6.283;dirP.copy(dir0).addScaledVector(u0,Math.cos(q)*r).addScaledVector(v0,Math.sin(q)*r).normalize();const e=bullet(a,w,O2,dirP,i===0);if(i<3&&(w.pellets>1||pl||Math.random()<.8)){G.fx?.tracer?.(O2,e);tr++}}
-      G.fx?.muzzle?.(O2,dir0,w.pellets>1?1.35:w.id==='sniper'?1.3:w.one?.8:1);if(w.pellets===1&&(pl||a.dist<18)){V.copy(O2).addScaledVector(dir0,-.35);G.fx?.casing?.(V,dir0)}sfx(w.snd,a.pos,pl?1:.9,(w.pitch||1)*(.96+Math.random()*.08))}
+      G.fx?.muzzle?.(O2,dir0,w.pellets>1?1.35:w.id==='sniper'?1.3:w.one?.8:1);if(w.pellets===1&&(pl||a.dist<18)){V.copy(O2).addScaledVector(dir0,-.35);G.fx?.casing?.(V,dir0)}G.audio?.weapon?.(w.id,'fire',a)}
     s.bloom=Math.min(.09,s.bloom+(w.bloom||0));
     safe('shotAnim',()=>a.model?.fire?a.model.fire(1):a.vehicle?0:a.play?.('Gun_Shoot',{loop:false,upper:true,fade:.03,speed:1.6}));
     if(pl){a.setAim?.(1.1);kick(w,a);if(!opt?.silent){crime('shoot',a.pos,{weapon:id});if(t>(cool.panic||0)){cool.panic=t+.8;safe('panic',()=>G.peds?.panic?.(a.pos,w.id==='sniper'?55:38,a))}}}
@@ -135,11 +135,11 @@ export default function create(G){
   function kick(w,a){const k=w.kick*(I.is('aim')?.8:1)*(a.crouch?.75:1)*(I.lastDevice==='kb'?1:.7),y=(Math.random()-.5)*k*.55;const c=G.camera;if(!c)return;if(c.recoil)safe('recoil',()=>c.recoil(k,y));else if(typeof c.pitch==='number'){c.pitch-=k;c.yaw+=y;kp+=k*.8;ky+=y*.6}c.shake?.(clamp(w.kick*1.9,.01,.16))}
 
   function reload(a,delay=0){const id=a.weapon,w=WEAPONS[id];if(!w||!(w.mag>0)||a.dead)return false;const s=st(a);if(s.reload>0||clipOf(a,id)>=w.mag)return false;if(isPl(a)&&!(inv()[id]?.ammo>0))return false;
-    s.reload=s.reloadLen=w.reload+delay;s.reloadId=id;if(w.type!=='throw'){sfx('reload',a.pos,isPl(a)?.9:.5);safe('reloadAnim',()=>a.model?.reload?a.model.reload(w.reload):0);if(isPl(a))a.setAim?.(w.reload*.6)}bus.emit('reload',{actor:a,id,secs:w.reload});return true}
+    s.reload=s.reloadLen=w.reload+delay;s.reloadId=id;if(w.type!=='throw'){G.audio?.weapon?.(id,'reload',a,{secs:w.reload,delay});safe('reloadAnim',()=>a.model?.reload?a.model.reload(w.reload):0);if(isPl(a))a.setAim?.(w.reload*.6)}bus.emit('reload',{actor:a,id,secs:w.reload});return true}
   function endReload(a){const s=st(a),id=s.reloadId,w=WEAPONS[id];s.reload=0;s.reloadId=null;if(!w)return;if(isPl(a)){const e=inv()[id];if(!e)return;const n=Math.min(w.mag-(e.clip||0),e.ammo);e.clip=(e.clip||0)+n;e.ammo-=n;bus.emit('ammoChanged',{id})}else s.clip[id]=w.mag}
 
   function throwAt(a,point){const w=WEAPONS.grenade,s=st(a);if(G.time<s.next)return false;if(isPl(a)){const e=inv().grenade;if(!e||(e.clip||0)+e.ammo<=0)return false;if(e.clip>0)e.clip--;else e.ammo--;if(!e.clip&&e.ammo>0){e.clip=1;e.ammo--}bus.emit('ammoChanged',{id:'grenade'})}
-    s.next=G.time+1/w.rate;muzzle(a,w,O2,point.x,point.z);O2.y+=a.vehicle?.3:.25;projectiles.arc(O2,point,w.range,VEL);if(a.vehicle?.vel)VEL.addScaledVector(a.vehicle.vel,.6);const by=a;projectiles.throwGrenade(O2,VEL,by,w,w.fuse);a.play?.('throw',{loop:false,upper:true,fade:.05,speed:1.5});sfx('swing',a.pos,.8,.8);noise(a.pos,12,a);
+    s.next=G.time+1/w.rate;muzzle(a,w,O2,point.x,point.z);O2.y+=a.vehicle?.3:.25;projectiles.arc(O2,point,w.range,VEL);if(a.vehicle?.vel)VEL.addScaledVector(a.vehicle.vel,.6);const by=a;projectiles.throwGrenade(O2,VEL,by,w,w.fuse);a.play?.('throw',{loop:false,upper:true,fade:.05,speed:1.5});G.audio?.play?.('w_pin',{pos:a.pos,vol:.9});sfx('swing_heavy',a.pos,.8);noise(a.pos,12,a);
     if(isPl(a)){a.setAim?.(.5);const e=inv().grenade;if(e.clip+e.ammo<=0){delete inv().grenade;equip(a,best())}}return true}
 
   /* ================= melee ================= */
@@ -152,17 +152,17 @@ export default function create(G){
       if(isPl(a)&&!tg.isDown&&tg.kind!=='clerk'&&d<1.7&&(a.crouch||id==='knife')&&Math.sin(tg.yaw)*Math.sin(y)+Math.cos(tg.yaw)*Math.cos(y)>.35&&!awareOf(tg,a)){takedown(a,tg,id);return true}
       if(d>w.range*.8){a.vel.x+=Math.sin(y)*2.6;a.vel.z+=Math.cos(y)*2.6}}
     if(t>s.comboT)s.combo=0;const c=COMBO[id],m=c[s.combo%c.length];s.combo++;s.next=t+1/w.rate*(m[1]>1.4?1.35:1);s.comboT=s.next+.55;s.sw=m;s.swW=w;s.swHit=t+m[2];s.swDone=false;s.swTg=tg;a.meleeUntil=t+2.5;a.blocking=false;
-    a.play?.(m[0],{loop:false,fade:.05,speed:m[3],upper:(a.speed||0)>2.5});sfx('swing',a.pos,.55,id==='bat'?.8:1.1);return true}
-  function takedown(a,b,id){const s=st(a);s.next=G.time+1.1;a.meleeUntil=G.time+.6;a.play?.(id==='fists'?'Punch_Right':id==='knife'?'stab':'swing',{loop:false,fade:.05,speed:1.1});O.set(Math.sin(a.yaw),0,Math.cos(a.yaw));T.set(b.pos.x,b.pos.y+1.45,b.pos.z);if(id==='knife')G.fx?.blood?.(T,O,1.4);sfx('punch',b.pos,.8,.7);
+    a.play?.(m[0],{loop:false,fade:.05,speed:m[3],upper:(a.speed||0)>2.5});G.audio?.weapon?.(id,'fire',a);if(Math.random()<.45)G.audio?.vocal?.(a,'effort',{vol:.7});return true}
+  function takedown(a,b,id){const s=st(a);s.next=G.time+1.1;a.meleeUntil=G.time+.6;a.play?.(id==='fists'?'Punch_Right':id==='knife'?'stab':'swing',{loop:false,fade:.05,speed:1.1});O.set(Math.sin(a.yaw),0,Math.cos(a.yaw));T.set(b.pos.x,b.pos.y+1.45,b.pos.z);if(id==='knife')G.fx?.blood?.(T,O,1.4);sfx(id==='knife'?'stab':'punch',b.pos,.9);
     b.silentKill=true;damage(b,id==='knife'||id==='bat'?999:b.health*.99+b.armor,{by:a,type:'melee',weapon:id,dir:O,pos:T,silent:true});if(!b.dead)b.knockDown?.(14);bus.emit('takedown',{actor:b,by:a})}
   function meleeHit(a,s){s.swDone=true;const w=s.swW,m=s.sw,heavy=m[1]>1.4;const sy=Math.sin(a.yaw),cy=Math.cos(a.yaw);let hit=0;
     for(const b of G.actors.near(a.pos.x,a.pos.z,w.range+.45,null,near)){if(b===a||b.dead||b.vehicle||Math.abs(b.pos.y-a.pos.y)>1.3)continue;const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z,d=Math.hypot(dx,dz)||.01;if((dx*sy+dz*cy)/d<(w.id==='bat'?.25:.5)&&d>.5)continue;if(sameSide(a,b)||allied(a,b))continue;if(w.id!=='bat'&&hit)break;hit++;
       O.set(dx/d,0,dz/d);T.set(a.pos.x+dx*.8,b.pos.y+(b.isDown?.3:heavy&&w.id==='fists'?1.05:1.5),a.pos.z+dz*.8);let n=w.dmg*m[1]*(.9+Math.random()*.2);if(isPl(a))n*=1+clamp(G.state.d.fitness||0)*.5;else if(isPl(b))n*=1.15;
       const bl=b.blocking;damage(b,n,{by:a,type:'melee',weapon:w.id,dir:O,pos:T});if(w.id==='knife')G.fx?.blood?.(T,O,.8);else{G.fx?.sparks?.(T,null,2);if(!bl&&Math.random()<.45)G.fx?.blood?.(T,O,.35)}
-      if(b.model?.flinch)safe('flinch',()=>{const c=Math.cos(b.yaw),q=Math.sin(b.yaw);b.model.flinch(O.x*c-O.z*q,O.x*q+O.z*c,heavy?1.6:1)});sfx(heavy?'kick':'punch',b.pos,1,w.id==='bat'?.7:.95+Math.random()*.15);
+      if(b.model?.flinch)safe('flinch',()=>{const c=Math.cos(b.yaw),q=Math.sin(b.yaw);b.model.flinch(O.x*c-O.z*q,O.x*q+O.z*c,heavy?1.6:1)});sfx(w.id==='knife'?'stab':heavy?'punch_heavy':'punch',b.pos,1,.95+Math.random()*.15);
       if(!b.dead&&!bl){b.vel.x+=O.x*(heavy?4.5:1.6);b.vel.z+=O.z*(heavy?4.5:1.6);if((heavy||w.id==='bat'&&Math.random()<.35)&&!(isPl(b)&&Math.random()<.5))b.ragdoll?.({x:O.x*3.2,y:2.1,z:O.z*3.2},1.3);else b.stunUntil=Math.max(b.stunUntil||0,G.time+(isPl(b)?.12:.3))}
       if(isPl(a)||isPl(b))hitStop(heavy?85:50,heavy?.2:.11)}
-    if(!hit){V.set(a.pos.x,a.pos.y+1.1,a.pos.z);D.set(sy,0,cy);const h=trace(V,D,w.range,a,null);if(h.kind==='vehicle'){T.copy(V).addScaledVector(D,h.t);const v=h.vehicle;damage(v,w.dmg*(w.id==='bat'?2.2:.5),{by:a,type:'melee',pos:T,dir:D});if(w.id==='bat'){U.set(h.nx,h.ny,h.nz);G.fx?.glass?.(T,D,8);G.fx?.sparks?.(T,U,4);sfx('crash_s',T,.6)}else sfx('punch',T,.7,.7);if(isPl(a)&&v.driver)crime('assault',v.pos)}else if(h.kind==='world'){T.copy(V).addScaledVector(D,h.t);if(h.glass){G.fx?.glass?.(T,D);sfx('glass',T);bus.emit('glassHit',{box:h.box,pos:T})}else{(G.fx?.impact||G.fx?.dust)?.(T,U.set(h.nx,h.ny,h.nz));sfx('punch',T,.35,.8)}}}
+    if(!hit){V.set(a.pos.x,a.pos.y+1.1,a.pos.z);D.set(sy,0,cy);const h=trace(V,D,w.range,a,null);if(h.kind==='vehicle'){T.copy(V).addScaledVector(D,h.t);const v=h.vehicle;damage(v,w.dmg*(w.id==='bat'?2.2:.5),{by:a,type:'melee',pos:T,dir:D});if(w.id==='bat'){U.set(h.nx,h.ny,h.nz);G.fx?.glass?.(T,D,8);G.fx?.sparks?.(T,U,4);sfx('cr_dent',T,.8);sfx('glass_s',T,.6)}else sfx('hit_body',T,.8);if(isPl(a)&&v.driver)crime('assault',v.pos)}else if(h.kind==='world'){T.copy(V).addScaledVector(D,h.t);if(h.glass){G.fx?.glass?.(T,D);sfx('glass',T);bus.emit('glassHit',{box:h.box,pos:T})}else{(G.fx?.impact||G.fx?.dust)?.(T,U.set(h.nx,h.ny,h.nz));G.audio?.impact?.(G.audio.materialOf(h.box),T,.6)}}}
     if(hit)noise(a.pos,9,a)}
   let stopAt=0,stopPrev=1;
   function hitStop(ms,shake){G.camera?.shake?.(shake);if(stopAt||G.timeScale<.5)return;stopPrev=G.timeScale;G.timeScale=.06;stopAt=performance.now()+ms}

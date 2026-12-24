@@ -30,7 +30,7 @@ export class Run{
     for(const f of [...this.loops])f(dt);
     if(!this.cine)for(const g of [...this.guards]){const r=g.fn(dt);if(r){this.fail(typeof r==='string'?r:'Mission fehlgeschlagen');return}}
     for(const w of [...this.waits]){let r;try{r=w.fn(dt)}catch(e){this.waits.delete(w);w.rej(e);continue}if(this.dead)return;if(r){this.waits.delete(w);w.res(r)}}
-    if(this.subs.length&&!this.cine){this.subT-=dt;if(this.subT<=0){const l=this.subs.shift(),q=line(l),s=clamp(1.6+l[1].length*.055,2.4,7);this.subT=s+.25;this.G.ui.subtitle?this.G.ui.subtitle(q.who+': '+q.text,s):0;this._voice(q,s*.85)}}}
+    if(this.subs.length&&!this.cine){this.subT-=dt;if(this.subT<=0){const l=this.subs.shift(),q=line(l),s=clamp(1.6+l[1].length*.055,2.4,7);this.subT=s+.25;this.G.ui.subtitle?this.G.ui.subtitle(q.who+': '+q.text,s):0;this.G.audio?.line?.(q,{secs:s*.9});this._voice(q,s*.85)}}}
   /** The actor who speaks a line moves the mouth and shows the mood of it. */
   _voice(q,sec){const a=q.id==='mika'?this.G.player:this.named['npc_'+q.id]||this.talkW&&this.talkW._cast===q.id&&this.talkW||null,f=a&&a.model&&a.model.face;if(!f)return;f.mood(q.mood||moodOf(q.text),.8,sec+.6);f.say(q.text,sec)}
   /* ---------- phases, checkpoints ---------- */

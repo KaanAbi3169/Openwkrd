@@ -36,7 +36,7 @@ export default function create(G){
   const isBike=v=>/^bike/.test(v.model);
   const gy=(x,z)=>G.collision.groundAt(x,z);
   const free=(x,z,r,ign)=>{for(const o of G.vehicles.list)if(o!==ign&&(o.pos.x-x)**2+(o.pos.z-z)**2<(r+o.hz)**2)return false;return true};
-  const honk=(c,p=1)=>{if(hornGap>0||c.hornT>0||Math.random()>p)return;hornGap=.5;c.hornT=2.5+Math.random()*3;const v=c.v;try{v.honk?v.honk():G.audio.play('horn',{pos:v.pos,vol:.6,rate:.9+Math.random()*.25})}catch{}};
+  const honk=(c,p=1,mood)=>{if(hornGap>0||c.hornT>0||Math.random()>p)return;hornGap=.5;c.hornT=2.5+Math.random()*3;const v=c.v;try{if(G.audio?.honk)G.audio.honk(v,mood||(c.temper>.75?'angry':c.temper>.45?'annoyed':Math.random()<.5?'tap':'double'));else v.honk?.()}catch{}};
 
   /* ---------- lifecycle ---------- */
   const isMine=v=>v&&v._tr;
@@ -146,7 +146,7 @@ export default function create(G){
     // blocked handling
     const moving=c.spd>.7;if(moving||c.wait||c.halt>0||c.yield||c.stopGap<c.gap&&c.held<14)c.block=Math.max(0,c.block-dt*(moving?2:.0));else c.block+=dt;
     if(c.held>14)c.block+=dt;
-    if(c.obs&&c.gap<9){const o=c.obs,pl=o===G.player||o===G.player.vehicle;if(pl&&c.spd>5&&c.gap<c.spd*.7)honk(c,.9);if(c.block>(pl?1.2:3.5))honk(c,pl?.5:.22);if(pl&&c.block>3&&c.temper>.4)c.temper=Math.min(1,c.temper+dt*.04)}
+    if(c.obs&&c.gap<9){const o=c.obs,pl=o===G.player||o===G.player.vehicle;if(pl&&c.spd>5&&c.gap<c.spd*.7)honk(c,.9,'panic');if(c.block>(pl?1.2:3.5))honk(c,pl?.5:.22,c.block>7?'angry':undefined);if(pl&&c.block>3&&c.temper>.4)c.temper=Math.min(1,c.temper+dt*.04)}
     if(c.block>2.2&&c.obs&&!c.pass&&!c.m){const oc=c.obs._tr,queue=oc&&oc.mode==='rail'&&(oc.wait||oc.held>0||oc.block<6);if(!queue&&(c.obsKind===1||c.block>4||c.obs.dead||c.obs.downUntil>G.time))tryPass(c)}
     if(c.block>5&&c.temper>.93&&c.obs&&(c.obs===G.player.vehicle||c.obs===G.player)&&near2(c,18)&&!c.raged){c.raged=true;leave(c,Math.random()<.5?'fight':'complain',G.player);return}
     if(c.block>8.5+(c.id%5)&&!c.m&&c.mode==='rail'&&startU(c)){return}
@@ -217,7 +217,7 @@ export default function create(G){
   // what happens after the first shock
   function aftermath(c){const pl=c.hitBy===G.player;c.why='recover';if(c.v.wrecked||c.v.health<=0){leave(c,'flee',null);return}if(c.panic>0)return;
     if(!c.hasDriver)return release(c);const r=Math.random();
-    if(pl&&c.temper>.86&&r<.5){c.why='ram';c.dynT=0;c.calm=0;honk(c);return}
+    if(pl&&c.temper>.86&&r<.5){c.why='ram';c.dynT=0;c.calm=0;honk(c,1,'furious');return}
     if(c.hard>5&&r<(pl?.75:.4)&&near2(c,60))leave(c,pl&&c.temper>.55?'fight':'complain',pl?G.player:null,true)}
   // driver gets out; the car stays as an obstacle. He returns to it after complaining (peds calls T.reboard)
   function leave(c,state,target,wait){const a=exitDriver(c,state,target);if(!a){release(c);return}if(state==='flee')T.stats.abandoned++;forget(c);const v=c.v;v.kinematic=false;v._tr=null;zero(v);c.outT=G.time;loose.push({v,t:0,c:state==='flee'?null:c,a});return a}
@@ -225,11 +225,11 @@ export default function create(G){
 
   /* ---------- reactions ---------- */
   function shock(c,other,imp,actor){const v=c.v;c.hits++;const byP=other&&other===G.player.vehicle||actor===G.player;c.hitBy=byP?G.player:null;c.hard=imp;c.calm=c.mode==='dyn'?Math.max(c.calm,c.dynT+.6):1.1+Math.random();c.slow=2;
-    if(byP)c.temper=Math.min(1,c.temper+.12);if(c.mode!=='dyn'){c.mode='rail';toDyn(c,'hit')}honk(c,.6)}
+    if(byP)c.temper=Math.min(1,c.temper+.12);if(c.mode!=='dyn'){c.mode='rail';toDyn(c,'hit')}honk(c,.6,'angry')}
   // the physics module moved the car away from where the rail put it => it was hit
   const shoved=c=>{const v=c.v;return (v.pos.x-c.wx)**2+(v.pos.z-c.wz)**2>.05||Math.abs(wrap(v.yaw-c.wyaw))>.12};
   T.panic=(pos,r=40,source)=>{for(let i=cars.length-1;i>=0;i--){const c=cars[i],v=c.v,d=Math.hypot(v.pos.x-pos.x,v.pos.z-pos.z);if(d>r||!c.hasDriver||c.siren)continue;const first=!c.panic;c.panic=Math.max(c.panic,7+Math.random()*7);c.haltAt=-1;c.halt=0;c.yield=false;if(!first)continue;
-      const front=(pos.x-v.pos.x)*Math.sin(v.yaw)+(pos.z-v.pos.z)*Math.cos(v.yaw)>0;honk(c,.4);if(c.mode!=='rail')continue;
+      const front=(pos.x-v.pos.x)*Math.sin(v.yaw)+(pos.z-v.pos.z)*Math.cos(v.yaw)>0;honk(c,.4,'panic');if(c.mode!=='rail')continue;
       if(d<16&&c.temper>.9&&source===G.player){c.calm=0;toDyn(c,'ram')}
       else if(d<20&&c.spd<2&&(c.gap<4||Math.random()<.35))leave(c,'flee',source||null);
       else if(front&&d<32&&!c.m&&c.res<0)startU(c)}};

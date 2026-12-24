@@ -39,8 +39,8 @@ export default function create(G){
     const view=(yaw,pitch,dist,y=.7)=>{cam.yaw=yaw+spin;cam.pitch=pitch;cam.dist=dist;cam.t.y=y;cam.idle=0};
     /** pay → animation → keep */
     async function install(patch,cost,why,mode){if(cost>0&&!P.pay(cost,'Tuning'))return false;P.busy=true;const hz=w?.hz||2.2,hx=w?.hx||1;const at=(lx,ly,lz)=>{const c=Math.cos(spin),s=Math.sin(spin);return[O.x+lx*c+lz*s,ly,O.z-lx*s+lz*c]};const wait=t=>new Promise(r=>G.manual?r():setTimeout(r,t*1000));
-      try{if(mode==='paint'){for(let i=0;i<3;i++){burst.fire(...at(hx*(i%2?1.2:-1.2),.8,(i-1)*hz*.7),{mist:true,color:patch.paint||cur.paint,spread:1.8,n:22});safe(()=>G.audio.play('swing',{rate:.5,vol:.5}));await wait(.24)}}
-        else{const under=mode==='wheel'||mode==='under';if(under)liftTo=.55;await wait(under?.35:.05);for(let i=0;i<4;i++){burst.fire(...(under?at((i%2?1:-1)*hx*.95,.35+lift,(i<2?1:-1)*hz*.6):mode==='rear'?at((i%2?1:-1)*.5,.9,-hz*.92):at((i%2?1:-1)*.35,.85,hz*.8)),{n:17});safe(()=>G.audio.play(i%2?'pickup':'punch',{rate:1.6,vol:.5}));await wait(.18)}liftTo=0}}finally{P.busy=false}
+      try{if(mode==='paint'){for(let i=0;i<3;i++){burst.fire(...at(hx*(i%2?1.2:-1.2),.8,(i-1)*hz*.7),{mist:true,color:patch.paint||cur.paint,spread:1.8,n:22});safe(()=>G.audio.play('spray',{vol:.8}));await wait(.24)}}
+        else{const under=mode==='wheel'||mode==='under';if(under)liftTo=.55;await wait(under?.35:.05);for(let i=0;i<4;i++){burst.fire(...(under?at((i%2?1:-1)*hx*.95,.35+lift,(i<2?1:-1)*hz*.6):mode==='rear'?at((i%2?1:-1)*.5,.9,-hz*.92):at((i%2?1:-1)*.35,.85,hz*.8)),{n:17});safe(()=>G.audio.play(i%2?'ratchet':'cr_tick',{vol:.7}));await wait(.18)}liftTo=0}}finally{P.busy=false}
       Object.assign(cur,patch);for(const k in cur)if(cur[k]==null)delete cur[k];apply(v,cur);queue({...cur});P.note(why||'Eingebaut.','ok');G.bus.emit('carTuned',{vehicle:v,patch});return true}
     const full=()=>P.ext(P.stats(statBars(v.model,cur,cur)));
     // option list: opts [{id,label,sub,patch,price,sw}]

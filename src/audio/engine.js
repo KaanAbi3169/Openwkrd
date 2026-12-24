@@ -11,7 +11,9 @@ export function createEngine(G){
   const unknown=n=>{if(n&&!warned.has(n)){warned.add(n);console.info('[audio] unknown sound',n)}};
   /* ---------- sample cache: entries exist from the first request on; ent.b appears when the forge is done ---------- */
   const stereo=r=>r.loop&&r.amb&&r.n>1||r.pair;
-  const toBuffer=(r,parts)=>{const d=parts[0].data,wide=!parts[1]&&r.st,ch=parts[1]||wide?2:1,b=new AudioBuffer({length:d.length,numberOfChannels:ch,sampleRate:parts[0].sr});b.copyToChannel(d,0);
+  /** a convolver only takes responses at the rate of the context; the gain is corrected for the larger number of samples */
+  const toRate=({data:d,sr},R)=>{const k=sr/R,n=Math.floor((d.length-1)/k),o=new Float32Array(n);for(let i=0;i<n;i++){const x=i*k,j=x|0,f=x-j;o[i]=(d[j]*(1-f)+d[j+1]*f)*k}return{data:o,sr:R}};
+  const toBuffer=(r,parts)=>{if(r.ir&&E.ctx&&parts[0].sr!==E.ctx.sampleRate)parts=parts.map(p=>toRate(p,E.ctx.sampleRate));const d=parts[0].data,wide=!parts[1]&&r.st,ch=parts[1]||wide?2:1,b=new AudioBuffer({length:d.length,numberOfChannels:ch,sampleRate:parts[0].sr});b.copyToChannel(d,0);
     if(parts[1])b.copyToChannel(parts[1].data.length===d.length?parts[1].data:parts[1].data.subarray(0,d.length),1);
     else if(wide){const o=Float32Array.from(d);for(const ms of [5.3,8.9]){const n=Math.round(ms*b.sampleRate/1000),k=.5;const z=new Float32Array(n);let p=0;for(let i=0;i<o.length;i++){const y=z[p]-k*o[i];z[p]=o[i]+k*y;o[i]=y;p=p+1===n?0:p+1}}b.copyToChannel(o,1)}   // all-pass chain: same spectrum, other phase = width
     return b};
@@ -25,7 +27,7 @@ export function createEngine(G){
   E.want=(names,variants=1)=>{for(const n0 of names){const n=resolve(n0);if(!n)continue;for(let v=0;v<Math.min(variants,RECIPES[n].n);v++)entry(n,v)}};
   E.known=n=>!!resolve(n);E.has=resolve;E.isReady=n=>{const r=resolve(n);return!!(r&&bank.get(r+'#0')?.b)};
   /* what is needed first; then short sounds in the background, long beds and engines only on request */
-  const FIRST=['ui_tap','ui_back','ui_open','ui_buy','ui_error','ir_street','ir_open','city','st_asphalt','st_stone','sh_sneaker','cloth','jump','land','door_car','door_car_open','punch','swing','pistol','casing','door_open','door_close','pickup','cash','cr_tick','cr_dent','cr_crunch','glass','glass_s','cr_debris','skid','wind','roll_asphalt','horn_sedan','wanted','explosion','cr_heavy','cr_plastic','radio_tune'];
+  const FIRST=['ui_tap','ui_back','ui_open','ui_buy','ui_error','city','st_asphalt','st_stone','sh_sneaker','cloth','jump','land','door_car','door_car_open','punch','swing','pistol','casing','door_open','door_close','pickup','cash','cr_tick','cr_dent','cr_crunch','glass','glass_s','cr_debris','skid','wind','roll_asphalt','horn_sedan','wanted','explosion','cr_heavy','cr_plastic','radio_tune'];
   const rest=Object.keys(RECIPES).filter(n=>!FIRST.includes(n)&&!RECIPES[n].loop&&!/^(horn_|ir_|start_|plane|train|subway|thunder|gun_far|explosion_far)/.test(n));
   const lazy=[...FIRST.map(n=>[n,0]),...['st_asphalt','st_stone','punch','cr_dent','cr_tick','casing','pistol','cloth'].flatMap(n=>[1,2,3].map(v=>[n,v])),...rest.map(n=>[n,0])];
   Object.defineProperty(E,'pending',{get:()=>lazy.length+forge.pending()});
@@ -49,7 +51,7 @@ export function createEngine(G){
     for(let i=0;i<LIMITS.voices;i++){const lp=bq('lowpass',18000,.4),gn=g(0),p=c.createStereoPanner(),s=g(0);lp.connect(gn).connect(p);p.connect(s);s.connect(E.envIn);E.voices.push({i,lp,g:gn,p,s,src:null,ent:null,until:0,score:0,bus:null,loop:null,token:0,grp:'',free:0})}
     E.ready=true;const e=E.env;E.env='';E.setEnv(e,E.wet||.2);return c};
   /** surroundings: street|open|forest|tunnel|room|hall, wet 0..1 */
-  E.setEnv=(name,wet)=>{E.wet=wet;if(!E.ready||name===E.env)return;const n='ir_'+name;if(!RECIPES[n])return;RECIPES[n].pair=1;const e=entry(n,0,true);if(!e.b)return;E.env=name;const t=now(),a=E.rooms[E.roomI],b=E.rooms[E.roomI=1-E.roomI];if(b.on)E.envIn.disconnect(b.v);b.v.buffer=e.b;E.envIn.connect(b.v);b.on=true;b.o.gain.cancelScheduledValues(t);b.o.gain.setTargetAtTime(1,t,.12);a.o.gain.cancelScheduledValues(t);a.o.gain.setTargetAtTime(0,t,.12);a.off=t+1.5};
+  E.setEnv=(name,wet)=>{E.wet=wet;if(!E.ready||name===E.env)return;const n='ir_'+name;if(!RECIPES[n])return;const q=RECIPES[n];q.pair=q.ir=1;const e=entry(n,0,true);if(!e.b||e.b.sampleRate!==E.ctx.sampleRate)return;E.env=name;const t=now(),a=E.rooms[E.roomI],b=E.rooms[E.roomI=1-E.roomI];if(b.on)E.envIn.disconnect(b.v);b.v.buffer=e.b;E.envIn.connect(b.v);b.on=true;b.o.gain.cancelScheduledValues(t);b.o.gain.setTargetAtTime(1,t,.12);a.o.gain.cancelScheduledValues(t);a.o.gain.setTargetAtTime(0,t,.12);a.off=t+1.5};
   const route=(v,bus)=>{if(v.bus===bus)return;v.p.disconnect();v.p.connect(bus);v.p.connect(v.s);v.bus=bus};
   /* ---------- space ---------- */
   const S={g:1,pan:0,lp:18000,d:0};const far=r=>r.far||(r.ref||6)*11;

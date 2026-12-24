@@ -4,24 +4,24 @@ const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,rnd=(a,b)=>a+Math.random()*(b-a);
 export const PLACES={
   downtown:{city:1,birds:.08,env:'street',wet:.5,life:.24,ev:{taxi:3,sirene:.8,ubahn:.8}},
   neon:{city:1,env:'street',wet:.55,life:.4,night:1,ev:{taxi:3,sirene:1,ubahn:.8}},
-  altstadt:{city:.62,birds:.2,env:'street',wet:.6,life:.24,ev:{taxi:1,sirene:.5,dose:.3}},
+  altstadt:{city:.62,birds:.2,env:'street',wet:.6,life:.24,ev:{kraehe:.3,taxi:1,sirene:.5,dose:.3}},
   gosse:{city:.72,birds:.08,env:'street',wet:.5,life:.08,ev:{taxi:1.4,sirene:1.1,hund:1.2,dose:.9,schuss:.35,ubahn:.5}},
   hafen:{city:.42,harbour:1,industry:.35,env:'open',wet:.35,ev:{kran:1.3,hund:.7,schiff:.8,taxi:.4}},
   suedpier:{city:.42,harbour:.9,birds:.1,env:'open',wet:.25,life:.12,ev:{schiff:.8,taxi:.5}},
-  gartenstadt:{city:.3,leaf:.6,birds:.75,insects:.8,env:'open',wet:.22,ev:{hund:1,taxi:.3}},
+  gartenstadt:{city:.3,leaf:.6,birds:.75,insects:.8,env:'open',wet:.22,ev:{kraehe:.4,hund:1,taxi:.3}},
   strand:{city:.26,breeze:.7,birds:.08,insects:.35,env:'open',wet:.15,life:.3,ev:{}},
-  sonnenberg:{city:.1,leaf:.9,breeze:.5,birds:.9,insects:1,env:'open',wet:.22,ev:{hund:.5,eule:.6}},
-  industry:{city:.35,industry:1,env:'street',wet:.42,ev:{kran:1.4,zug:.5,hund:.4,taxi:.3}},
-  forest:{city:.04,leaf:1,birds:1,insects:.9,env:'forest',wet:.45,ev:{eule:1,flugzeug:.15}},
-  airport:{city:.3,airport:1,breeze:.5,env:'open',wet:.3,ev:{flugzeug:1.6}},
+  sonnenberg:{city:.1,leaf:.9,breeze:.5,birds:.9,insects:1,env:'open',wet:.22,ev:{kraehe:.5,hund:.5,eule:.6}},
+  industry:{city:.35,industry:1,env:'street',wet:.42,ev:{kraehe:.3,kran:1.4,zug:.5,hund:.4,taxi:.3}},
+  forest:{city:.04,leaf:1,birds:1,insects:.9,env:'forest',wet:.45,ev:{kraehe:1,eule:1,flugzeug:.15}},
+  airport:{city:.3,airport:1,breeze:.5,env:'open',wet:.3,ev:{kraehe:.5,flugzeug:1.6}},
   coast:{city:.05,breeze:1,insects:.5,env:'open',wet:.15,ev:{schiff:.5}},
-  farmland:{city:.05,farm:1,breeze:.8,leaf:.35,birds:.6,insects:1,env:'open',wet:.15,ev:{kuh:1,hund:.4,eule:.4,flugzeug:.2,zug:.25}},
-  mountain:{city:.02,breeze:1,leaf:.4,birds:.3,insects:.3,env:'open',wet:.4,ev:{flugzeug:.2}}};
+  farmland:{city:.05,farm:1,breeze:.8,leaf:.35,birds:.6,insects:1,env:'open',wet:.15,ev:{kraehe:1.3,kuh:1,hund:.4,eule:.4,flugzeug:.2,zug:.25}},
+  mountain:{city:.02,breeze:1,leaf:.4,birds:.3,insects:.3,env:'open',wet:.4,ev:{kraehe:.8,flugzeug:.2}}};
 /** unknown ids of new regions: by words in the name */
 const WORDS=[[/indust|fabrik|werk|refin|raffin/,'industry'],[/forest|wald|wood/,'forest'],[/air|flug/,'airport'],[/coast|küste|kueste|cliff|bucht|beach/,'coast'],[/farm|feld|land|acker|dorf|village/,'farmland'],[/mount|berg|fels|desert/,'mountain'],[/port|dock|harbo/,'hafen']];
 const memo={};export const placeOf=d=>PLACES[d]||(memo[d]??=PLACES[(WORDS.find(([re])=>re.test(String(d||'').toLowerCase()))||[0,'downtown'])[1]]);
 const LIVELY={club:.9,bar:.8,casino:.8,casino_small:.6,restaurant:.75,cafe:.5,burger:.6,hotel:.25,cardealer:.12,bank:.25,hospital:.18,police:.18,clothing:.15},BIG=/bank|casino|warehouse|club|hospital|police|cardealer|garage|church|museum|hall/;
-const EV={taxi:[40,120],hund:[25,75],dose:[9,24],schuss:[230,420],kran:[45,130],eule:[18,55],kuh:[40,110],zug:[120,320]};
+const EV={taxi:[40,120],hund:[25,75],dose:[9,24],schuss:[230,420],kran:[45,130],eule:[18,55],kuh:[40,110],kraehe:[18,70],zug:[120,320]};
 export function createAmbience(G,E,M,H){
   const own={},T={},tgt={},A={place:'',tgt,noise:0,env:'open',d:'downtown'};let tScan=0,ps={x:0,y:0,z:0},water=null,surf=false,wd=1e9,sq=null,sqd=1e9,clubs=null,club=null,lp=0,under=false;
   const loop=(k,name=k)=>own[k]||(own[k]=E.loop(name,{vol:0},'amb'));
@@ -58,11 +58,11 @@ export function createAmbience(G,E,M,H){
     const k=1-Math.exp(-dt*1.6);for(const n in tgt){if(!tgt[n]&&!own[n])continue;const l=loop(n);l.vol+=(tgt[n]-l.vol)*k;if(l.vol<.004&&tgt[n]===0)l.vol=0}
     // ambience colour: muffled indoors, slightly closed in a car
     const f=I?650:car&&!open?3800:18000;if(E.ready&&f!==lp){lp=f;E.ambLp.frequency.setTargetAtTime(f,E.ctx.currentTime,.12);E.ambG.gain.setTargetAtTime(I?.8:car?.75:1,E.ctx.currentTime,.12)}};
-  function events(dt,Q,{car,night,day,rain,deep}){const L=E.L,e=Q.ev||{},quiet=car?.6:1,go=n=>{const r=(e[n]||0)*(n==='hund'||n==='schuss'||n==='eule'?night>.4?1.4:n==='hund'?.35:0:n==='taxi'?deep*(rain>.5?.7:1):n==='kuh'?day:1);return r>0&&every(n,38/r,95/r,dt)};
+  function events(dt,Q,{car,night,day,rain,deep}){const L=E.L,e=Q.ev||{},quiet=car?.6:1,go=n=>{const r=(e[n]||0)*(n==='hund'||n==='schuss'||n==='eule'?night>.4?1.4:n==='hund'?.35:0:n==='taxi'?deep*(rain>.5?.7:1):n==='kuh'||n==='kraehe'?day:1);return r>0&&every(n,38/r,95/r,dt)};
     if(go('taxi'))H.far(at(...EV.taxi),quiet);if(go('sirene'))E.play('siren_far',{vol:quiet*rnd(.6,1),rate:rnd(.94,1.05),dur:rnd(6,13)});
     if(!car&&A.park>4&&go('ubahn'))E.play('subway',{vol:.8});if(go('hund'))E.play('dog',{pos:at(...EV.hund,0),vol:.9,rate:rnd(.85,1.2)});if(!car&&go('dose'))E.play('can',{pos:at(...EV.dose,0),vol:.8});
     if(go('schuss'))for(let i=0,n=2+Math.random()*4|0,p={...at(...EV.schuss,0)};i<n;i++)E.play('gun_far',{pos:p,delay:i*rnd(.18,.4),vol:.8});if(go('kran'))E.play('crane',{pos:at(...EV.kran,14),vol:.9,rate:rnd(.9,1.1)});
-    if(go('eule'))E.play('owl',{pos:at(...EV.eule,7),vol:.9,rate:rnd(.94,1.05)});if(go('kuh'))E.play('cow',{pos:at(...EV.kuh,0),vol:.9,rate:rnd(.88,1.1)});if(go('flugzeug'))E.play('plane',{vol:quiet*rnd(.7,1),rate:rnd(.9,1.05)});if(go('zug'))E.play('train',{pos:at(...EV.zug,0),vol:.9});
+    if(go('kraehe'))E.play('crow',{pos:at(...EV.kraehe,9),vol:quiet,rate:rnd(.92,1.08)});if(go('eule'))E.play('owl',{pos:at(...EV.eule,7),vol:.9,rate:rnd(.94,1.05)});if(go('kuh'))E.play('cow',{pos:at(...EV.kuh,0),vol:.9,rate:rnd(.88,1.1)});if(go('flugzeug'))E.play('plane',{vol:quiet*rnd(.7,1),rate:rnd(.9,1.05)});if(go('zug'))E.play('train',{pos:at(...EV.zug,0),vol:.9});
     if(water&&wd<95&&day>.3&&rain<.6&&every('moewe',surf?5:9,surf?17:30,dt)){at(15,60,14);ps.x+=(water.x-L.x)*.5;ps.z+=(water.z-L.z)*.5;E.play('gull',{pos:ps,vol:quiet,rate:rnd(.9,1.12)})}
     if(water&&every('schiff',50,140,dt)){const q=200/Math.max(20,wd);ps.x=L.x+(water.x-L.x)*q;ps.z=L.z+(water.z-L.z)*q;ps.y=0;E.play('ship_horn',{pos:ps,vol:1,rate:rnd(.92,1.08)})}}
   A.own=own;for(const n of ['city','birds','crickets','waves','river','crowd','screens','club_thump','rain','rain_roof','hum'])tgt[n]=0;return A}

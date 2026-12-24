@@ -2,7 +2,7 @@
 // through the echo bus of the mixer. Far shots are own recipes: the crack is gone, the street rolls. Self-contained factory (see forge.js).
 export function gunKit(def){
   /** muzzle blast. p: body Hz, dec s, crack 0..1, gas s, tail s */
-  function blast(D,R,{f=150,f1=60,dec=.03,crack=1,gas=.05,gasHz=1600,tail=.18,tg=.3,dur=.7,drive=4,mid=1}={}){const {SR}=D,b=D.buf(dur);
+  function blast(D,R,{f=150,f1=60,dec=.03,crack=1,gas=.05,gasHz=1600,tail=.18,tg=.3,dur=.7,drive=4,mid=1,air=null}={}){const {SR}=D,b=D.buf(dur);
     // Friedlander-like pressure pulse: positive spike, longer suction phase
     const td=.0003+.03/f*.12;for(let i=0;i<.02*SR;i++){const t=i/SR;b[i]+=2.6*crack*(1-t/td)*Math.exp(-t/td*.9)}
     // gas: broadband, torn by turbulence (random gain every ms), bright first, then a rough breath
@@ -12,20 +12,22 @@ export function gunKit(def){
     // ground and nearest walls: a few dull copies, then the smoke-soft tail
     const wet=b.slice(0,Math.floor(.07*SR));D.filt(wet,'lp',3400,.6);for(const [t,g] of [[.0061,.5],[.0117,.36],[.0201,.3],[.0333,.22],[.0521,.15]])D.add(b,wet,t*(1+.25*R()),g);
     D.add(b,tb(tail,3200,520,tail*.7,.005),.005,tg*1.5);
-    D.norm(b,1);D.sat(b,drive);return b}
+    D.norm(b,1);D.sat(b,drive);return air?wash(D,R,b,air):b}
+  /** open-air tail: after a short gap a dense wash that gets darker while it fades. Without it a shot reads as a knock on a door */
+  const wash=(D,R,b,{g=.32,dec=.25,lp=3400,dur=.9,gap=.012}={})=>{const {SR}=D,n=Math.round(dur*SR),o=new Float32Array(Math.max(n,b.length));o.set(b);const k=Math.round(gap*SR),x=D.noise(dur-gap,R),w=D.drift(R,.013);let z=0,m=1e-9;for(let i=0;i<x.length;i++){const t=i/SR;z+=(x[i]-z)*(1-Math.exp(-6.283*(lp*Math.exp(-t/(dec*1.6))+260)/SR));x[i]=z*Math.exp(-t/dec)*(1-Math.exp(-t/.006))*(1+.7*w(t));const a=Math.abs(x[i]);if(a>m)m=a}for(let i=0;i<x.length&&i+k<o.length;i++)o[i+k]+=x[i]/m*g;return o};
   /** steel action parts: short bright clicks */
   const act=(D,R,b,t,g,hz=1)=>{D.modes(b,t,[[R.r(1750,2100)*hz,.007,.6],[R.r(3100,3700)*hz,.005,.55],[R.r(5200,6100)*hz,.0035,.4],[R.r(780,900)*hz,.008,.4]],g);D.add(b,D.burst(R,{dur:.02,dec:.0025,type:'bp',f0:3200*hz,q:.7}),t,g*.8)};
   const G=(n,lufs,make,o={})=>def(n,{n:4,max:5,pr:7,ref:26,lufs,sr:32000,win:.05,gun:1,echo:.5,duck:.12,...o},make);
-  G('pistol',-9,(D,R)=>{const b=blast(D,R,{f:R.r(215,240),f1:82,dec:.02,gas:.02,gasHz:2100,tail:.09,tg:.22,dur:.55,drive:3.6});act(D,R,b,.028+R()*.004,.16);act(D,R,b,.052+R()*.006,.13,.8);return b});
-  G('pistol2',-7.5,(D,R)=>{const b=blast(D,R,{f:R.r(175,195),f1:66,dec:.028,gas:.026,gasHz:1750,tail:.12,tg:.26,dur:.65,drive:4.2});act(D,R,b,.034,.16,.85);act(D,R,b,.063,.14,.7);return b});
-  G('revolver',-6,(D,R)=>blast(D,R,{f:R.r(150,165),f1:54,dec:.036,crack:1.25,gas:.034,gasHz:1900,tail:.16,tg:.32,dur:.85,drive:4.8}));
-  G('smg',-10.5,(D,R)=>{const b=blast(D,R,{f:R.r(235,265),f1:98,dec:.015,gas:.014,gasHz:2300,tail:.05,tg:.16,dur:.32,drive:3.4});act(D,R,b,.022,.2,.9);act(D,R,b,.046+R()*.004,.2,.7);return b},{max:6});
-  G('smg2',-10,(D,R)=>{const b=blast(D,R,{f:R.r(255,290),f1:110,dec:.013,gas:.012,gasHz:2800,tail:.045,tg:.14,dur:.28,drive:3.8,crack:1.15});act(D,R,b,.018,.24,1.15);act(D,R,b,.036+R()*.003,.2,.95);return b},{max:6});
-  G('rifle',-7,(D,R)=>{const b=blast(D,R,{f:R.r(165,185),f1:62,dec:.026,crack:1.35,gas:.026,gasHz:2500,tail:.13,tg:.3,dur:.6,drive:5});act(D,R,b,.03,.13,.9);act(D,R,b,.058,.12,.7);return b},{max:6});
-  G('rifle2',-6.5,(D,R)=>{const b=blast(D,R,{f:R.r(140,155),f1:52,dec:.032,crack:1.25,gas:.03,gasHz:1900,tail:.15,tg:.32,dur:.7,drive:5});act(D,R,b,.036,.18,.65);act(D,R,b,.07,.16,.55);return b},{max:6});
-  G('shotgun',-5.5,(D,R)=>blast(D,R,{f:R.r(118,130),f1:42,dec:.05,crack:1,gas:.05,gasHz:1250,tail:.2,tg:.42,dur:1,drive:5,mid:1.3}));
-  G('sawed',-5,(D,R)=>blast(D,R,{f:R.r(105,120),f1:38,dec:.058,crack:1.1,gas:.062,gasHz:1500,tail:.24,tg:.5,dur:1.1,drive:5.8,mid:1.4}));
-  G('sniper',-4.5,function*(D,R){const b=blast(D,R,{f:R.r(120,132),f1:40,dec:.05,crack:1.5,gas:.04,gasHz:2200,tail:.3,tg:.42,dur:1.6,drive:5.8});yield;const e=b.slice(0,Math.floor(.25*D.SR));D.filt(e,'lp',1300,.6);D.add(b,e,.21,.2);D.add(b,e,.37,.12);return b});
+  G('pistol',-9,(D,R)=>{const b=blast(D,R,{f:R.r(215,240),f1:82,dec:.02,crack:1.6,gas:.03,gasHz:4200,mid:1.6,tail:.09,tg:.22,dur:.5,drive:4,air:{g:.4,dec:.25,dur:.95}});act(D,R,b,.028+R()*.004,.16);act(D,R,b,.052+R()*.006,.13,.8);return b});
+  G('pistol2',-7.5,(D,R)=>{const b=blast(D,R,{f:R.r(175,195),f1:66,dec:.028,crack:1.5,gas:.036,gasHz:3400,mid:1.6,tail:.12,tg:.26,dur:.6,drive:4.6,air:{g:.42,dec:.29,lp:3000,dur:1.05}});act(D,R,b,.034,.16,.85);act(D,R,b,.063,.14,.7);return b});
+  G('revolver',-6,(D,R)=>blast(D,R,{f:R.r(150,165),f1:54,dec:.036,crack:1.6,gas:.045,gasHz:3300,mid:1.6,tail:.16,tg:.32,dur:.8,drive:5.4,air:{g:.45,dec:.36,lp:2800,dur:1.3}}));
+  G('smg',-10.5,(D,R)=>{const b=blast(D,R,{f:R.r(235,265),f1:98,dec:.015,crack:1.5,gas:.022,gasHz:3900,mid:1.5,tail:.05,tg:.16,dur:.32,drive:4,air:{g:.3,dec:.14,lp:3600,dur:.55}});act(D,R,b,.022,.2,.9);act(D,R,b,.046+R()*.004,.2,.7);return b},{max:6});
+  G('smg2',-10,(D,R)=>{const b=blast(D,R,{f:R.r(255,290),f1:110,dec:.013,gas:.019,gasHz:4600,mid:1.5,tail:.045,tg:.14,dur:.28,drive:4.2,crack:1.7,air:{g:.28,dec:.12,lp:4200,dur:.5}});act(D,R,b,.018,.24,1.15);act(D,R,b,.036+R()*.003,.2,.95);return b},{max:6});
+  G('rifle',-7,(D,R)=>{const b=blast(D,R,{f:R.r(165,185),f1:62,dec:.026,crack:1.9,gas:.034,gasHz:4300,mid:1.6,tail:.13,tg:.3,dur:.6,drive:5.5,air:{g:.4,dec:.27,lp:3800,dur:.95}});act(D,R,b,.03,.13,.9);act(D,R,b,.058,.12,.7);return b},{max:6});
+  G('rifle2',-6.5,(D,R)=>{const b=blast(D,R,{f:R.r(140,155),f1:52,dec:.032,crack:1.6,gas:.04,gasHz:3100,mid:1.6,tail:.15,tg:.32,dur:.7,drive:5.6,air:{g:.42,dec:.31,lp:2900,dur:1.05}});act(D,R,b,.036,.18,.65);act(D,R,b,.07,.16,.55);return b},{max:6});
+  G('shotgun',-5.5,(D,R)=>blast(D,R,{f:R.r(118,130),f1:42,dec:.05,crack:1.1,gas:.066,gasHz:2100,tail:.2,tg:.42,dur:1,drive:5.6,mid:1.7,air:{g:.42,dec:.42,lp:2300,dur:1.5}}));
+  G('sawed',-5,(D,R)=>blast(D,R,{f:R.r(105,120),f1:38,dec:.058,crack:1.3,gas:.085,gasHz:2600,tail:.24,tg:.5,dur:1.1,drive:6.4,mid:1.8,air:{g:.5,dec:.46,lp:2700,dur:1.6}}));
+  G('sniper',-4.5,function*(D,R){const b=blast(D,R,{f:R.r(120,132),f1:40,dec:.05,crack:2.2,gas:.046,gasHz:3900,mid:1.5,tail:.3,tg:.42,dur:1.6,drive:6.2,air:{g:.45,dec:.6,lp:2500,dur:2.1}});yield;const e=b.slice(0,Math.floor(.25*D.SR));D.filt(e,'lp',1300,.6);D.add(b,e,.21,.2);D.add(b,e,.37,.12);return b});
   G('pump',-22,(D,R)=>{const b=D.buf(.5);for(const [t,g] of [[.01,1],[.19,1.15]]){const s=D.noise(.09,R);D.filt(s,'bp',1500,.8);D.gainFn(s,u=>Math.sin(Math.PI*u/.09)*.4);D.add(b,s,t,.6*g);act(D,R,b,t+.085,.8*g,.7);D.add(b,D.thump(.06,180,110,.01,.014),t+.085,.7*g)}return b},{n:2,ref:6,echo:0,pr:5,gun:0,duck:0});
   G('rocket',-9,(D,R)=>{const b=D.buf(1.9);D.add(b,blast(D,R,{f:120,f1:45,dec:.05,crack:.6,gas:.07,gasHz:900,tail:.2,dur:.8,drive:3}),0,1);const w=D.noise(1.8,R),q=D.drift(R,.01);D.filt(w,'bp',t=>2600*Math.exp(-t/.9)+500,.6);D.gainFn(w,t=>Math.min(1,t/.05)*Math.exp(-t/.5)*(1+.5*q(t)));D.add(b,w,.03,1.3);return D.sat(b,1.8)},{n:2,max:2});
   /* several hundred metres of streets between: no crack, a soft double pop that rolls away */

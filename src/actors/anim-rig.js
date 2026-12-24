@@ -105,8 +105,10 @@ export class Solver{
   /** legs: FK for the knee hint then two-bone IK to the foot target */
   legs(F){const D=this.D,P=this.P;for(let s=0;s<2;s++){const u=s?18:15,l=u+1,f=u+2,q=s?PR:PL;this.one(F,u);this.one(F,l);
       for(let k=0;k<4;k++)D[f*4+k]=F[f*4+k];const ax=P[u*3],ay=P[u*3+1],az=P[u*3+2],kx=P[l*3],ky=P[l*3+1],kz=P[l*3+2];
-      const tx=F[q],ty=F[q+1],tz=F[q+2];const dx=tx-ax,dy=ty-ay,dz=tz-az,dd=dx*dx+dy*dy+dz*dz||1;const t=((kx-ax)*dx+(ky-ay)*dy+(kz-az)*dz)/dd;
-      let px=kx-ax-dx*t,py=ky-ay-dy*t,pz=kz-az-dz*t;const pl=px*px+py*py+pz*pz;if(pl<.004){const w=1-pl/.004;qrot(T,28,D,0,0,0,.05*w);px+=T[28];py+=T[29];pz+=T[30]}
+      const tx=F[q],ty=F[q+1],tz=F[q+2];const dx=tx-ax,dy=ty-ay,dz=tz-az,dd=dx*dx+dy*dy+dz*dz||1;
+      // bend direction of the pose itself, carried over to where the foot really goes (shortest turn), so a foot far away from the pose never turns the knee round
+      const b=this.rig.b;qrot(T,28,D,l*4,b[f*3]-b[l*3],b[f*3+1]-b[l*3+1],b[f*3+2]-b[l*3+2]);const gx=kx+T[28]-ax,gy=ky+T[29]-ay,gz=kz+T[30]-az,gg=gx*gx+gy*gy+gz*gz||1,t=((kx-ax)*gx+(ky-ay)*gy+(kz-az)*gz)/gg;
+      let px=kx-ax-gx*t,py=ky-ay-gy*t,pz=kz-az-gz*t;{const m=1/Math.sqrt(gg*dd),c=(gx*dx+gy*dy+gz*dz)*m;if(c<.9999&&c>-.9){const vx=(gy*dz-gz*dy)*m,vy=(gz*dx-gx*dz)*m,vz=(gx*dy-gy*dx)*m,ux=vy*pz-vz*py,uy=vz*px-vx*pz,uz=vx*py-vy*px,h=1/(1+c);px+=ux+(vy*uz-vz*uy)*h;py+=uy+(vz*ux-vx*uz)*h;pz+=uz+(vx*uy-vy*ux)*h}}const pl=px*px+py*py+pz*pz;if(pl<.004){const w=1-pl/.004;qrot(T,28,D,0,0,0,.05*w);px+=T[28];py+=T[29];pz+=T[30]}
       if(this.pk){SC[0]=dx;SC[1]=dy;SC[2]=dz;SF[0]=px;SF[1]=py;SF[2]=pz;swivel(this.pk,s*3,SC,SF,s?-1:1,.12);px=SF[0];py=SF[1];pz=SF[2]}
       this.limb(u,tx,ty,tz,px,py,pz,this.rig.leg)}}
   /** two-bone IK: joints i,i+1 reach for (tx,ty,tz); writes end position P[i+2] (clamped) */

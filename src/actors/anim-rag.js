@@ -33,7 +33,7 @@ export class Ragdoll{
   push(x,y,z){if(!this.on||this.free)return;this.wake();const v=this.v;for(let i=0;i<N;i++){v[i*3]+=x;v[i*3+1]+=y;v[i*3+2]+=z}this.com()}
   wake(){if(this.on&&this.asleep&&!this.free){this.asleep=false;this.still=0;this.rest_=0;this.t=.6;this.damp=0;this.tone=Math.min(this.tone,.15)}}
   com(){const v=this.v,o=this.vel;o.x=(v[0]+v[3]+v[6]+v[9])/4;o.y=(v[1]+v[4]+v[7]+v[10])/4;o.z=(v[2]+v[5]+v[8]+v[11])/4;return o}
-  ground(env){const p=this.p,o=this.org,a=this.refresh++;for(let i=0;i<N;i++)if(this.t<.05||(a+i)%2===0){const k=i*3,y=env.floor(p[k]+o[0],p[k+2]+o[2],p[k+1]+o[1]+.24+Math.max(0,-this.v[k+1])*.04);this.fh[i]=y-o[1]}}
+  ground(env){const p=this.p,o=this.org,a=this.refresh++;for(let i=0;i<N;i++)if(this.t<.05||(a+i)%2===0){const k=i*3,h=p[k+1]+.24+Math.max(0,-this.v[k+1])*.04,y=env.floor(p[k]+o[0],p[k+2]+o[2],o[1]+(a>1&&h<this.fh[i]+.1?this.fh[i]+.1:h));this.fh[i]=y-o[1]}}
   walls(env){if(!env.wall)return;const p=this.p,o=this.org,v=this.v;for(const i of WALL){const k=i*3;HIT.x=p[k]+o[0];HIT.y=p[k+1]+o[1]-.05;HIT.z=p[k+2]+o[2];const x=HIT.x,z=HIT.z;if(env.wall(HIT,RAD[i],.1)){const dx=HIT.x-x,dz=HIT.z-z,l=Math.hypot(dx,dz);if(l>1e-5&&l<.6){p[k]+=dx;p[k+2]+=dz;const nx=dx/l,nz=dz/l,vn=v[k]*nx+v[k+2]*nz;if(vn<0){if(-vn>this.bumpW)this.bumpW=-vn;v[k]-=nx*vn*1.1;v[k+2]-=nz*vn*1.1;v[k]*=.8;v[k+2]*=.8}}}}}
   /** body axes: chest F forward, U up, L left; pelvis F2, U2, L2 */
   axes(){const p=this.p;U[0]=(p[6]+p[9])/2-p[39];U[1]=(p[7]+p[10])/2-p[40];U[2]=(p[8]+p[11])/2-p[41];L[0]=p[6]-p[9];L[1]=p[7]-p[10];L[2]=p[8]-p[11];norm(cross(F,L,U));norm(L);norm(U);
@@ -88,8 +88,8 @@ export class Ragdoll{
   car(c,h){const p=this.p,o=this.o,g=this.org,k0=this.k;for(let i=0;i<N;i++){const k=i*3,r=RAD[i]*k0,dx=p[k]+g[0]-c.x,dz=p[k+2]+g[2]-c.z,lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c,px=c.hx+r-Math.abs(lx);if(px<=0)continue;const pz=c.hz+r-Math.abs(lz);if(pz<=0)continue;const y=p[k+1]+g[1]-c.y;if(y+r<c.clear)continue;const top=c.top(lz/c.hz),py=top+r-y;if(py<=0)continue;
       let nx=0,ny=0,nz=0,d;const lead=Math.sign(lz)===Math.sign(c.v)||c.v===0?1:1.6;if(py<px*1.05&&py<pz*(1.25*lead)||y>top*.93){ny=1;d=py;const sl=c.slope(lz/c.hz);if(sl){nz=sl;const l=Math.hypot(1,sl);ny/=l;nz/=l;d*=ny}}else if(px<pz*lead*.9){nx=Math.sign(lx)||1;d=px}else{nz=Math.sign(lz)||1;d=pz}
       const wx=nx*c.c+nz*c.s,wz=-nx*c.s+nz*c.c;d=Math.min(d,.35);p[k]+=wx*d;p[k+1]+=ny*d;p[k+2]+=wz*d;
-      // sheet metal carries along a little: the relative slide loses speed
-      const fr=ny>.5?.05:.12;p[k]+=(c.vx*h-(p[k]-o[k])*1)*fr;p[k+2]+=(c.vz*h-(p[k+2]-o[k+2])*1)*fr;if(i<5)this.touch=1}}
+      // painted sheet metal is slippery: friction only up to a third of the weight, so a braking car sheds the body
+      const rx=c.vx*h-(p[k]-o[k]),rz=c.vz*h-(p[k+2]-o[k+2]),fr=ny>.5?Math.min(.05,3.4*h*h/(Math.sqrt(rx*rx+rz*rz)+1e-9)):.12;p[k]+=rx*fr;p[k+2]+=rz*fr;if(i<5){this.touch=1;if(ny>.5&&this.hit<.5)this.hit=.5}}}
   /** chest facing up? */
   get faceUp(){this.axes();return F[1]>=0}
   /** direction from head to feet on the ground */

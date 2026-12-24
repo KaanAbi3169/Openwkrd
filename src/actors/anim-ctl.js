@@ -100,7 +100,8 @@ export class Anim{
     // acceleration of the body in its own frame, forward and to the left
     if(stand&&dt>0){const vz=L.speed,vx=-L.strafe,af=clamp((vz-this.vz)/dt+0*this.yr*vx,-22,22),al=clamp((vx-this.vx)/dt+this.yr*this.v,-22,22);this.vz=vz;this.vx=vx;this.af+=(af-this.af)*kd(22);this.al+=(al-this.al)*kd(16)}else{this.vz=L.speed;this.vx=-L.strafe;this.af*=1-kd(10);this.al*=1-kd(10)}
     const on=free?1:0,bal=L.bal&&L.bal.on?L.bal:null;
-    pitch=spring(X,0,clamp(this.af*.0165,-.24,.3)*on,11,.58,dt);roll=spring(X,2,clamp(-this.al*.017,-.3,.3)*on,10,.62,dt);const tw=spring(X,4,clamp(this.yr*.035,-.22,.22)*on,9,.5,dt),sag=spring(X,6,clamp(-this.af*.03,-.5,.5)*on,9,.32,dt),sas=spring(X,8,clamp(this.al*.02,-.3,.3)*on,9,.34,dt);
+    const bk=bal?.55+.45*clamp(bal.k):0,bz=bal?clamp(L.speed*.17,-.34,.42)*bk:0,bx=bal?clamp(L.strafe*.15,-.34,.34)*bk:0;   // losing balance: the trunk goes first, the feet follow
+    pitch=spring(X,0,clamp(this.af*.0165*(bal?.3:1),-.24,.3)*on+bz,11,.58,dt);roll=spring(X,2,clamp(-this.al*.017*(bal?.3:1),-.3,.3)*on+bx,10,.62,dt);const tw=spring(X,4,clamp(this.yr*.035,-.22,.22)*on,9,.5,dt),sag=spring(X,6,clamp(-this.af*.03,-.5,.5)*on,9,.32,dt),sas=spring(X,8,clamp(this.al*.02,-.3,.3)*on,9,.34,dt);
     const fl=spring(X,10,bal?clamp(bal.k,0,1):0,bal?16:6,.8,dt);
     const dr=L.drunk||0;if(dr>0&&stand){const t=this.time;roll+=dr*(.13*Math.sin(t*1.7)+.06*Math.sin(t*2.9+1));pitch+=dr*(.05+.08*Math.sin(t*1.13+2));B[PB]+=dr*.05*Math.sin(t*1.7+.4);qeuler(Q,0,.18*dr,.12*dr*Math.sin(t*.9),.16*dr*Math.sin(t*1.3+1));qmul(B,24,B,24,Q,0)}
     if(Math.abs(roll)+Math.abs(pitch)+Math.abs(this.fx)+Math.abs(this.fz)+Math.abs(tw)>.002){qeuler(Q,0,pitch*.62+this.fx*.1,0,roll*.75+this.fz*.1);qmul(B,0,Q,0,B,0);qeuler(Q,0,pitch*.14-this.fx*.26,tw*.33,roll*.1-this.fz*.22);for(const j of [2,3,4])qmul(B,j*4,Q,0,B,j*4);if(on){qeuler(Q,0,-pitch*.6,0,-roll*.55);qmul(B,20,Q,0,B,20)}}

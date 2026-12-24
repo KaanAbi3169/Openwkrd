@@ -36,7 +36,7 @@ export class Gait{
   floor(s,L,R,x,z,y,yw){const f=L.floor;if(!f)return R[1];const sn=Math.sin(yw),cs=Math.cos(yw),k=R[3],top=R[1]+.5;const at=q=>{const h=f(x+sn*q*k,z+cs*q*k,top);return Math.abs(h-R[1])<.62?h:R[1]};const a=at(-.04),b=at(BALL);if(Math.abs(a-b)<.11){this.slope=-Math.atan2(b-a,(BALL+.04)*k);return a+(b-a)*.04/(BALL+.04)}this.slope=0;return Math.max(a,b)}
   begin(s,mode,dur,R){this.st[s]=mode;this.u[s]=0;this.dur[s]=dur;this.h0[s]=this.X[s*3+1];this.h1[s]=this.X[s*3+1];this.steps++}
   /** advance and write the feet into frame B. L = loco, v model speed, th travel angle in the body frame, py pelvis yaw, mv walk weight */
-  run(B,L,dt,yaw,v,th,py,mv,acc,yr,onStep){const R=L.root,world=!!R;this.hw=(.075-.03*this.r-.008*this.sp)*this.width+this.wide;const moving=v>.1;this.contact[0]=this.contact[1]=0;
+  run(B,L,dt,yaw,v,th,py,mv,acc,yr,onStep){const R=L.root,world=!!R;this.hw=(.075-.03*this.r-.008*this.sp)*this.width+this.wide;const bl=!!(world&&L.bal&&L.bal.on),moving=v>.1&&!bl;if(bl)this.go=false;this.contact[0]=this.contact[1]=0;
     if(moving&&!this.go){this.go=true;if(world&&this.on){ // the first step: the foot that is further back in the travel direction, or the one that is already in the air
         const c=Math.cos(yaw),n=Math.sin(yaw),dx=(this.X[0]-this.X[3])*c-(this.X[2]-this.X[5])*n,dz=(this.X[0]-this.X[3])*n+(this.X[2]-this.X[5])*c,al=dx*Math.sin(th)+dz*Math.cos(th);let s=this.st[0]?0:this.st[1]?1:Math.abs(al)>.05?(al<0?0:1):Math.sin(th)>.3?0:Math.sin(th)<-.3?1:yr>.2?0:yr<-.2?1:this.steps&1;
         const u=this.st[s]?this.u[s]:0;this.ph=frac(this.D+u*(1-this.D)-(s?.5:0)+1);if(this.st[s])this.rebase(s,1,R,yaw,v,th,py,mv)}else if(!world)this.ph=frac(this.D-.02)}

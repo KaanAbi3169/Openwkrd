@@ -56,7 +56,7 @@ export default function create(G){
       this.radius=.32;this.height=1.8;this.accel=o.accel||16;this.weapon=o.weapon||'fists';this.aiming=false;this.crouch=false;
       this.downUntil=0;this.isDown=false;this.getUpUntil=0;this.stunUntil=0;this.invulnerable=!!o.invulnerable;
       this.vehicle=null;this.seat=-1;this.brain=o.brain||null;this.grounded=true;this.airT=0;this.swimming=false;this.fallV=0;this.stepOff=0;this.motion=null;
-      this.hitCd=0;this.painCd=0;this.bumpCd=0;this.diedAt=0;this.dist=0;this.visible=true;this.lod=-1;this.acc=0;this.brainAcc=0;this.anim=null;this.standOn=null;this.removed=false;this.bal=null;this.tw=0;
+      this.hitCd=0;this.painCd=0;this.bumpCd=0;this.diedAt=0;this.dist=0;this.visible=true;this.lod=-1;this.acc=0;this.brainAcc=0;this.anim=null;this.standOn=null;this.removed=false;this.bal=null;this.tw=0;this.riseT=0;
       for(const k in o)if(!(k in this)&&k!=='x'&&k!=='y'&&k!=='z')this[k]=o[k];
       this.pos.y=G.collision.floorAt(this.pos.x,this.pos.z,o.y!=null?o.y+.6:1e9);if(o.y==null&&this.pos.y>G.collision.groundAt(this.pos.x,this.pos.z)+3)this.pos.y=G.collision.groundAt(this.pos.x,this.pos.z);
       this.model=G.characters.create(this.look);this.object=this.model.object;this.object.position.copy(this.pos);this.object.rotation.order='YXZ';this.object.rotation.y=this.yaw;G.scene.add(this.object);
@@ -146,7 +146,7 @@ export default function create(G){
       if(a.isDown||a.dead){if(vs>3&&t>a.hitCd){a.hitCd=t+.8;if(!a.dead)hurt(a,10+vs*2,{by:v.driver,type:'vehicle'});a.vel.x+=vvx*.25;a.vel.z+=vvz*.25;G.audio?.play?.('punch',{pos:a.pos,vol:.6})}continue}
       if(close>.35&&vs>.3&&t>a.hitCd){a.hitCd=t+.45;a.shove({x:wx*Math.min(2.2,close*.85),z:wz*Math.min(2.2,close*.85)},{spin:lx/v.hx*nz})}
       if(t<a.hitCd&&!a.grounded)continue;
-      a.pos.x+=wx*Math.min(pen,.35);a.pos.z+=wz*Math.min(pen,.35);a.touchVehicle=v}
+      {const q=Math.min(pen,a.getUpUntil||t<a.riseT?.035:.13+vs*.03,.35);a.pos.x+=wx*q;a.pos.z+=wz*q}a.touchVehicle=v}
     a.vehFloor=stand?sy:-1e9;a.vehStand=stand}
   function impact(a,v,s,vx,vz,nx,nz,lx){const by=v.driver||null,mine=a.kind==='player';let dmg=Math.pow(Math.max(0,s-3),1.35)*2.6*(mine?.6:1);const heavy=(v.mass||0)>4000||v.hz>3.2;if(heavy)dmg*=1.4;
     const l=Math.hypot(vx,vz)||1,side=clamp(lx/(v.hx||1),-1,1),cs=Math.cos(v.yaw),sn=Math.sin(v.yaw);let fell=true;
@@ -200,8 +200,8 @@ export default function create(G){
   function turn(a,dt){const y0=a.yaw,B=a.bal;if(B&&B.on){a.yaw=wrap(a.yaw+B.spin*dt);B.spin*=Math.exp(-4*dt);a.tw=0}
     else if(!a.busy){let ty=a.targetYaw;const v=a.speed;if(ty==null&&v>.4)ty=Math.atan2(a.vel.x,a.vel.z);if(ty!=null&&dt>0){const d=wrap(ty-a.yaw),K=a.turnK,W=K>=16?16:(v<.8?10:v<2.2?9:v<4.5?9-(v-2.2)*1.15:Math.max(4,6.35-(v-4.5)*1))*clamp(K/10,.85,1.2),w=clamp(d*K,-W,W),q=clamp(w-a.tw,-130*dt,130*dt);a.tw+=q;const st=a.tw*dt;if(Math.abs(d)<.002||st*d>0&&Math.abs(st)>=Math.abs(d)){a.yaw=wrap(ty);a.tw=0}else a.yaw=wrap(a.yaw+st)}else a.tw=0}else a.tw=0;
     if(dt>0)a.yawRate=damp(a.yawRate,wrap(a.yaw-y0)/dt,10,dt)}
-  function postDown(a){if(!a.isDown||a.dead)return;if(a.getUpUntil){if(t>=a.getUpUntil){a.isDown=false;a.getUpUntil=0;a.anim=null}return}
-    const r=ragOf(a);if(t>=a.downUntil&&a.grounded&&(r?(r.lie=r.asleep?(r.lie||0)+1:0)>18||t>a.downUntil+2:Math.hypot(a.vel.x,a.vel.z)<1)){a.anim='getup';a.getUpUntil=t+Math.max(.5,getUp(a,r)-.12)}}
+  function postDown(a){if(!a.isDown||a.dead)return;if(a.getUpUntil){if(t>=a.getUpUntil){a.isDown=false;a.getUpUntil=0;a.anim=null;a.riseT=t+.6}return}
+    const r=ragOf(a);if(t>=a.downUntil&&a.grounded&&(r?(r.lie=r.asleep?(r.lie||0)+1:0)>18||t>a.downUntil+6:Math.hypot(a.vel.x,a.vel.z)<1)){a.anim='getup';a.getUpUntil=t+Math.max(.5,getUp(a,r)-.12)}}
   /** the model is laid over the body: turned to its axis, pelvis over pelvis, then it gathers its limbs and stands up */
   function getUp(a,r){if(r){const front=!r.faceUp,y=wrap(r.heading()+(front?Math.PI:0)),k=a.object.scale.x,o=a.model.anim.lie(front,[0,0]),c=Math.cos(y),s=Math.sin(y);r.pelvis(V);a.pos.x=V.x-(o[0]*c+o[1]*s)*k;a.pos.z=V.z-(-o[0]*s+o[1]*c)*k;a.pos.y=floor(a.pos.x,a.pos.z,V.y+.3);a.vel.set(0,0,0);a.stepOff=0;a.yaw=y;a.targetYaw=null;a.object.position.copy(a.pos);a.object.rotation.set(0,y,0);hashDirty=true;
       return say(()=>a.model.getUp({speed:a.kind==='player'?1.7:1.25,front}))||.85}
@@ -216,7 +216,9 @@ export default function create(G){
   function ragPhysics(a,r,dt){const w=a.vel,L=r.last,p=a.pos;if(!L){r.last=[w.x,w.y,w.z,p.x,p.y,p.z];return}
     // moved or pushed by somebody else since the last frame?
     const mx=p.x-L[3],my=p.y-L[4],mz=p.z-L[5];if(mx*mx+my*my+mz*mz>.01){r.org[0]+=mx;r.org[1]+=my;r.org[2]+=mz}const dx=w.x-L[0],dy=w.y-L[1],dz=w.z-L[2];if(dx*dx+dy*dy+dz*dz>.0025)r.push(dx,dy,dz);
-    ENV.cars=null;const vs=G.vehicles?.list;if(vs&&!a.noVehicleHit&&a.dist<90&&(!r.asleep||(frame+a.id)%2===0)){CARS.length=0;for(let i=0;i<vs.length;i++){const v=vs[i];if(!v||!v.pos||v===a.ignoreVehicle)continue;const q=v.hz+1.7,x=p.x-v.pos.x,z=p.z-v.pos.z;if(x>q||x<-q||z>q||z<-q||Math.abs(p.y-(v.pos.y||0))>6)continue;if(r.asleep){if(Math.abs(v.speed||0)<.4)continue;const c=Math.cos(v.yaw),s=Math.sin(v.yaw);if(Math.abs(x*c-z*s)>v.hx+.9||Math.abs(x*s+z*c)>v.hz+.9)continue;r.wake()}CARS.push(carBox(v,CARS.length))}if(CARS.length)ENV.cars=CARS}
+    ENV.cars=null;const vs=G.vehicles?.list;if(vs&&!a.noVehicleHit&&a.dist<90&&(!r.asleep||(frame+a.id)%2===0)){CARS.length=0;for(let i=0;i<vs.length;i++){const v=vs[i];if(!v||!v.pos||v===a.ignoreVehicle)continue;const q=v.hz+1.7,x=p.x-v.pos.x,z=p.z-v.pos.z;if(x>q||x<-q||z>q||z<-q||Math.abs(p.y-(v.pos.y||0))>6)continue;if(r.asleep){const c=Math.cos(v.yaw),s=Math.sin(v.yaw),lx=x*c-z*s,lz=x*s+z*c;if(Math.abs(v.speed||0)<.4){ // came to rest on a parked car: rolls off to the nearer side
+          if(a.dead||Math.abs(lx)>v.hx+.7||Math.abs(lz)>v.hz+.7)continue;r.pelvis(V);if(V.y-floor(V.x,V.z,p.y-1)<.42)continue;const fr=v.hz-Math.abs(lz)<.45,k=1+.3*(r.off=(r.off||0)+1),q=fr?Math.sign(lz)*1.9*k:(Math.sign(lx)||1)*1.8*k;r.push(fr?q*s:q*c,.8,fr?q*c:-q*s)}
+        else{if(Math.abs(lx)>v.hx+.9||Math.abs(lz)>v.hz+.9)continue;r.wake()}}CARS.push(carBox(v,CARS.length))}if(CARS.length)ENV.cars=CARS}
     if(r.asleep){a.speed=0;w.set(0,0,0);L[0]=L[1]=L[2]=0;postDown(a);return}
     r.touch=0;r.step(dt,ENV);r.pelvis(V);const fy=Math.min(r.fh[0],r.fh[1])+r.org[1],hi=V.y-fy;p.x=V.x;p.z=V.z;p.y=Math.max(fy,V.y-.14);w.set(r.vel.x,r.vel.y,r.vel.z);const near=hi<.36;a.airT=near?0:a.airT+dt;a.grounded=near&&Math.abs(w.y)<2.5;a.fallV=0;a.speed=Math.hypot(w.x,w.z);L[0]=w.x;L[1]=w.y;L[2]=w.z;L[3]=p.x;L[4]=p.y;L[5]=p.z;hashDirty=true;
     if(r.touch&&t>a.hitCd){for(const c of CARS){const v=Math.abs(c.v);if(v>3){a.hitCd=t+.8;if(!a.dead)hurt(a,6+v*1.6,{by:c.v_.driver,type:'vehicle',silent:true});G.audio?.play?.('punch',{pos:p,vol:.5});break}}}
@@ -228,28 +230,30 @@ export default function create(G){
   /* ---------------- balance ---------------- */
   // Inverted pendulum: a push gives the centre of mass a velocity. Where it would come to rest above a foot (capture point) is where the next step goes.
   // Small pushes only sway the trunk, bigger ones take one to four steps, beyond the reach of a step the body falls.
-  const WG=2.55,WB=3.15,REACH=[.82,.58,.6];
+  const WG=2.2,WB=3.15,REACH=[.82,.6,.7];
   const reach=(a,dx,dz)=>{const c=Math.cos(a.yaw),s=Math.sin(a.yaw),l=Math.hypot(dx,dz)||1,f=(dx*s+dz*c)/l;return f>0?REACH[2]+(REACH[0]-REACH[2])*f*f:REACH[2]+(REACH[1]-REACH[2])*f*f};
   function shove(a,dv,o={}){if(a.dead||a.isDown||a.vehicle||a.motion||a.swimming||!a.grounded||a.removed)return false;const l=Math.hypot(dv.x,dv.z);if(!(l>.05))return false;const c=Math.cos(a.yaw),s=Math.sin(a.yaw),an=a.model.anim,mx=(dv.x*c-dv.z*s)/l,mz=(dv.x*s+dv.z*c)/l;
     if(an&&an.push&&!o.soft)an.push(mx,mz,clamp(l*.55,.15,1.5));const near=an&&(a.dist<26||a.kind==='player')&&an.g.on,pl=a.kind==='player';
     if(l<.5||!near||pl&&l<1.5){const k=pl?.5:.8;a.vel.x+=dv.x*k;a.vel.z+=dv.z*k;return'sway'}
     const B=a.bal||(a.bal={on:false,foot:0,u:0,T:.25,x:0,z:0,k:0,vx:0,vz:0,sx:0,sz:0,n:0,wait:0,step:false,spin:0,str:1,t:0}),was=B.on;
     B.vx=(was?B.vx:a.vel.x*.7)+dv.x;B.vz=(was?B.vz:a.vel.z*.7)+dv.z;const v=Math.hypot(B.vx,B.vz);B.str=(a.kind==='player'?1.12:.9+Math.random()*.22)*(a.model.anim.loco.drunk>.3?.72:1)*(a.health<a.maxHealth*.3?.82:1);
-    if(v/WB>reach(a,B.vx,B.vz)*1.42*B.str){B.on=false;const q=ZV;q.x=dv.x*.75;q.y=.25;q.z=dv.z*.75;a.ragdoll({x:q.x,y:q.y,z:q.z},undefined,{h:o.h??1.3,flat:.6,tone:.95,legs:.55});return'fall'}
+    if(v/WB>reach(a,B.vx,B.vz)*1.3*B.str){B.on=false;const q=ZV;q.x=dv.x*.75;q.y=.25;q.z=dv.z*.75;a.ragdoll({x:q.x,y:q.y,z:q.z},undefined,{h:o.h??1.3,flat:.6,tone:.95,legs:.55});return'fall'}
     B.spin=(o.spin||0)*(.6+Math.random()*.6)+(Math.random()-.5)*l*.5;if(!was){B.on=true;B.sx=a.pos.x;B.sz=a.pos.z;B.n=0;B.step=false;B.u=0;B.foot=-1;B.wait=.07+Math.random()*.06;B.t=0}else if(!B.step)B.wait=Math.min(B.wait,.05);B.k=clamp(v/2.6,.15,1);return'step'}
   const ZV={x:0,y:0,z:0};
   function balance(a,B,dt){const g=a.model.anim.g,X=g.X;B.t+=dt;if(!g.on&&B.t>.1||B.t>3){B.on=false;return}
-    if(B.n||B.step){}const w2=B.step||B.wait>0?WG*WG:WB*WB,dx=a.pos.x-B.sx,dz=a.pos.z-B.sz;B.vx+=dx*w2*dt;B.vz+=dz*w2*dt;let v=Math.hypot(B.vx,B.vz);
+    if(!B.step){ // both feet carry: the pressure goes where the body would come to rest, as far as the line between the feet allows
+      const qx=a.pos.x+B.vx/WB,qz=a.pos.z+B.vz/WB,ex=X[3]-X[0],ez=X[5]-X[2],k=clamp(((qx-X[0])*ex+(qz-X[2])*ez)/(ex*ex+ez*ez+1e-6),0,1);B.sx=X[0]+ex*k;B.sz=X[2]+ez*k}
+    const w2=B.step?WG*WG:WB*WB,dx=a.pos.x-B.sx,dz=a.pos.z-B.sz;B.vx+=dx*w2*dt;B.vz+=dz*w2*dt;let v=Math.hypot(B.vx,B.vz);
     if(B.wait>0)B.wait-=dt;
     const cx=a.pos.x+B.vx/WB-B.sx,cz=a.pos.z+B.vz/WB-B.sz,out=Math.hypot(cx,cz);
-    if(!B.step&&B.wait<=0){if(out<.15||v<.18){const d=Math.exp(-7*dt);B.vx*=d;B.vz*=d;B.k*=Math.exp(-5*dt);if(v<.22){B.on=false;B.k=0}}
+    if(!B.step&&B.wait<=0){if(out<.17||v<.18){const d=Math.exp(-7*dt);B.vx*=d;B.vz*=d;B.k*=Math.exp(-5*dt);if(v<.22){B.on=false;B.k=0}}
       else if(B.n>=5||out>reach(a,cx,cz)*1.75*B.str){B.on=false;a.ragdoll({x:B.vx*.3,y:.2,z:B.vz*.3},undefined,{h:1.3,flat:.8,tone:.9,legs:.4});return}
       else{ // which foot: the one in the air, after a step the other one, to the side the near one, otherwise the one that is further behind
-        const c=Math.cos(a.yaw),s=Math.sin(a.yaw),lx=(cx*c-cz*s)/out,al=k=>(X[k*3]-a.pos.x)*cx+(X[k*3+2]-a.pos.z)*cz;B.foot=B.n?1-B.foot:g.st[0]===1?0:g.st[1]===1?1:Math.abs(lx)>.6?(lx>0?0:1):al(0)<al(1)?0:1;B.step=true;B.u=0;B.T=clamp(.3-v*.035,.2,.3)}}
+        const c=Math.cos(a.yaw),s=Math.sin(a.yaw),lx=(cx*c-cz*s)/out,al=k=>(X[k*3]-a.pos.x)*cx+(X[k*3+2]-a.pos.z)*cz;B.foot=B.n?1-B.foot:g.st[0]===1?0:g.st[1]===1?1:Math.abs(lx)>.6?(lx>0?0:1):al(0)<al(1)?0:1;B.step=true;B.u=0;const o=B.foot,st=1-o,fx=X[st*3],fz=X[st*3+2],q=clamp(Math.hypot(a.pos.x-fx+B.vx*.56,a.pos.z-fz+B.vz*.56),0,reach(a,cx,cz)+.17*v)-((X[o*3]-fx)*cx+(X[o*3+2]-fz)*cz)/out;B.T=clamp(Math.max(.29-v*.035,q/5.2),.2,.34);B.sx=fx;B.sz=fz}}
     if(B.step){const T=B.T*(1-B.u);if(B.u<.7){ // aim at the capture point at touchdown; steps have a longest length and the legs do not cross
-        const ch=Math.cosh(WG*T),sh=Math.sinh(WG*T),px=B.sx+dx*ch+B.vx/WG*sh,pz=B.sz+dz*ch+B.vz/WG*sh,ux=dx*WG*sh+B.vx*ch,uz=dz*WG*sh+B.vz*ch;let tx=px+ux/WB*1.06-B.sx,tz=pz+uz/WB*1.06-B.sz;const l=Math.hypot(tx,tz)||1,m=reach(a,tx,tz)*1.12;if(l>m){tx*=m/l;tz*=m/l}
+        const ch=Math.cosh(WG*T),sh=Math.sinh(WG*T),px=B.sx+dx*ch+B.vx/WG*sh,pz=B.sz+dz*ch+B.vz/WG*sh,ux=dx*WG*sh+B.vx*ch,uz=dz*WG*sh+B.vz*ch;let tx=px+ux/WB*1.12-B.sx,tz=pz+uz/WB*1.12-B.sz;const l=Math.hypot(tx,tz)||1,m=reach(a,tx,tz)+.17*v;if(l>m){tx*=m/l;tz*=m/l}
         const c=Math.cos(a.yaw),s=Math.sin(a.yaw),sg=B.foot?-1:1,o=1-B.foot;tx+=B.sx+c*sg*.08;tz+=B.sz-s*sg*.08;const q=((tx-X[o*3])*c-(tz-X[o*3+2])*s)*sg;if(q<.15){tx+=c*sg*(.15-q);tz-=s*sg*(.15-q)}const e=B.u?1-Math.exp(-22*dt):1;B.x+=(tx-B.x)*e;B.z+=(tz-B.z)*e}
-      B.u+=dt/B.T;if(B.u>=1){B.u=1;B.step=false;B.n++;B.sx=B.x;B.sz=B.z;B.wait=.03;B.k*=.72;const k=1-.16;B.vx*=k;B.vz*=k;if(a.dist<18)G.audio?.play?.('step',{pos:a.pos,vol:.3})}}
+      B.u+=dt/B.T;if(B.u>=1){B.u=1;B.step=false;B.n++;B.wait=.05;B.k*=.72;const k=.9;B.vx*=k;B.vz*=k;if(a.dist<18)G.audio?.play?.('step',{pos:a.pos,vol:.3})}}
     const lim=4;v=Math.hypot(B.vx,B.vz);if(v>lim){B.vx*=lim/v;B.vz*=lim/v}a.vel.x=B.vx;a.vel.z=B.vz}
 
   function separate(dt){if(hashDirty)rehash();

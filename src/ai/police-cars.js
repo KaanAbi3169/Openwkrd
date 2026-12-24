@@ -64,7 +64,7 @@ export default function createCars(G,S){
 
   // Follow the road graph to a goal. Returns false once close to the end.
   function follow(u,gx,gz,vt,dt,o){const v=u.v;u.pathT-=dt;if(!u.path||u.pathT<=0){u.path=G.city.path(v.pos.x,v.pos.z,gx,gz);u.pi=0;u.pathT=1.6+Math.random()*.8;if(u.path.length>1&&dist2(u.path[0].x,u.path[0].z,u.path[1].x,u.path[1].z)<4)u.pi=Math.min(1,u.path.length-2)}
-    const p=u.path;let i=Math.min(u.pi,p.length-2);const sp=Math.max(0,v.speed);let A=p[i],B=p[i+1],len=dist2(A.x,A.z,B.x,B.z)||.001,dx=(B.x-A.x)/len,dz=(B.z-A.z)/len,t=(v.pos.x-A.x)*dx+(v.pos.z-A.z)*dz;if(e.pts){const q=ci.nearestEdge(v.pos.x,v.pos.z);if(q.edge===e)t=u.node===e.a?q.t:e.len-q.t}const rem=len-t;
+    const p=u.path;let i=Math.min(u.pi,p.length-2);const sp=Math.max(0,v.speed);let A=p[i],B=p[i+1],len=dist2(A.x,A.z,B.x,B.z)||.001,dx=(B.x-A.x)/len,dz=(B.z-A.z)/len,t=(v.pos.x-A.x)*dx+(v.pos.z-A.z)*dz,rem=len-t;
     while(i<p.length-2&&rem<7+sp*.28){i++;u.pi=i;A=p[i];B=p[i+1];len=dist2(A.x,A.z,B.x,B.z)||.001;dx=(B.x-A.x)/len;dz=(B.z-A.z)/len;t=(v.pos.x-A.x)*dx+(v.pos.z-A.z)*dz;rem=len-t}
     const last=i>=p.length-2;const ta=clamp(Math.max(0,t)+6+sp*.6,0,len);const off=u.off;T.x=A.x+dx*ta-dz*off;T.z=A.z+dz*ta+dx*off;
     if(!last){const N=p[i+2],nl=dist2(B.x,B.z,N.x,N.z)||1,turn=Math.abs(wrap(Math.atan2(N.x-B.x,N.z-B.z)-Math.atan2(dx,dz)));if(turn>.4)vt=Math.min(vt,Math.sqrt(11*11+2*7.5*Math.max(0,rem-9)))}
@@ -103,7 +103,8 @@ export default function createCars(G,S){
 
   // calm lane driving along the graph, stops at red lights
   function patrol(u,dt,fast){const ci=G.city,v=u.v;if(!u.edge){const q=ci.nearestEdge(v.pos.x,v.pos.z);u.edge=q.edge;const D=ci.edgePoint(q.edge,q.t);u.node=D.dx*Math.sin(v.yaw)+D.dz*Math.cos(v.yaw)>=0?q.edge.a:q.edge.b}
-    let e=u.edge,A=ci.nodes[u.node],o=ci.other(e,u.node),B=ci.nodes[o],dx=(B.x-A.x)/e.len,dz=(B.z-A.z)/e.len,t=(v.pos.x-A.x)*dx+(v.pos.z-A.z)*dz,rem=e.len-t;const sp=Math.max(0,v.speed);
+    let e=u.edge,A=ci.nodes[u.node],o=ci.other(e,u.node),B=ci.nodes[o],dx=(B.x-A.x)/e.len,dz=(B.z-A.z)/e.len,t=(v.pos.x-A.x)*dx+(v.pos.z-A.z)*dz;if(e.pts){const q=ci.nearestEdge(v.pos.x,v.pos.z);if(q.edge===e)t=u.node===e.a?q.t:e.len-q.t}   // curved road: metres along the bend
+    const rem=e.len-t,sp=Math.max(0,v.speed);
     if(rem<ci.mouth(B,e)+5){let n=null,k=0;for(const id of B.edges){if(id===e.id||ci.edges[id].dirt)continue;if(Math.random()<1/++k)n=ci.edges[id]}u.edge=n||e;u.node=o;u.turn=2.4;return patrolStep(u,dt,sp,fast)}
     if(u.turn>0)u.turn-=dt;let vt=fast?17:10.5;if(u.turn>0)vt=6.5;const stop=rem-ci.mouth(B,e)-4.5;if(!fast&&stop<24&&stop>-1&&ci.signal(B,e.axis,G.time,e)!=='g')vt=Math.min(vt,Math.sqrt(Math.max(0,2*4*(stop-1))));
     ci.lanePoint(e,u.node,clamp(t+7+sp*.6,0,e.len),0,LP);drive(u,LP.x,LP.z,vt,dt);if(u.slow<1&&!fast)v.controls.throttle*=.3}

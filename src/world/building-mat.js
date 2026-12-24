@@ -10,9 +10,10 @@ export const T={none:0,glow:1,neon:2,bulbs:3,screen:4,beacon:5,water:6,uv:7,insi
 const WI=Array.from({length:40},()=>[0,.5,2.8,3.3]);const wi=(l,...v)=>l.forEach(i=>WI[i-24]=v);
 wi([25],4,0,2.8,3.3);wi([31,48,49,62],1,.86,3.4,3.4);wi([37],2,.93,3.6,3.6);wi([32,33,34,35],2,.46,3.2,3.3);wi([51],2,.62,3.4,3.6);wi([52],2,.6,3.4,3.6);wi([53],2,.4,3.2,3.6);wi([42],3,.5,4.5,6.2);wi([43,44,50],4,.35,4.5,6.2);wi([41],4,.2,3,2.8);wi([57,54,55,56],4,0,3,3);wi([58,59,61],3,.8,1.4,2.4);wi([60],3,.95,1.3,2.5);wi([38],0,.6,3.6,3.4);
 export function facadeArray(img){const N=2048,S=256,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);const d=x.getImageData(0,0,N,N).data;const o=new Uint8Array(N*N*4);let p=0;for(let l=0;l<64;l++){const X=(l%8)*S*4,Y=(l>>3)*S;for(let y=S-1;y>=0;y--){const q=(Y+y)*N*4+X;o.set(d.subarray(q,q+S*4),p);p+=S*4}}c.width=c.height=1;
+  for(const[l,k]of[[2,.42],[3,.7],[6,.72]]){const a=l*S*S*4,e=a+S*S*4,m=[0,0,0];for(let i=a;i<e;i+=4)for(let j=0;j<3;j++)m[j]+=o[i+j];for(let j=0;j<3;j++)m[j]/=S*S;for(let i=a;i<e;i+=4)for(let j=0;j<3;j++)o[i+j]=m[j]+(o[i+j]-m[j])*k}   // the photos of flaked plaster read as camouflage from across the street
   const t=new THREE.DataArrayTexture(o,S,S,64);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t}
 // scanned relief per wall layer: [layer of wall_d*.webp or -1, metres per repeat, brick mask in G, how much of the old photo's structure stays]
-const DT=Array.from({length:24},()=>[-1,1,0,1]);for(const[l,...v]of[[W.brick,0,3,1,0],[W.pale,1,1.9,1,0],[W.old,2,2,1,0],[W.stucco,3,2,0,.25],[W.plain,3,1.3,0,.3],[W.facade,3,1.6,0,.6],[W.ashlar,5,2.2,0,1],[W.panel,5,2.6,0,1],[W.conc,5,2.4,0,.6],[W.crumble,4,1.6,0,1],[W.patch,4,1.8,0,1]])DT[l]=v;
+const DT=Array.from({length:24},()=>[-1,1,0,1]);for(const[l,...v]of[[W.brick,0,3,1,0],[W.pale,1,1.9,1,0],[W.old,2,2,1,0],[W.stucco,3,2,0,.25],[W.plain,3,1.3,0,.3],[W.facade,3,1.6,0,.6],[W.ashlar,5,2.2,0,1],[W.panel,5,2.6,0,1],[W.conc,5,2.4,0,.6],[W.crumble,4,1.6,-1,1],[W.patch,4,1.8,-1,1]])DT[l]=v;
 const VP=`
 #ifdef W3D
 attribute vec2 aPt;attribute vec4 iA;attribute vec4 iC;attribute vec4 iF;attribute vec4 iT;attribute vec4 iK;flat varying vec2 bPt0;varying vec3 bQ;varying float bAO;flat varying vec3 bFc;flat varying vec3 bTc;flat varying vec3 bRt;flat varying vec3 bOut;
@@ -65,7 +66,7 @@ float drip=texture(uTex,vec3(gu.x*.41,gu.y*.06+.3,18.)).r;
 #ifdef WDET
 if(bD.x>-.5){vec3 mean=textureLod(uTex,vec3(.5,.5,bL.y),8.).rgb*2.5;mean=mix(vec3(dot(mean,vec3(.3,.59,.11))),mean,.8);vec4 dt=texture(uWDet,vec3(gu/bD.y+sd*.137,bD.x));float lm=dt.r*dt.r*4.,big=texture(uWDet,vec3(gu/bD.y*.19+sd*.31,bD.x)).r;big=big*big*4.;
  if(bD.z>.5){vec3 bc=mean*mix(vec3(1.),vec3(1.12,.96,.9),clamp(lm*.6,0.,1.));wl=mix(mean*vec3(.92,.98,1.02)*1.08+.07,bc,smoothstep(.1,.6,dt.g))*mix(.35,1.,min(lm,1.))*max(1.,lm*.9);}
- else wl=mix(mean,wl,bD.w)*mix(1.,lm,.85);
+ else wl=mix(mean,wl,bD.w)*mix(1.,lm,bD.z<-.5?.42:.85);
  wl*=mix(1.,clamp(big,.5,1.5),.3);vec2 nx=dt.ba*2.-1.;bNo=(Tn*nx.x+Sn*nx.y)*(bD.z>.5?1.25:.9);}
 #endif
 
@@ -88,6 +89,7 @@ if(pt==1){vec2 uv=bUV,dx=dFdx(uv),dy=dFdy(uv);float fw=max(length(dx),length(dy)
 if(bL.x>.5&&bW.x>0.&&uW.w>0.){vec2 c0=floor(bUV);vec3 cc=bP+Tn*((c0.x+.5-bUV.x)*bW.x)+Sn*((c0.y+.5-bUV.y)*bW.y);
  if(distance(cc,uW.xyz)<uW.w){float al=floor(bI.x/10.),q=wh(ivec2(c0),int(sd+.5));int l=int(bL.x+.5);if(al>.5){if(al<1.5){if(q<.08)l=25;else if(q<.30)l=26;}else if(al<2.5){if(q<.4)l=29;}else if(al<3.5){if(q<.2)l=26;}else if(al<4.5){if(q<.3)l=50;}}
   vec4 op=texelFetch(uOp,ivec2(l-24,0),0);if(op.z>0.){cut=true;vec2 p=bUV-c0;float sp=texelFetch(uOp,ivec2(l-24,1),0).x;
+   vec2 wm=fwidth(bUV)*.55;op+=vec4(wm,-wm);   // half a pixel of wall over the reveal, or the sky shines through the joint
    if(p.x>op.x&&p.x<op.z&&p.y>op.y&&p.y<op.w){if(sp>0.&&p.y>sp){vec2 e=(p-vec2((op.x+op.z)*.5,sp))/vec2((op.z-op.x)*.5,op.w-sp);if(dot(e,e)<1.)discard;}else discard;}}}}
 if(bL.x>.5&&!cut){
  vec2 uv=bUV,dx=dFdx(uv),dy=dFdy(uv);float fw=max(length(dx),length(dy));vec2 cell=floor(uv);

@@ -7,11 +7,11 @@ A status only counts with the evidence in the last column. Nothing here was meas
 |---|---|---|---|---|
 | R-01 | 1 | Keep every district, mission, vehicle, save game, German text | IN PROGRESS | full regression after every phase |
 | R-02 | 3 | Engine comparison, no change of platform without approval | IMPLEMENTED | `RENDERER-COMPARISON.md` |
-| R-04 | 4 | Only original or correctly licensed assets | IMPLEMENTED | `ASSET-LICENSES.md`, `CREDITS.md` |
+| R-04 | 4 | Only original or correctly licensed assets | TESTED | `ASSET-LICENSES.md`, `CREDITS.md`; names in the game checked by `qa/test-credits.mjs` |
 | R-05 | 5 | Asset register with grades A to D, replace C and D | OPEN | register missing |
 | R-07 | 7 | Reference district of 200 x 200 m | OPEN | |
-| R-08 | 8 | Facades with real depth, balconies, cornices, roofs | IN PROGRESS | windows are geometry since `windows3d.js`; balconies, entrances and silhouettes missing |
-| R-09 | 9 | Identity per district | IN PROGRESS | |
+| R-08 | 8 | Facades with real depth, balconies, cornices, roofs | IN PROGRESS | silhouettes, balconies, roofs, bays, corner towers: `building-parts.js`, `qa/test-houses.mjs`, rules in `ART-BIBLE.md`; entrances and distant shop windows still open |
+| R-09 | 9 | Identity per district | IN PROGRESS | house types per district in `ART-BIBLE.md`; street furniture and ground per district open |
 | R-10 | 10 | Huge world, streets and infrastructure | IN PROGRESS | `MAP-PLAN.md`, 5.0 x 4.6 km |
 | R-11 | 11 | Local, lasting, geometric deformation | VERIFIED | `DAMAGE-SYSTEM.md`, `qa/test-crash.mjs`, pictures from `qa/crash-shots.mjs` |
 | R-12 | 12 | Separate parts that loosen and come off | VERIFIED | same; rear doors, bike and boat parts missing |
@@ -28,11 +28,11 @@ A status only counts with the evidence in the last column. Nothing here was meas
 | R-30 | 30 | Interiors | IN PROGRESS | |
 | R-31 | 31 to 34 | Light, weather, vegetation, water without filters as a substitute | IN PROGRESS | stripe fix kept, `qa/test-stripes.mjs` |
 | R-35 | 35 | Own sound per vehicle, weapon, horn, collision | IN PROGRESS | |
-| R-36 | 36 | HUD and touch controls adjustable | OPEN | |
+| R-36 | 36 | HUD and touch controls adjustable | TESTED | position and size of every button per mode and orientation, overall size, opacity, look speed, hands; `qa/test-pads.mjs`. Text size on touch devices missing |
 | R-37 | 37 | Camera | TESTED | `qa/test-camera.mjs` |
 | R-38 | 38 to 42 | Budgets, streaming, quality tiers | IN PROGRESS | real phone frame rate: BLOCKED, no device |
 | R-43 | 43 | Economy | TESTED | `qa/test-economy.mjs` |
-| R-44 | 44 | Save slots, versions, backup, export and import | IN PROGRESS | three slots exist; backup, export and import missing |
+| R-44 | 44 | Save slots, versions, backup, export and import | TESTED | `qa/test-pads.mjs`; no upgrade step was needed yet, data is still version 1 |
 | R-45 | 45, 46 | Fixed before/after views, ratings with evidence | IN PROGRESS | crash cameras done, city cameras in `raw` only |
 | R-47 | 47 | Playthrough with real input | IN PROGRESS | |
 | R-49 | 49 | Documents | IN PROGRESS | |

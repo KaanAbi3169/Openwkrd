@@ -3,7 +3,7 @@
 //      park{lawnFree(x,z,pad),pathD,lakeE,plazaD,LAKE,PLAZA,FIELD} · manholes[{x,y,z}] · pier · piers · rocks · tris · group · water
 import {FOG} from '../render/shading.js';
 import * as THREE from 'three';
-import {CURB,SIDEWALK,SEA,ISLAND,EAST,STATUE} from './city.js';
+import {CURB,SIDEWALK,SEA,ISLAND,EAST,STATUE} from './city.js';import {villaDrive} from './building-parts.js';
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
 import {Builder,L,K} from './terrain-geo.js';
 import {groundMaterial,waterMaterial,layerArray,detailArray,noiseTex,WAVES,waveAmp} from './terrain-mat.js';
@@ -55,7 +55,7 @@ export default function create(G){
       B.quad([P[0][0],y0+dy-.12,P[0][1]],[P[0][0],y0+dy,P[0][1]],[P[1][0],y1+dy,P[1][1]],[P[1][0],y1+dy-.12,P[1][1]],s?[0,0,q]:[q,0,0],o)}}
     if(ramp)addRamp(s?'z':'x',s?(s>0?blk.x1:blk.x0):(c>0?blk.z1:blk.z0),p,w/2)};
   for(const b of C.blocks)b.flat=B.flat(B.cuts(LX,b.x0,b.x1),B.cuts(LZ,b.z0,b.z1));
-  for(const b of C.buildings){if(b.district!=='sonnenberg')continue;const r=hash(b.seed,3);drive(b,0,2.2,0,{A:L.granite,tint:[1.15,1.08,.98],wear:.05});drive(b,(r<.5?-1:1)*(b.w/2+2.6),4,10,{A:r<.6?L.brick:L.cobble,tint:[.98,.94,.9],wear:.02},true)}
+  for(const b of C.buildings){if(b.district!=='sonnenberg')continue;const r=hash(b.seed,3);drive(b,0,2.2,0,{A:L.granite,tint:[1.15,1.08,.98],wear:.05});drive(b,villaDrive(b).x*(Math.round(Math.cos(b.yaw))||-Math.round(Math.sin(b.yaw))),4,10,{A:r<.6?L.brick:L.cobble,tint:[.98,.94,.9],wear:.02},true)}
 
   /* ---- kerb + sidewalk strips ---- */
   // axis 'x'|'z' = direction of the kerb; c = kerb coordinate; s = side the sidewalk lies on; ends: 1 convex rounded corner, -1 outer (concave) corner, 0 straight joint

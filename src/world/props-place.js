@@ -1,5 +1,5 @@
 // Deterministic placement of all props. Works purely on G.city data; `out(type,x,z,yaw,opts)` receives every accepted prop.
-import {neighbours,frontWall} from './building-styles.js';
+import {neighbours,frontWall} from './building-styles.js';import {villaDrive} from './building-parts.js';
 import {makeRng,clamp} from '../core/util.js';import {SIDEWALK,ISLAND,EAST,CURB} from './city.js';import {HEADS} from './props-geo.js';import {greenD} from './terrain-park.js';
 const PI=Math.PI,SW=SIDEWALK;
 class Hash{constructor(c){this.c=c;this.m=new Map()}k(i,j){return i*7919+j}add(x0,x1,z0,z1,o){for(let i=Math.floor(x0/this.c);i<=Math.floor(x1/this.c);i++)for(let j=Math.floor(z0/this.c);j<=Math.floor(z1/this.c);j++){const k=this.k(i,j);let l=this.m.get(k);if(!l)this.m.set(k,l=[]);l.push(o)}}
@@ -14,11 +14,13 @@ export function place(G,{add,quad,ground,rects:RC,park}){
   const inB=(x,z,r)=>B.some(x,z,r,b=>Math.abs(x-b.x)<b.hx+r&&Math.abs(z-b.z)<b.hz+r);
   const onRoad=(x,z,r=0)=>RD.some(x,z,r+.01,q=>x>q[0]-r&&x<q[1]+r&&z>q[2]-r&&z<q[3]+r);
   const nearDoor=(x,z,r=3)=>D.some(x,z,r,d=>Math.hypot(d.x-x,d.z-z)<r||(()=>{const s=Math.sin(d.yaw),c=Math.cos(d.yaw),u=(x-d.x)*s+(z-d.z)*c,v=Math.abs((x-d.x)*c-(z-d.z)*s);return u>0&&u<7&&v<1.7})());
+  const villas=city.buildings.filter(b=>b.district==='sonnenberg').map(b=>{const s=Math.sin(b.yaw),c=Math.cos(b.yaw),k=city.blocks[b.block];return{b,V:villaDrive(b),s,c,f:(c>.5?k.z1-b.door.z:c<-.5?b.door.z-k.z0:s>0?k.x1-b.door.x:b.door.x-k.x0)-SIDEWALK}});
+  const onDrive=(x,z,r)=>villas.some(({b,V,s,c,f})=>{const X=x-b.door.x,Z=z-b.door.z,v=X*s+Z*c,u=(X*c-Z*s)*V.c;return v>-10.5-r&&v<16&&Math.abs(u-V.x*V.c)<V.h+r||v>2.6-r&&v<f-1.4+r&&u<-2.2&&u>-b.w/2-3});   // garage drives and pools stay free
   const taken=(x,z,r)=>OC.some(x,z,r+3.2,o=>Math.hypot(o[0]-x,o[1]-z)<o[2]+r);
   const occ=(x,z,r)=>OC.add(x,x,z,z,[x,z,r]);
   const onBridge=(x,z)=>city.bridges.some(b=>x>b.x0-1&&x<b.x1+1&&Math.abs(z-b.z)<b.w/2+1);
   // try to put prop; r = clearance radius
-  const put=(t,x,z,yaw,r,o={})=>{if(!o.force){if(onRoad(x,z,Math.min(r,.12))||onBridge(x,z)||taken(x,z,r)||(!o.y&&inB(x,z,Math.min(r,o.wall??r)))||(!o.y&&nearDoor(x,z,o.dr||3)))return null;const g=ground(x,z);if(g<-.9&&!o.y)return null}
+  const put=(t,x,z,yaw,r,o={})=>{if(!o.force){if(onRoad(x,z,Math.min(r,.12))||onBridge(x,z)||taken(x,z,r)||(!o.y&&inB(x,z,Math.min(r,o.wall??r)))||(!o.y&&(nearDoor(x,z,o.dr||3)||onDrive(x,z,t==='hedge'?1:Math.min(r,.6)))))return null;const g=ground(x,z);if(g<-.9&&!o.y)return null}
     if(r>0&&!o.y)occ(x,z,r);return add(t,x,z,yaw,o)};
   const lampCol=d=>d==='downtown'||d==='neon'?[1,.68,.36]:d==='gosse'||d==='hafen'?[1,.5,.16]:[1,.58,.24];
   const CONT=['#b4432f','#2d5d8c','#3c7a55','#c98a2b','#7d868c','#8c3a56','#d9d4c6','#285866'],CLO=['#e2452f','#2f7fc4','#f2b21c','#2fa37a','#e8e4da','#e06aa0'],NEWS=['#a8463a','#46698f','#c79a3e','#c9c6bd','#4b7560'],BIKE=['#c8372b','#2b6cb0','#e8e4da','#2f855a','#1f2227','#d9a21b'],DUMP=['#2f6b45','#4a5a63','#3d5f8a','#7a4a2c'];
@@ -143,7 +145,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
     const want=['bank','casino','hospital','police'].includes(b.poi)||b.poi==='kiosk'||b.poi==='burger'||((b.district==='downtown'||b.district==='neon'||b.district==='altstadt')&&R.chance(.055));
     if(want)for(const u of[3.6,-3.6,4.6,-4.6]){if(Math.abs(u)>b.w/2-.5)continue;const [x,z]=at(u,.42);const p=put('atm',x,z,b.yaw,.5,{wall:.2,dr:3.05,atm:1});if(p){quad('signs',RC.atm,{parent:p,x:0,y:1.38,z:.33,w:.66,h:.5,glow:1.2});atms++;break}}
     const low=b.floors<=(b.district==='strand'?7:5),flat=b.district!=='sonnenberg'&&b.district!=='gartenstadt';
-    if(low&&flat&&b.poi!=='burger'&&b.w>10.5&&b.d>12&&b.district!=='downtown'&&R.chance({neon:1,strand:.4,suedpier:.35,hafen:.22,gosse:.13,altstadt:.07}[b.district]||0)){const [x,z]=at(0,-2.4),y=b.y+b.h+.15,k=R.int(0,7);const p=add('roofboard',x,z,b.yaw,{y});quad('boards',[(k%2)*.5,Math.floor(k/2)*.25,.5,.25],{parent:p,x:0,y:3.4,z:.13,w:8.1,h:4.05,glow:1.15})}
+    if(low&&flat&&b.poi!=='burger'&&b.w>10.5&&b.d>12&&b.district!=='downtown'&&R.chance({neon:1,strand:.4,suedpier:.35,hafen:.22,gosse:.13,altstadt:.07}[b.district]||0)){const [x,z]=at(0,-2.4),y=b.y+b.h+.15,k=R.int(0,7);b._board=true;const p=add('roofboard',x,z,b.yaw,{y});quad('boards',[(k%2)*.5,Math.floor(k/2)*.25,.5,.25],{parent:p,x:0,y:3.4,z:.13,w:8.1,h:4.05,glow:1.15})}
     if(['gosse','hafen','suedpier'].includes(b.district)&&R.chance(b.district==='gosse'?.42:.3)){const w0=R.range(1.8,2.8),t=R.next?R.next():R.range(0,1),L=frontWall(b).filter(([a,z])=>z-a>1.05);   // only on bare wall, never across a window
       if(L.length){const [a,z0]=L[Math.floor(t*L.length)%L.length],w=Math.min(w0,z0-a-.05),u=Math.min(z0-w/2,Math.max(a+w/2,(a+z0)/2));b._paint=a;const [x,z]=at(u,.07);quad('signs',RC['gr'+R.int(0,7)],{x,z,y:b.y+R.range(.85,1.25),yaw:b.yaw,w,h:w/2,glow:0})}}}
   // free-standing billboards at the edge of the docks, the beach and the villa hill

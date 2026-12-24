@@ -13,7 +13,7 @@
 - `test-police`: cause found in the test, not in the game. The autopilot sometimes shook the police off, or was boxed in early; both leave no route to block. The test now holds the wanted level and drives again.
 - Workshop at the lowest quality tier: no brick relief and no mirror floor.
 - Edges at the lower quality tiers: thin window frames, railings and leaves shimmer while the camera moves (0.19 to 1.87 % of all pixels per frame at tier 1, measured with `qa/flicker.mjs`). FXAA alone does not hide them; not fixed.
-- Balconies in the Neonmeile look like pale boxes. Shop windows farther than 15 to 30 m away (by quality level) are still flat pictures.
+- Shop windows farther than 15 to 30 m away (by quality level) are still flat pictures.
 - The map is small compared with large open-world games. Enlarging it is the next big stage and not started.
 - Wagon: a few red slivers at the top front corner of the open door; its cabin is very dark. (Not rechecked since the cabin shell was moved inwards.)
 - The camera can end up inside a dumpster or behind a parked car when the player stands next to one.

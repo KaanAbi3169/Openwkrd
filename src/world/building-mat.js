@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 // wall layers 0-23, window/door layers 24-63 (cells of assets/facade.webp, see tools/facades.mjs)
 export const W={plain:0,stucco:1,crumble:2,patch:3,brick:4,pale:5,old:6,ashlar:7,panel:8,conc:9,corr:10,rust:11,clap:12,tile:13,slate:14,gravel:15,shutter:16,wood:17,grunge:18,hedge:19,mosaic:20,facade:21,awning:22,fins:23};
-const REP=[2,3.5,3,3.2,1.5,1.9,1.7,3,2.7,2.5,2.7,1.8,1.8,2.7,2.7,2.5,2,1.8,11,1.5,1.6,2,1.7,3];   // metres per texture repeat
+const REP=[2,3.5,3,3.2,1.5,1.9,1.7,3,2.7,2.5,2.7,1.8,1.25,2.7,2.7,2.5,2,1.8,11,1.5,1.6,2,1.7,3];   // metres per texture repeat
 export const F={slum:24,board:25,ac:26,low:27,tall:28,shut:29,arch:30,arcade:31,glass:32,fins:33,grid:34,ribbon:35,resi:36,lobby:37,pan:38,villa:39,house:40,garage:41,high:42,dock:43,work:44,deco:45,balc:46,neon:47,shop:48,shop2:49,shutter:50,hosp:51,police:52,bars:53,graf1:54,graf2:55,graf3:56,vent:57,dHome:58,dApt:59,dGlass:60,dSteel:61,kiosk:62,attic:63};
 // surface type (aL.z & 15): glow = lit at night, neon = flickers, bulbs = chasing lamps, screen = animated LED wall, beacon = red blink, uv = wall texture mapped by aUV, inside = lit vestibule, view = pane that looks into a room picture (aUV: 10 x picture + metres across, metres up)
 export const T={none:0,glow:1,neon:2,bulbs:3,screen:4,beacon:5,water:6,uv:7,inside:8,led:9,view:10};
@@ -10,7 +10,7 @@ export const T={none:0,glow:1,neon:2,bulbs:3,screen:4,beacon:5,water:6,uv:7,insi
 const WI=Array.from({length:40},()=>[0,.5,2.8,3.3]);const wi=(l,...v)=>l.forEach(i=>WI[i-24]=v);
 wi([25],4,0,2.8,3.3);wi([31,48,49,62],1,.86,3.4,3.4);wi([37],2,.93,3.6,3.6);wi([32,33,34,35],2,.46,3.2,3.3);wi([51],2,.62,3.4,3.6);wi([52],2,.6,3.4,3.6);wi([53],2,.4,3.2,3.6);wi([42],3,.5,4.5,6.2);wi([43,44,50],4,.35,4.5,6.2);wi([41],4,.2,3,2.8);wi([57,54,55,56],4,0,3,3);wi([58,59,61],3,.8,1.4,2.4);wi([60],3,.95,1.3,2.5);wi([38],0,.6,3.6,3.4);
 export function facadeArray(img){const N=2048,S=256,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);const d=x.getImageData(0,0,N,N).data;const o=new Uint8Array(N*N*4);let p=0;for(let l=0;l<64;l++){const X=(l%8)*S*4,Y=(l>>3)*S;for(let y=S-1;y>=0;y--){const q=(Y+y)*N*4+X;o.set(d.subarray(q,q+S*4),p);p+=S*4}}c.width=c.height=1;
-  for(const[l,k]of[[2,.42],[3,.7],[6,.72]]){const a=l*S*S*4,e=a+S*S*4,m=[0,0,0];for(let i=a;i<e;i+=4)for(let j=0;j<3;j++)m[j]+=o[i+j];for(let j=0;j<3;j++)m[j]/=S*S;for(let i=a;i<e;i+=4)for(let j=0;j<3;j++)o[i+j]=m[j]+(o[i+j]-m[j])*k}   // the photos of flaked plaster read as camouflage from across the street
+  for(const[l,k]of[[2,.42],[3,.7],[6,.72],[12,.55],[14,.6]]){const a=l*S*S*4,e=a+S*S*4,m=[0,0,0];for(let i=a;i<e;i+=4)for(let j=0;j<3;j++)m[j]+=o[i+j];for(let j=0;j<3;j++)m[j]/=S*S;for(let i=a;i<e;i+=4)for(let j=0;j<3;j++)o[i+j]=m[j]+(o[i+j]-m[j])*k}   // the photos of flaked plaster read as camouflage from across the street
   const t=new THREE.DataArrayTexture(o,S,S,64);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t}
 // scanned relief per wall layer: [layer of wall_d*.webp or -1, metres per repeat, brick mask in G, how much of the old photo's structure stays]
 const DT=Array.from({length:24},()=>[-1,1,0,1]);for(const[l,...v]of[[W.brick,0,3,1,0],[W.pale,1,1.9,1,0],[W.old,2,2,1,0],[W.stucco,3,2,0,.25],[W.plain,3,1.3,0,.3],[W.facade,3,1.6,0,.6],[W.ashlar,5,2.2,0,1],[W.panel,5,2.6,0,1],[W.conc,5,2.4,0,.6],[W.crumble,4,1.6,-1,1],[W.patch,4,1.8,-1,1]])DT[l]=v;
@@ -70,7 +70,8 @@ if(bD.x>-.5){vec3 mean=textureLod(uTex,vec3(.5,.5,bL.y),8.).rgb*2.5;mean=mix(vec
  wl*=mix(1.,clamp(big,.5,1.5),.3);vec2 nx=dt.ba*2.-1.;bNo=(Tn*nx.x+Sn*nx.y)*(bD.z>.5?1.25:.9);}
 #endif
 
-vec3 wallc=wl*tint*mix(.6,1.14,sqrt(gr))*mix(1.,mix(.66,1.04,smoothstep(.12,.62,drip))*mix(.8,1.03,smoothstep(.2,.6,texture(uTex,vec3(gu.x*.773+.37,gu.y*.045+.1,18.)).r)),smoothstep(.3,.75,texture(uTex,vec3(gu.x*.031+sd*.117,gu.y*.017+sd*.23,18.)).r)*smoothstep(150.,40.,dist));vec3 col=wallc;float day=1.-uNight;bool cut=false;
+float pt0=bL.y>11.5&&bL.y<12.5?.38:1.;   // painted boards are kept clean
+vec3 wallc=wl*tint*mix(1.-.4*pt0,1.+.14*pt0,sqrt(gr))*mix(1.,mix(.66,1.04,smoothstep(.12,.62,drip))*mix(.8,1.03,smoothstep(.2,.6,texture(uTex,vec3(gu.x*.773+.37,gu.y*.045+.1,18.)).r)),pt0*smoothstep(.3,.75,texture(uTex,vec3(gu.x*.031+sd*.117,gu.y*.017+sd*.23,18.)).r)*smoothstep(150.,40.,dist));vec3 col=wallc;float day=1.-uNight;bool cut=false;
 #ifdef W3D
 int pt=int(bPt0.x+.5);ao*=mix(.38,1.,bAO);
 if(pt==2){col=bFc*bFc*mix(.72,1.05,sqrt(gr))*mix(.8,1.02,smoothstep(.1,.6,drip));bNo*=.12;}

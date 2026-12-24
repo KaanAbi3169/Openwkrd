@@ -48,10 +48,13 @@ export function extendCity(city){
   for(const n of city.nodes){if(!n.arms||!n.arms.length)continue;const P=[],W=[];
     if(n.arms.length===1){const A=n.arms[0],e=A.e,f=e.a===n.id?-1:1;along(e,f<0?e.cut[0]:e.len-e.cut[1],Q);const dx=Q.dx*f,dz=Q.dz*f,R=A.h+1.4;n.corners=[];n.poly=[];for(let i=0;i<=8;i++){const a=i/8*Math.PI,c=Math.cos(a)*R,s=Math.sin(a)*R;n.poly.push([Q.x+dz*c+dx*s,Q.z-dx*c+dz*s])}n.poly=hullish(n.poly,n);addPoly(n.poly,n.y,{node:n.id,dirt:!!e.dirt,deck:false});continue}   // rounded end of a dead-end road
     for(const A of n.arms){const s=A.e.a===n.id?A.c:A.e.len-A.c;along(A.e,s,Q);const sg=A.e.a===n.id?1:-1,dx=Q.dx*sg,dz=Q.dz*sg,h=A.h,k=A.e.sw;   // direction away from the node; left border first (angles grow counter-clockwise seen from above)
-      A.p=[[Q.x-dz*h,Q.z+dx*h],[Q.x+dz*h,Q.z-dx*h]];A.q=[[Q.x-dz*(h+k),Q.z+dx*(h+k)],[Q.x+dz*(h+k),Q.z-dx*(h+k)]];P.push(...A.p)}
+      A.dx=dx;A.dz=dz;A.p=[[Q.x-dz*h,Q.z+dx*h],[Q.x+dz*h,Q.z-dx*h]];A.q=[[Q.x-dz*(h+k),Q.z+dx*(h+k)],[Q.x+dz*(h+k),Q.z-dx*(h+k)]];P.push(...A.p)}
+    if(n.arms.length===2)for(const[A,B]of[n.arms,[n.arms[1],n.arms[0]]])if(reflex(A,B)&&!A.e.dirt&&!B.e.dirt)P.push(...bend(A.p[1],A,B.p[0],B,8)||[]);   // outside of a bend: asphalt up to the kerb
     n.poly=hullish(P,n);const dirt=n.arms.every(a=>a.e.dirt),deck=n.arms.some(a=>a.e.deck[a.e.a===n.id?0:a.e.deck.length-1]);
     addPoly(n.poly,n.y,{node:n.id,dirt,deck:false});
-    n.corners=[];for(let i=0;i<n.arms.length;i++){const A=n.arms[i],B=n.arms[(i+1)%n.arms.length];if(!A.e.sw&&!B.e.sw||n.arms.length<3&&A.e===B.e)continue;const p=[A.p[1],A.e.sw?A.q[1]:A.p[1],B.e.sw?B.q[0]:B.p[0],B.p[0]];const c={p,y:n.y};n.corners.push(c);if(A.e.sw&&B.e.sw)addPoly(p,n.y,{up:.14,node:n.id})}}
+    if(n.arms.length===2){const[A,B]=n.arms;if(A.e!==B.e&&!A.e.dirt&&!B.e.dirt&&A.e.cls!=='mw'&&B.e.cls!=='mw'){const m=q=>[(q[0][0]+q[1][0])/2,(q[0][1]+q[1][1])/2],a=m(A.p),b=m(B.p);const far=(X,q)=>{along(X.e,X.e.a===n.id?X.c+.7:X.e.len-X.c-.7,Q);return[Q.x,Q.z,Q.y+.015]};n.line=[far(A),a,...bend(a,A,b,B,10)||[],b,far(B)]}}   // middle line runs on through a bend
+    n.corners=[];for(let i=0;i<n.arms.length;i++){const A=n.arms[i],B=n.arms[(i+1)%n.arms.length];if(!A.e.sw&&!B.e.sw||n.arms.length<3&&A.e===B.e)continue;const p=[A.p[1],A.e.sw?A.q[1]:A.p[1],B.e.sw?B.q[0]:B.p[0],B.p[0]];if(reflex(A,B)){const I=[p[0],...bend(p[0],A,p[3],B,8)||[],p[3]],O=[p[1],...bend(p[1],A,p[2],B,8)||[],p[2]];if(I.length===O.length&&I.length>2){n.corners.push({band:[I,O],y:n.y});if(A.e.sw&&B.e.sw)for(let j=0;j+1<I.length;j++)addPoly([I[j],O[j],O[j+1],I[j+1]],n.y,{up:.14,node:n.id});continue}}
+      const c={p,y:n.y,arc:kerbArc(A,B)};{const x=cross2(p[0],p[1],p[3],p[2],Math.hypot(p[1][0]-p[2][0],p[1][1]-p[2][1])<1.8);if(x)p[1]=p[2]=x}if(c.arc)p.push(...c.arc); /* short corners: the two pavements already overlap */ n.corners.push(c);if(A.e.sw&&B.e.sw)addPoly(p,n.y,{up:.14,node:n.id})}}
   for(const r of REGIONS)for(const p of r.pads||[])addPad(p).reg=r.id;
   /* houses */
   const H=new Map(),hk=(x,z)=>Math.floor(x/40)*4096+Math.floor(z/40);
@@ -80,4 +83,13 @@ export function extendCity(city){
 /** a profile point at both mouths, so that the road is level where it meets the crossing */
 function insertCuts(e){for(const s of[e.cut[0]+1,e.len-e.cut[1]-1]){const Q=along(e,s,{}),c=e.cum,p=e.pts;let k=0;while(k<c.length-2&&c[k+1]<s)k++;const a=k&&s-c[k]<2.5,b=k+1<c.length-1&&c[k+1]-s<2.5;p.splice((a?k:k+1)*3,(a?3:0)+(b?3:0),Q.x,0,Q.z);shape(e)}}
 /** orders the outline points around the node so the surface is convex enough */
+/** crossing point of the segments a-b and c-d (far: of the lines through them), or null */
+function cross2(a,b,c,d,far){const ux=b[0]-a[0],uz=b[1]-a[1],vx=d[0]-c[0],vz=d[1]-c[1],D=ux*vz-uz*vx;if(Math.abs(D)<1e-6)return null;const wx=c[0]-a[0],wz=c[1]-a[1],t=(wx*vz-wz*vx)/D,s=(wx*uz-wz*ux)/D;return far&&t>0&&s>0||t>0&&t<1&&s>0&&s<1?[a[0]+ux*t,a[1]+uz*t]:null}
+/** the way from arm A round to arm B covers more than half a turn: outside of a bend */
+const reflex=(A,B)=>{let g=(B.a-A.a)%(Math.PI*2);if(g<0)g+=Math.PI*2;return g>Math.PI+.3};
+/** n-1 points of the curve from a (border of arm A) to b (border of arm B) that runs on along both borders, or null when they are parallel */
+function bend(a,A,b,B,n){const D=A.dx*B.dz-A.dz*B.dx;if(Math.abs(D)<.25)return null;const wx=b[0]-a[0],wz=b[1]-a[1],t=(wx*B.dz-wz*B.dx)/D,u=(wx*A.dz-wz*A.dx)/D;if(t>-.4||u>-.4||t<-26||u<-26)return null;
+  const c=[a[0]+A.dx*t,a[1]+A.dz*t],o=[];for(let i=1;i<n;i++){const s=i/n,p=(1-s)*(1-s),q=2*s*(1-s),r=s*s;o.push([a[0]*p+c[0]*q+b[0]*r,a[1]*p+c[1]*q+b[1]*r])}return o}
+/** rounded kerb between the right side of arm A and the left side of arm B: points from B back to A, or null when the kerb runs straight on */
+const kerbArc=(A,B)=>A.e.sw&&B.e.sw?bend(B.p[0],B,A.p[1],A,7):null;
 function hullish(P,n){const Q=[...P].sort((a,b)=>a[0]-b[0]||a[1]-b[1]),x=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),l=[],u=[];for(const p of Q){while(l.length>1&&x(l[l.length-2],l[l.length-1],p)<=0)l.pop();l.push(p)}for(const p of Q.reverse()){while(u.length>1&&x(u[u.length-2],u[u.length-1],p)<=0)u.pop();u.push(p)}l.pop();u.pop();return l.concat(u)}

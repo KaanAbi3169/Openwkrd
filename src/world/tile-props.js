@@ -5,7 +5,7 @@ import {clearance,latticeHeight,along} from './ground.js';import {RAMPS,VIEWS} f
 import {key,tileOf} from './tile-ground.js';
 import {zoneAt,woods,FIELDS,fieldAt} from './cover.js';
 import {HEADS} from './props-geo.js';
-import {footprint} from './landmarks.js';
+import {footprint} from './landmarks.js';import {taken} from './house-forms.js';
 import {hash,makeRng} from '../core/util.js';
 const PI=Math.PI,RI=TX/2,RJ=TZ/2,STEP=6.4;
 const LAMP={c:[1,.6,.27],R:8.5},WARM={c:[1,.68,.34],R:5.6};
@@ -90,7 +90,7 @@ export function createPlants(G,index){
     if(b.kind==='house'||b.kind==='villa'){const villa=b.kind==='villa',T=villa?['pine','cypress','oak','cypress']:b.look==='altstadt'?['oak']:['oak','beech','tree1','pine','beech'];
       for(let k=R.int(1,villa?5:3);k--;)tree(R.pick(T),R.range(-b.w*.6,b.w*.6),back-R.range(3.5,9),R.range(.75,1.2));
       if(L>4.5&&R.chance(.6))tree(villa?'cypress':R.pick(['oak','beech','tree2']),-b.w/2+R.range(-.4,2),L*.6,R.range(.7,1));
-      for(let u=-b.w/2+.8;u<b.w/2-3;u+=1.5)if(Math.abs(u)>1.9&&R.chance(.55))tree('bush',u,.75,R.range(.42,.7));
+      for(let u=-b.w/2+.8;u<b.w/2-3;u+=1.5)if(Math.abs(u)>1.9&&R.chance(.55)&&!taken(b._spec,u))tree('bush',u,.75,R.range(.42,.7));
       if(R.chance(villa?.9:.42))for(const e of[-1,1]){if(R.chance(.35))continue;for(let v=back-6;v<L-1.6;v+=2){const[x,z]=at(e*(b.w/2+2.9),v);if(ok(x,z,.7)&&!drive(x,z))put('hedge',x,z,b.yaw+PI/2,.3,{syy:.95+(b.seed%7)*.05,force:1,y:latticeHeight(x,z)-.03})}}
       if(R.chance(.35)){const[x,z]=at(R.range(-3,3),back-R.range(3,6));if(ok(x,z,1.5)){put('table',x,z,R()*6,.8);if(R.chance(.6))put('umbrella',x+.2,z,0,0,{force:1,tint:R.pick(CLOTH)})}}
       if(R.chance(.5)){const[x,z]=at(b.w/2+1,R.range(-3,0));if(ok(x,z,.4))put('bin',x,z,b.yaw,.4)}}

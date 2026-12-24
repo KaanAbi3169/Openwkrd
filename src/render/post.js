@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {TONE_GLSL} from './shading.js';
 const VS=`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 export const GRADES={ // sat, contrast, vignette, tint rgb, gain
-  normal:{sat:.74,con:1.1,vig:.3,tint:[1,1,1]},
+  normal:{sat:.93,con:1.08,vig:.24,tint:[1,1,1]},
   wasted:{sat:.06,con:1.07,vig:.5,tint:[1.02,.93,.9]},
   busted:{sat:.25,con:1.05,vig:.45,tint:[.86,.95,1.14]},
   title:{sat:1.12,con:1.06,vig:.55,tint:[1.05,.97,.95]},

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {Geo} from './building-geo.js';import {W} from './building-mat.js';import {Signs} from './building-signs.js';
 import {doorPicture,makeSpec,base,detailSteps,yardBoxes,DOORS} from './building-styles.js';import {LABEL} from './buildings.js';
-import {marksOf} from './landmarks.js';
+import {marksOf} from './landmarks.js';import {fine} from './facade-fit.js';
 export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.material)return null;const mat=A.material,ht=G.city.height,scratch=new Geo(32768),bg=new Geo(32768),marks=marksOf(G,index);
   const mesh=(g,cast,far)=>{const m=new THREE.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;m.name='tilehouses';group.add(m);return m};
   const range=()=>[70,90,130,180][G.render?.quality?.tier??1]||110;
@@ -31,7 +31,7 @@ export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.materi
     /** next piece of work: walls of the nearest tile, then its details */
     next(tiles,near=150){let a=null,b=null;const r=range();for(const t of tiles.values()){if(!t.ready)continue;if(!t.hbuilt){if(!a||t.d<a.d)a=t}else if(!t.pbuilt&&t.d<r&&t.houses.length&&(!b||t.d<b.d))b=t}
       if(a&&!(b&&b.d<40&&a.d>=near))return{t:a,g:walls(a),k:'walls',n:0};return b?{t:b,g:porches(b),k:'porches',n:0}:null},
-    look(t){if(t.house)t.house.castShadow=t.d<90;if(t.porch){t.porch.visible=t.d<range()+25;t.porch.castShadow=t.d<30;if(t.d>range()+110){free(t.porch);t.porch=null;t.pbuilt=false}}},
+    look(t){const q=G.render?.quality?.tier??1;if(t.house){t.house.castShadow=t.d<90;const u=t.house.geometry.userData;t.house.geometry.setDrawRange(0,t.d<[90,130,420,1e9][q]?u.all:u.core)}if(t.porch){fine(t.porch,t.d,q);t.porch.visible=t.d<range()+25;t.porch.castShadow=t.d<30;if(t.d>range()+110){free(t.porch);t.porch=null;t.pbuilt=false}}},
     drop(t){for(const k of['house','porch','signs'])if(t[k]){free(t[k]);t[k]=null}solid(t,false)}};
   const free=m=>{group.remove(m);m.geometry.dispose()};
   return api}

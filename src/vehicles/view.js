@@ -5,7 +5,7 @@ import {convert,plates,splitDoors,addons,probe,wheelRig,brakeDisc,caliper,heavyW
 import {tessellate,splitPanels,weld,tagKit} from './panels.js';
 import {makeMaterial,makeDecals,makeData,makeCages,makeShadowDepth,W,PREVIEW0,FINISH,LIV} from './material.js';
 import {NODES,cage,sampleCage} from './deform.js';
-import {MODELS,KITS,EXHAUSTS,perf} from './models.js';import {kitGeo,exhaustGeo} from './kits.js';import {bikeTyre,withoutStand,sideStand,standAt} from './bike-parts.js';
+import {readMid,addShared} from './lod.js';import {MODELS,KITS,EXHAUSTS,perf} from './models.js';import {kitGeo,exhaustGeo} from './kits.js';import {bikeTyre,withoutStand,sideStand,standAt} from './bike-parts.js';
 import {createCabins} from './cabin.js';import {probeUniforms} from '../render/probe.js';
 const MAXI=1100,MAXL=420,HIDE=new THREE.Matrix4().makeScale(0,0,0);
 const FXV=/*glsl*/`attribute vec4 aP;attribute vec4 aU;attribute vec4 aV;attribute vec4 aC;varying vec2 vQ;varying vec4 vC;varying float vK;varying float vD;uniform float uMul;
@@ -38,7 +38,7 @@ void main(){vec3 c=vec3(0.);float a=0.;vec2 q=clamp(vQ,-1.,1.);float r=length(q)
 const FRAMELESS=new Set(['coupe','sport','muscle','roadster']),SILL={compact:.2,cruiser:.2,pickup:.24,van:.27,minivan:.27,ambulance:.27,offroad:.2,truck:.5,firetruck:.45,bus:.3};   // door windows without a frame; height of the door's lower edge above the lowest point of the body
 export function createView(G){
   const A=G.assets,mc=A.meta.cars,mv=A.meta.vehicles||{},geos=new Map(),V={geos,meta:{},cell:null};
-  V.near=42;const atlas=A.tex('cars'),atlasM=A.tex('cars_mr',{srgb:false}),atlas2=A.tex('vehicles'),dec=makeDecals(),data=makeData(),D=data.image.data,cages=makeCages(),DF=cages.image.data;V.names=dec.names;
+  V.near=42;V.full=1e9;const atlas=A.tex('cars'),atlasM=A.tex('cars_mr',{srgb:false}),atlas2=A.tex('vehicles'),dec=makeDecals(),data=makeData(),D=data.image.data,cages=makeCages(),DF=cages.image.data;V.names=dec.names;
   const c3=x=>({value:new THREE.Color(x)});
   const U={uVeh:{value:data},uDef:{value:cages},uAtlas:{value:atlas},uAtlasM:{value:atlasM},uAtlas2:{value:atlas2},uDecal:{value:dec.tex},uEnv:{value:null},uEnvOn:{value:0},uT:{value:0},uNight:{value:0},uWet:{value:0},uSkyTop:c3(0x4f8fd0),uSkyHor:c3(0xbfd3dd),uGnd:c3(0x4a4a48),...(G.render?.probe?.U||probeUniforms())};
   /* ---- geometry library ---- */
@@ -58,9 +58,9 @@ export function createView(G){
     else m.doorZ=0}
   function hi2(g){return{geo:g}}
   /* ---- batches ---- */
-  let nv=0,ni=0;for(const g of geos.values()){nv+=g.attributes.position.count;ni+=g.index.count}
+  const mids=readMid(A.bins.car_mid,geos);V.mids=mids.size;let nv=0,ni=0;for(const g of geos.values()){nv+=g.attributes.position.count;ni+=g.index.count}for(const x of mids.values())ni+=x.length;
   const mat=makeMaterial(G,U),bm=new THREE.BatchedMesh(MAXI,nv,ni,mat);bm.name='vehicles';bm.frustumCulled=false;bm.sortObjects=false;bm.receiveShadow=true;bm.raycast=()=>{};
-  const gid=new Map();for(const [k,g] of geos)gid.set(k,bm.addGeometry(g));
+  const gid=new Map();for(const [k,g] of geos)gid.set(k,bm.addGeometry(g));const lod2=new Map();for(const [k,x] of mids)lod2.set(k,addShared(bm,gid.get(k),x));const level=(k,mid)=>mid&&lod2.get(k)||gid.get(k);
   {const i=bm.addInstance(gid.get('sp_lip'));bm.setColorAt(i,new THREE.Color(0,0,0));bm.setMatrixAt(i,HIDE);bm.setVisibleAt(i,false)}   // creates the per-instance texture before any warm-up compile
   // shadow-only proxies
   let sv=0,si=0;for(const [k,g] of geos)if(k.startsWith('far_')){sv+=g.attributes.position.count;si+=g.index.count}
@@ -89,11 +89,11 @@ export function createView(G){
   const calKey=(M,mods)=>(mods.brakes|0)>0||M.brake>1.05||['sport','coupe','muscle','roadster'].includes(M.id)?'caliper_s':'caliper';
   const wheelKey=(M,m,mods)=>geos.has('wheel_'+mods.wheels)&&M.kind==='car'?mods.wheels:designs.includes(M.wheel)?M.wheel:M.geo;
   function attach(M,m,mods){const L=[];if(M.siren&&(M.livery==='police'))L.push(['lightbar',[0,m.roof,m.doorZ-.3]]);if(M.livery==='taxi')L.push(['taxisign',[0,m.roof,m.doorZ-.3]]);const sg=mods.spoiler&&spGeo(mods.spoiler);if(sg&&geos.has(sg)&&M.kind==='car')L.push([sg,m.boot]);if(M.kind==='car'){const hi=geos.get('hi_'+M.geo),q=(k,f)=>{const n=fitted(k,f);if(n)L.push([n,[0,0,0]])},ex=mods.exhaust||((mods.engine|0)>1||mods.turbo?'twin':null);if(EXHAUSTS[ex])q(`ex_${M.geo}_${ex}`,()=>exhaustGeo(hi,m,ex));if(KITS[mods.kit])q(`kit_${M.geo}_${mods.kit}`,kitOf(M,m,mods.kit))}return L}
-  V.attach=v=>{if(!rows.length)return false;const M=v.M,m=v.m;const w=v.w={row:rows.pop(),body:-1,wheels:[],cal:[],att:[],doors:[null,null],far:null,vis:true,sh:-1,pan:{},wear:true};w.body=inst('hi_'+M.geo,w.row,0);w.far=false;w.sh=sm.addInstance(sid.get('far_'+M.geo));sm.setColorAt(w.sh,tag.setRGB(w.row,0,0,THREE.LinearSRGBColorSpace));
+  V.attach=v=>{if(!rows.length)return false;const M=v.M,m=v.m;const w=v.w={row:rows.pop(),body:-1,wheels:[],cal:[],att:[],doors:[null,null],far:null,vis:true,sh:-1,pan:{},wear:true};w.body=inst('hi_'+M.geo,w.row,0);w.far=w.mid=false;w.sh=sm.addInstance(sid.get('far_'+M.geo));sm.setColorAt(w.sh,tag.setRGB(w.row,0,0,THREE.LinearSRGBColorSpace));
     D.fill(0,w.row*W*4,(w.row+1)*W*4);build(v);return true};
   function build(v){const w=v.w,M=v.M,m=v.m;for(const i of w.wheels)bm.deleteInstance(i);for(const i of w.cal)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);w.wheels.length=0;w.att.length=0;w.cal.length=0;dress(w.row,M,v.mods,v.plateCell,m);
     const wk=wheelKey(M,m,v.mods);w.ws=M.kind==='car'?m.wheelR/wheelR[wk]:1;w.wx=w.ws*(M.id==='bus'||M.mass>7000?1.25:1);
-    m.wheels.forEach((p,i)=>w.wheels.push(inst(M.kind==='bike'?`wheel_${M.geo}_${i?'r':'f'}`:'wheel_'+wk,w.row,1)));if(M.kind==='car'&&M.mass<6000)m.wheels.forEach(()=>w.cal.push(inst(calKey(M,v.mods),w.row,1)));
+    w.far=null;w.wk=m.wheels.map((p,i)=>M.kind==='bike'?`wheel_${M.geo}_${i?'r':'f'}`:'wheel_'+wk);for(const k of w.wk)w.wheels.push(inst(k,w.row,1));if(M.kind==='car'&&M.mass<6000)m.wheels.forEach(()=>w.cal.push(inst(calKey(M,v.mods),w.row,1)));
     for(const [k,p] of attach(M,m,v.mods))w.att.push({i:inst(k,w.row,k.startsWith('kit_')||k.startsWith('ex_')?3:2),k,p});
     if(M.kind==='heli')for(const k of ['heli_rotor','heli_tailrotor'])w.att.push({i:inst(k,w.row,2),k,p:mv[k].at});if(m.fork)w.att.push({i:inst('fork_'+M.geo,w.row,2),k:'fork',p:m.fork.at});if(M.kind==='bike')w.att.push({i:inst('stand_'+M.geo,w.row,2),k:'stand',p:standAt(M.geo)});v.dirty=true}
   V.rebuild=build;
@@ -129,7 +129,7 @@ export function createView(G){
   const vis=(i,b)=>{if(bm.getVisibleAt(i)!==b)bm.setVisibleAt(i,b)};
   /** v.object.matrix = body transform, v.base = chassis plane transform */
   V.update=(v,d,max)=>{const w=v.w;if(!w)return;if(w.wear){w.wear=false;writeWear(w.row,v)}const hide=d>max||v.hidden;if(hide){if(w.vis){w.vis=false;closeUp(w);vis(w.body,false);for(const i of w.wheels)vis(i,false);for(const i of w.cal)vis(i,false);for(const a of w.att)vis(a.i,false);sm.setVisibleAt(w.sh,false)}return}
-    const NEAR=V.near,far=d>(w.far?NEAR-3:NEAR+3),sw=far!==w.far||!w.vis;if(sw){w.far=far;w.vis=true;vis(w.body,true);bm.setGeometryIdAt(w.body,gid.get((far?'far_':'hi_')+v.M.geo));bm.setColorAt(w.body,tag.setRGB(w.row,far?4:0,0,THREE.LinearSRGBColorSpace));for(const i of w.wheels)vis(i,!far);for(const i of w.cal)vis(i,!far);for(const a of w.att)vis(a.i,a.k!=='fork'&&a.k!=='stand'||!far)}
+    const NEAR=V.near,far=d>(w.far?NEAR-3:NEAR+3),mid=!far&&d>(w.mid?V.full-1:V.full+1),sw=far!==w.far||mid!==w.mid||!w.vis;if(sw){w.far=far;w.mid=mid;w.vis=true;vis(w.body,true);bm.setGeometryIdAt(w.body,far?gid.get('far_'+v.M.geo):level('hi_'+v.M.geo,mid));if(!far){w.wheels.forEach((i,n)=>bm.setGeometryIdAt(i,level(w.wk[n],mid)));for(const a of w.att)if(a.k==='fork')bm.setGeometryIdAt(a.i,level('fork_'+v.M.geo,mid))}bm.setColorAt(w.body,tag.setRGB(w.row,far?4:0,0,THREE.LinearSRGBColorSpace));for(const i of w.wheels)vis(i,!far);for(const i of w.cal)vis(i,!far);for(const a of w.att)vis(a.i,a.k!=='fork'&&a.k!=='stand'||!far)}
     const sh=d<62;if(sm.getVisibleAt(w.sh)!==sh)sm.setVisibleAt(w.sh,sh);if(!v.dirty&&!sw)return;
     bm.setMatrixAt(w.body,v.object.matrix);sm.setMatrixAt(w.sh,v.object.matrix);
     if(!far){const P=v.m.wheels,k=w.ws,bike=v.M.kind==='bike';for(let i=0;i<w.wheels.length;i++){const p=P[i],px=p[0]+(bike?0:Math.sign(p[0])*(v.P.track||0)),fr=p[2]>v.m.wz1-.3,rt=p[0]<-.01,wi=(fr?0:2)+(rt?1:0),hub=v.hub?v.hub[wi]:0,off=v.wo[wi],fl=v.tyres[(fr?0:2)+(rt?1:0)]?0:-.07*(v.m.wheelR/.3);let dx=0,dz=0,toe=0;if(hub>.01){const q=disp(v,p[0],p[1],p[2]);dx=clamp(q[0],-.2,.2)*.8;dz=clamp(q[2],-.3,.3)*.8;toe=(rt?-1:1)*hub*(fr?-.24:.12)}rot(M1,(fr&&!bike?v.steerA:0)+toe+(rt?Math.PI:0),rt?-v.spin:v.spin);scl(M1,w.wx,k,k);if(hub>.01)M1.premultiply(M3.makeRotationZ((rt?-1:1)*hub*.3));   // bent suspension: toe, camber and the wheel pushed back
@@ -157,7 +157,7 @@ export function createView(G){
       if(v.neon&&d<110&&air>.4){const k=.35+night*.75,sx=m.max[0]*1.75,sz=m.max[2]*1.3;quad(3,X,v.gy+.055,Z,L.x*sx,L.y*sx,L.z*sx,F.x*sz,F.y*sz,F.z*sz,0,v.neon.r*k,v.neon.g*k,v.neon.b*k,0)}
       if(v.nitroActive){for(let s=-1;s<2;s+=2){pt(v,s*.12,m.min[1]+.12,m.min[2]-.15);quad(2,P.x,P.y,P.z,.55+Math.random()*.25,0,0,0,1,0,1,.3,.65,2.4,0)}}}
     q.instanceCount=nq;fm.visible=nq>0;rm.visible=nq>0&&night>.12&&!!G.render?.hdr;fm.material.uniforms.uMul.value=rm.visible?1:0;if(nq){ib.clearUpdateRanges();ib.addUpdateRange(0,nq*16);ib.needsUpdate=true}};
-  V.sky=()=>{V.near=(G.render?.quality?.tier??2)<2?30:42;const s=G.sky,u=s&&s.uniforms;U.uT.value=G.time%1000;U.uNight.value=s?.night||0;U.uWet.value=s?.wet||0;fm.material.uniforms.uHaze.value=.22+.3*(s?.wet||0);if(u&&u.uSkyTop){U.uSkyTop.value.copy(u.uSkyTop.value);U.uSkyHor.value.copy(u.uFogColor.value);const e=s.envMap;U.uEnv.value=e&&e.isCubeTexture?e:null;U.uEnvOn.value=U.uEnv.value?1:0}else{const n=1-(s?.night||0)*.95;U.uSkyTop.value.setRGB(.09*n,.26*n,.62*n);U.uSkyHor.value.setRGB(.55*n+.01,.68*n+.012,.78*n+.025)}U.uGnd.value.copy(U.uSkyHor.value).multiplyScalar(.28)};
+  V.sky=()=>{const q=G.render?.quality?.tier??2;V.near=V.mids?[28,42,60,90][q]:q<2?30:42;V.full=V.mids?[6,9,18,40][q]:1e9;const s=G.sky,u=s&&s.uniforms;U.uT.value=G.time%1000;U.uNight.value=s?.night||0;U.uWet.value=s?.wet||0;fm.material.uniforms.uHaze.value=.22+.3*(s?.wet||0);if(u&&u.uSkyTop){U.uSkyTop.value.copy(u.uSkyTop.value);U.uSkyHor.value.copy(u.uFogColor.value);const e=s.envMap;U.uEnv.value=e&&e.isCubeTexture?e:null;U.uEnvOn.value=U.uEnv.value?1:0}else{const n=1-(s?.night||0)*.95;U.uSkyTop.value.setRGB(.09*n,.26*n,.62*n);U.uSkyHor.value.setRGB(.55*n+.01,.68*n+.012,.78*n+.025)}U.uGnd.value.copy(U.uSkyHor.value).multiplyScalar(.28)};
   /* ---- stand-alone object for shops / thumbnails ---- */
   V.preview=(id,mods={},cabin=false)=>{let still=null;const M=MODELS[id];if(!M)return null;const m=V.meta[M.geo],row=prow.shift();prow.push(row);const g=new THREE.Group();g.name='preview_'+id;const mats=[0,1,2,3].map(k=>{const a=makeMaterial(G,U);a.userData.u={uRow:{value:new THREE.Vector2(row,k)}};return a});V.sky();
     const mesh=(k,kind)=>{const o=new THREE.Mesh(geos.get(k),mats[kind]);o.castShadow=true;o.raycast=()=>{};return o};let neon=null;

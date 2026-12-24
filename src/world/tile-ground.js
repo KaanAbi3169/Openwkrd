@@ -41,6 +41,7 @@ const S={road:{A:L.asphalt,kind:K.road,tint:[.86,.86,.88]},cross:{A:L.asphalt,ki
 export const STYLE=S;
 const PAD={gravel:{A:L.dirt,B:L.concrete,mix:.4,kind:K.yard,tint:[.84,.85,.86],wear:.5},yard:{A:L.concrete,B:L.cracked,mix:.35,kind:K.yard,tint:[.9,.9,.88],wear:.4},plaza:{A:L.slabs,B:L.concrete,mix:.15,kind:K.plain,tint:[.96,.97,1.04],wear:.15},quay:{A:L.concrete,B:L.cracked,mix:.4,kind:K.plain,tint:[.84,.83,.8],wear:.5},apron:{A:L.concrete,B:L.cracked,mix:.22,kind:K.plain,tint:[.8,.81,.82],wear:.45},works:{A:L.concrete,B:L.dirt,mix:.34,kind:K.yard,tint:[.8,.79,.76],wear:.6},
   runway:{A:L.asphalt,kind:K.cross,tint:[.74,.74,.77],wear:.25},taxi:{A:L.asphalt,kind:K.cross,tint:[.88,.88,.9],wear:.3},lot:{A:L.asphalt,B:L.cracked,mix:.2,kind:K.lot,tint:[.92,.91,.9],wear:.35},pier:S.wood};
+const LINE={A:L.concrete,kind:K.kerb,tint:[1.02,.74,.22]};
 const PAINT={A:L.concrete,kind:K.kerb,tint:[1.27,1.27,1.27]},YELLOW={A:L.concrete,kind:K.kerb,tint:[1.27,.86,.12]},JOINT={A:L.asphalt,kind:K.plain,tint:[.7,.7,.7]};
 
 /* ---- which piece of the road graph lies in which tile ---- */
@@ -120,9 +121,16 @@ function fan(B,P,y,par){let ar=0;const n=P.length,o=B.v;for(let i=0,j=n-1;i<n;j=
 function junction(B,n){if(!n.poly)return;const dirt=n.arms.every(a=>a.e.dirt),wet=n.arms.some(a=>a.e.deck[a.e.a===n.id?0:a.e.deck.length-1]);
   B.st(dirt?{...S.track,mix:.25}:{...S.cross,wear:.3}).nor(0,1,0);fan(B,n.poly,n.y,p=>[p[0]-n.x,p[1]-n.z]);
   skirt(B,n.poly,n.y,-.02,-.02-SHOULDER*FALL,SHOULDER,S.gravel);if(wet)skirt(B,n.poly,n.y,-.3,-3,.3,S.beton);
-  for(const c of n.corners||[]){const p=c.p;B.st(S.walk).nor(0,1,0);fan(B,p,n.y+CURB);skirt(B,p,n.y,VERGE,VERGE-SHOULDER*VFALL,SHOULDER,{A:L.grass,B:L.dirt,mix:.2,kind:K.coast,tint:[.92,.96,.86]});
-    const a=p[0],b=p[3],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>.2){let nx=(b[1]-a[1])/l,nz=-(b[0]-a[0])/l;if(nx*(n.x-a[0])+nz*(n.z-a[1])<0){nx=-nx;nz=-nz}B.st(S.wall).nor(nx,0,nz);const q=B.put(a[0],n.y-.02,a[1]);B.put(b[0],n.y-.02,b[1]);B.put(b[0],n.y+CURB,b[1]);B.put(a[0],n.y+CURB,a[1]);B.quad(q,q+1,q+2,q+3);B.quad(q,q+3,q+2,q+1);
-      B.st(S.kerb).nor(0,1,0);const r=B.put(a[0],n.y+CURB+.003,a[1]);B.put(b[0],n.y+CURB+.003,b[1]);B.put(b[0]-nx*.18,n.y+CURB+.003,b[1]-nz*.18);B.put(a[0]-nx*.18,n.y+CURB+.003,a[1]-nz*.18);B.quad(r,r+1,r+2,r+3);B.quad(r,r+3,r+2,r+1)}}}
+  if(n.line)for(const o of[-.15,.15]){B.st(LINE).nor(0,1,0);const P=n.line,R=P.map((q,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[1]-a[1])/l,-(b[0]-a[0])/l]});for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],u=R[i],v=R[i+1],w=.06,ya=(a[2]??n.y)+.012,yb=(b[2]??n.y)+.012,q=B.put(a[0]+u[0]*(o-w),ya,a[1]+u[1]*(o-w));B.put(b[0]+v[0]*(o-w),yb,b[1]+v[1]*(o-w));B.put(b[0]+v[0]*(o+w),yb,b[1]+v[1]*(o+w));B.put(a[0]+u[0]*(o+w),ya,a[1]+u[1]*(o+w));B.quad(q,q+1,q+2,q+3);B.quad(q,q+3,q+2,q+1)}}
+  const LAWN={A:L.grass,B:L.dirt,mix:.2,kind:K.coast,tint:[.92,.96,.86]},h=n.y+CURB;
+  for(const c of n.corners||[]){let K2;
+    if(c.band){const[I,O]=c.band;K2=I;B.st(S.walk).nor(0,1,0);for(let i=0;i+1<I.length;i++)fan(B,[I[i],O[i],O[i+1],I[i+1]],h);for(let i=0;i+1<O.length;i++)slope(B,O[i],O[i+1],n,n.y+VERGE,n.y+VERGE-SHOULDER*VFALL,LAWN)}   // pavement round the outside of a bend
+    else{const p=c.p;K2=[p[3],...(c.arc||[]),p[0]];B.st(S.walk).nor(0,1,0);fan(B,p,h);slope(B,p[1],p[2],n,n.y+VERGE,n.y+VERGE-SHOULDER*VFALL,LAWN)}   // lawn only behind the pavement, never on the road side
+    const N=K2.map((q,i)=>{const a=K2[Math.max(0,i-1)],b=K2[Math.min(K2.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let x=(b[1]-a[1])/l,z=-(b[0]-a[0])/l;if(x*(n.x-q[0])+z*(n.z-q[1])<0){x=-x;z=-z}return[x,z]});   // kerb: face to the road and top stone
+    for(let i=0;i+1<K2.length;i++){const a=K2[i],b=K2[i+1],u=N[i],v=N[i+1];if(Math.hypot(b[0]-a[0],b[1]-a[1])<.03)continue;B.st(S.wall).nor((u[0]+v[0])/2,0,(u[1]+v[1])/2);const q=B.put(a[0],n.y-.02,a[1]);B.put(b[0],n.y-.02,b[1]);B.put(b[0],h,b[1]);B.put(a[0],h,a[1]);B.quad(q,q+1,q+2,q+3);B.quad(q,q+3,q+2,q+1);
+      B.st(S.kerb).nor(0,1,0);const r=B.put(a[0],h+.003,a[1]);B.put(b[0],h+.003,b[1]);B.put(b[0]-v[0]*.18,h+.003,b[1]-v[1]*.18);B.put(a[0]-u[0]*.18,h+.003,a[1]-u[1]*.18);B.quad(r,r+1,r+2,r+3);B.quad(r,r+3,r+2,r+1)}}}
+/** lawn falling away from the pavement edge a-b, on the side turned away from the junction */
+function slope(B,a,b,n,y0,y1,st){const l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)return;let x=(b[1]-a[1])/l,z=-(b[0]-a[0])/l;if(x*(n.x-a[0])+z*(n.z-a[1])>0){x=-x;z=-z}x*=SHOULDER;z*=SHOULDER;B.st(st).nor(0,1,0);const q=B.put(a[0],y0,a[1]);B.put(b[0],y0,b[1]);B.put(b[0]+x,y1,b[1]+z);B.put(a[0]+x,y1,a[1]+z);const f=(b[0]-a[0])*z-(b[1]-a[1])*x<0;if(f)B.quad(q,q+1,q+2,q+3);else B.quad(q,q+3,q+2,q+1)}
 
 /* ---- paved areas ---- */
 const GLYPH={1:['010','110','010','010','111'],2:['111','001','111','100','111'],3:['111','001','111','001','111'],6:['111','100','111','101','111'],8:['111','101','111','101','111'],0:['111','101','101','101','111']};

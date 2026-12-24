@@ -1,7 +1,7 @@
 // Exteriors of every building. Base mesh (massing, windows, roofs, crowns) = a few big chunks, always visible, so the skyline has no
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
 import * as THREE from 'three';import {Geo} from './building-geo.js';import {F,facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
-import {doorPicture,neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {SIDEWALK} from './city.js';
+import {doorPicture,neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {fine} from './facade-fit.js';import {SIDEWALK} from './city.js';
 export const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
 const POOL=12,CELL=250;
 export default function create(G){
@@ -60,7 +60,7 @@ export default function create(G){
   const range=()=>[75,100,140,190][G.render&&G.render.quality?G.render.quality.tier:1]||120;
   let tick=0,lx=1e9,lz=1e9;
   const scan=()=>{const p=G.camera3.position;if(p.x>2400)return;trim(p);const r=range(),jump=Math.hypot(p.x-lx,p.z-lz)>60;lx=p.x;lz=p.z;let best=null;
-    for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<28;if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
+    for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<28;fine(c.mesh,c.d,G.render?.quality?.tier??1);if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
     if(jump){if(job)stepJob(1e9);for(const c of chunks)if(!c.mesh&&c.d<55){startJob(c);stepJob(1e9)}U.uNear.value=[38,60,80,100][G.render&&G.render.quality?G.render.quality.tier:1]||60}
     else if(!job&&best)startJob(best)};
   const api={group,farSkyline:true,material:mat,signMaterial:smat,signMeta:G.assets.meta.facade_signs,specs:sp,windows:win,

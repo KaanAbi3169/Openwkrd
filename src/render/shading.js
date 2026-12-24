@@ -16,7 +16,7 @@ uniform vec4 bdFogSun;uniform vec3 bdFogCol;
 vec3 bdFogColor(vec3 base,vec3 dir){float s=max(dot(dir,bdFogSun.xyz),0.);float s2=s*s;float s8=s2*s2;s8*=s8;return base+bdFogCol*(s2*.22+s8*.78);}`;
 export const TONE_GLSL=/*glsl*/`
 vec3 bdTone(vec3 c){c=max(c,vec3(0.));c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
- float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.84);c*=mix(vec3(.985,1.01,.985),vec3(1.03,1.,.94),smoothstep(0.,.7,l));return clamp(c,0.,1.);}`;
+ float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.96);c*=mix(vec3(.99,1.,1.),vec3(1.012,1.,.985),smoothstep(0.,.7,l));return clamp(c,0.,1.);}`;
 FOG.rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 FOG.sm=shared(FOG.rt.texture);FOG.sm.isRenderTargetTexture=false;   // otherwise cloneUniforms drops it
 Object.defineProperty(FOG.sm,'version',{get:()=>0,set(){}});   // and it must never be uploaded like a picture: that makes the storage immutable and the sweep cannot draw into it

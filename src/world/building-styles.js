@@ -2,6 +2,7 @@
 // and detail geometry (fire escapes, cornices, balconies …, only near the camera).
 import {makeRng} from '../core/util.js';import {W,F,T} from './building-mat.js';import {rgb} from './building-geo.js';import {fascia,awning,wear} from './facade-fit.js';
 import {balcony,balconyStyle,bay,bush,cornerTower,deck,dish,dormer,flag,mansard,parapet,plant,quoins,roofLine,skylight,stairHouse,villaDrive,waterTank} from './building-parts.js';
+import {houseBoxes,houseDetail,houseRoof,houseSpec,houseWing} from './house-forms.js';
 /** picture of assets/rooms.webp behind the shop windows, +1 */
 const ROOM={clothing:1,cafe:2,bar:2,restaurant:2,burger:2,club:2,casino_small:2,kiosk:3,pawnshop:4,jewelry:4,gunshop:4,barber:5,office:12,office_small:12,hotel:12,bank:12,casino:12,police:12,hospital:12,penthouse:12,estate:11,gym:12};
 /** room picture seen through the glass door */
@@ -31,7 +32,7 @@ export function makeSpec(b){
   if(st==='tene'){s.wal=R.pick([W.brick,W.brick,W.old,W.old,W.patch,W.crumble,W.pale]);s.col=s.wal===W.brick?R.pick(['#c9a294','#b98f82','#a88278']):s.wal===W.old?R.pick(['#bda59a','#a88f86','#9a8a86']):s.wal===W.crumble?R.pick(['#c2b08c','#a9b0a0','#b99a86','#a7a29a']):R.pick(['#c8bcae','#b8a590','#a99c96']);s.trim=R.pick(['#8e8473','#6d4a3c','#55604f','#7c776e','#b5a88f']);s.win=F.slum;s.alt=1;s.bay=2.6;s.fire=R.chance(.8);s.gAlt=s.shop?4:0;if(k==='home_start'){s.wal=W.crumble;s.col='#c9b98d';s.trim='#6f8c63';s.doorC='#4d7a4a';s.fire=true}}
   if(st==='loft'){s.cast=R.chance(.45);if(s.cast){s.wal=R.pick([W.stucco,W.stucco,W.ashlar]);s.col=R.pick(['#e6dfcf','#d9d3c4','#c8cdc6','#d8c4a6','#b9c2c8','#cfa892','#8f9d94']);s.trim=s.col;s.win=R.pick([F.arch,F.tall]);s.bay=2.5}else{s.wal=R.pick([W.brick,W.brick,W.pale,W.old]);s.col=R.pick(['#c4a496','#b48d7e','#cbb9ab','#a87f72']);s.trim=R.pick(['#d8ceb8','#b9ab92','#6e7a6c','#8d4f3e']);s.win=F.tall;s.alt=2;s.bay=2.7;s.fire=R.chance(.4)}if(!s.shop)s.g=F.tall;else if(s.g===F.shop&&R.chance(.6)){s.g=F.arcade;s.gBay=3}}
   if(st==='brown'){s.wal=R.pick([W.ashlar,W.stucco,W.brick,W.ashlar,W.pale]);s.col=s.wal===W.brick?R.pick(['#b98f82','#a87a6c']):R.pick(['#8a5a44','#7a4c3a','#9a6a50','#a88468','#6e473a','#b89a7c','#8d6a5c']);s.trim=s.wal===W.brick?'#d8ceb8':s.col;s.win=F.tall;s.bay=2.5;s.bow=!s.shop&&b.w>7.5&&R.chance(.6);s.bowSide=R.chance(.5)?-1:1;s.stoop=!s.shop;if(!s.shop)s.g=F.tall;s.doorC=R.pick(['#26392e','#5e1f1a','#1f2d45','#1c1c1e','#6b4a26'])}
-  if(st==='house'){s.wal=R.pick([W.clap,W.clap,W.pale,W.brick]);s.col=R.pick(['#e8e4d8','#c9d6d8','#e2d3ac','#b8c7b0','#d9b8a4','#a9b7c9']);if(s.wal===W.brick)s.col='#c9a294';s.trim='#f2efe6';s.win=F.house;s.g=F.house;s.bay=3;s.roof='gable';s.tile=R.pick([W.tile,W.slate,W.slate]);s.garage=b.w>11.5}
+  if(st==='house')houseSpec(b,s,R);
   if(st==='villa'){s.classic=R.chance(.5)||/Falken/.test(b.name||'');s.wal=W.stucco;s.col=s.classic?R.pick(['#f1e6d0','#ead9b8','#f0e9dd','#e8cdb0']):R.pick(['#f2f1ec','#e9e6df','#dcdedd']);s.trim='#f7f3e8';s.win=s.classic?F.villa:F.pan;s.g=s.win;s.bay=s.classic?3:3.8;s.tile=W.tile}
   if(st==='brickw'){s.wal=R.pick([W.brick,W.old,W.pale,W.conc]);s.col=R.pick(['#b08a7c','#a5948a','#b9a598']);s.trim='#6b6a66';s.win=F.grid;s.bay=3.6;if(!s.shop)s.g=F.grid;s.fire=R.chance(.3)}
   if(st==='ware'){s.wal=d==='gosse'||R.chance(.6)&&k!=='garage'?R.pick([W.old,W.brick,W.pale]):R.pick([W.corr,W.corr,W.rust]);s.col=s.wal>=W.corr?R.pick(['#8fa3ad','#b7b3a6','#a35c44','#6f8a7c','#c2a970']):R.pick(['#b08a7c','#a5948a','#b9a598']);s.trim='#5c6063';s.win=F.high;s.g=k==='workshop'?F.work:F.dock;s.bay=4.6;s.gBay=4.6;s.crown='para';s.lowGable=s.det;if(k==='garage'){s.g=F.shutter;s.col=['#c9ced2','#d9a03c','#7f8f9c'][b.seed%3];s.gBay=4.4}}
@@ -61,7 +62,7 @@ export function makeSpec(b){
   else if(st==='varro')s.vols=[{x:0,z:0,w,d:D,y0:0,y1:5*b.fh}];
   else if(st==='villa'&&s.classic&&w>17){const m=w*.52,q=(w-m)/2+.6,f1=b.fh+.25;s.vols=[{x:0,z:0,w:m,d:D,y0:0,y1:h}];for(const c of[-1,1])s.vols.push({x:c*(m/2+q/2-.6),z:-1.1,w:q,d:D-3.4,y0:0,y1:(b.seed>>2)%3&&w>24?f1:f1,wing:true})}
   else if(st==='villa'&&!s.classic)s.vols=[{x:0,z:0,w,d:D,y0:0,y1:b.fh+.35},{x:-w*.13,z:-1.4,w:w*.74,d:D-2.8,y0:b.fh+.35,y1:h}];
-  else if(st==='house'&&s.garage)s.vols=[{x:-1.8,z:0,w:w-3.6,d:D,y0:0,y1:h},{x:w/2-1.8,z:-.6,w:3.6,d:D-1.2,y0:0,y1:2.9,gar:true}];
+  else if(st==='house');   // volumes come with the form, see house-forms.js
   else if(st==='police'&&b.floors>5)s.vols=[{x:0,z:0,w,d:D,y0:0,y1:h-2*b.fh},{x:-w*.2,z:0,w:w*.6,d:D-2,y0:h-2*b.fh,y1:h}];
   else s.vols=[{x:0,z:0,w,d:D,y0:0,y1:h}];
   s.top=s.vols.reduce((a,v)=>v.y1>a.y1?v:a);s.solid=[];s.fine=[];shape(b,s);return s}
@@ -84,7 +85,7 @@ const OPEN={[F.low]:[.24,.77],[F.tall]:[.29,.71],[F.slum]:[.26,.74],[F.bars]:[.2
 /** bare wall of a street-level piece: [x0,x1] in side coordinates, everything between the openings */
 function bare(out,wl,x0,x1,m){if(!wl){out.push([x0,x1]);return}const o=OPEN[wl];if(!o)return;const w=(x1-x0)/m;for(let i=0;i<=m;i++)out.push([i?x0+w*(i-1+o[1]):x0,i<m?x0+w*(i+o[0]):x1])}
 /** pieces of the street front beside the door: [x0,x1,cells,layer] */
-const fronts=(L,s,wl)=>{const e=L/2,dx=DOORS[s.door].w/2;return[[-e,-dx],[dx,e]].filter(([a,z])=>z-a>=.05).map(([a,z])=>[a,z,cells(z-a,s.gBay),z-a<1.3?0:wl])};
+const fronts=(L,s,wl)=>{const e=L/2,dx=DOORS[s.door].w/2,c=-s.vols[0].x;return[[-e,c-dx],[c+dx,e]].filter(([a,z])=>z-a>=.05).map(([a,z])=>[a,z,cells(z-a,s.gBay),z-a<1.3?0:wl])};
 /** bare wall of the street front, known before the houses are built (the props come first) */
 export function frontWall(b){const s=makeSpec(b),v=s.vols[0],n=b._nb[0],out=[];for(const [a,z,m,w] of fronts(v.w,s,n.g>6?s.g:0))bare(out,w,a,z,m);return out}
 /** a place for a painting of about w metres on side k, or null; keeps clear of the downpipe at the left edge */
@@ -95,16 +96,16 @@ export const base=(g,sg,b,s,ground)=>{b._bare=[[],[],[],[]];s.solid.length=s.fin
   s.fill=[];for(const k of [1,3]){const n=nb[k];if(!(n.g>.04&&n.g<SLOT)||main.gar)continue;   // a slot no one could walk through is walled up, set back from both fronts
     const sg=k===1?1:-1,e=main.x+sg*main.w/2,o=e+sg*n.g/2,y1=min(main.y1,n.h)-.35,z0=main.z-main.d/2+.12,z1=main.z+main.d/2-.12,x0=min(e,o),x1=max(e,o);s.fill.push([x0,x1,z0,z1,y1]);
     centre(g,b);g.ao(.5,.8).col(s.col).mat(0,W.old,0,0);for(const [za,zb,f] of [[z0,z1,1],[z0,z1,2],[z0,z1,16]])g.box(x0,x1,ground-.4,y1,za,zb,f)}
-  for(let vi=0;vi<s.vols.length;vi++){const v=s.vols[vi];
+  for(let vi=0;vi<s.vols.length;vi++){const v=s.vols[vi];if(v.front)houseWing(g,b,s,v,side);else
     for(let k=0;k<4;k++){const L=side(g,b,v,k),n=nb[k],blocked=vi===0&&n.g<1.2,tight=vi===0&&n.g<2.4;
       let y=v.y0,vf=round(v.y0/s.fh);
       if(vi===0){ // street level
         const gh=min(s.gh,v.y1),street=n.g>6;let wl=street?s.g:k===2&&n.g>3?s.home?s.g:0:0;const al=street?s.gAlt:0;
         const gw=s.gwal??s.wal;g.ao(.62,1).col(s.gcol||s.col).mat(wl,gw,0,al);
-        if(k===0){const dx=D.w/2;for(const [x0,x1,m,wk] of fronts(L,s,wl)){bare(b._bare[0],wk,x0,x1,m);g.mat(wk,gw,0,al);g.face(x0,x1,0,gh,0,x0<0?0:20,0,(x0<0?0:20)+m,1)}
-          g.mat(0,gw).ao(.95,1).face(-dx,dx,D.h,gh)}
+        if(k===0){const dx=D.w/2,e0=-v.x;for(const [x0,x1,m,wk] of fronts(L,s,wl)){bare(b._bare[0],wk,x0,x1,m);g.mat(wk,gw,0,al);g.face(x0,x1,0,gh,0,x1<e0?0:20,0,(x1<e0?0:20)+m,1)}
+          g.mat(0,gw).ao(.95,1).face(e0-dx,e0+dx,D.h,gh)}
         else{const m=cells(L,wl===s.g?s.gBay:s.bay);bare(b._bare[k],wl,-L/2,L/2,m);g.face(-L/2,L/2,0,gh,0,40*k,0,40*k+m,1)}
-        g.ao(.5,.62).col('#77736b').mat(0,W.conc).face(-L/2,L/2,ground-.6,0);
+        g.near=true;g.ao(.5,.62).col('#77736b').mat(0,W.conc).face(-L/2,L/2,ground-.6,0);g.near=false;
         y=gh;vf=1}
       else if(v.wing)g.ao(.5,.62).col('#77736b').mat(0,W.conc).face(-L/2,L/2,ground-.6,.02);
       if(v.gar)continue;
@@ -118,15 +119,16 @@ export const base=(g,sg,b,s,ground)=>{b._bare=[[],[],[],[]];s.solid.length=s.fin
     // roof
     const x0=v.x-v.w/2,x1=v.x+v.w/2,z0=v.z-v.d/2,z1=v.z+v.d/2;
     const up=s.vols.some(o=>o!==v&&abs(o.y0-v.y1)<.1);
-    if(v.gar){g.mat(F.garage,s.wal).col(s.col).ao(.8,1);const L=side(g,b,v,0);g.face(-L/2+.2,L/2-.2,0,2.6,.03);centre(g,b)}
-    if(s.roof==='gable'&&!v.gar)gable(g,s,v,(x1-x0)>(z1-z0));
+    if(v.gar&&!s.form){g.mat(F.garage,s.wal).col(s.col).ao(.8,1);const L=side(g,b,v,0);g.face(-L/2+.2,L/2-.2,0,2.6,.03);centre(g,b)}
+    if(s.form)houseRoof(g,b,s,v,vi,side,centre);
     else if(s.st==='villa'&&s.classic)hip(g,s,v);
     else if(s.lowGable){gable(g,{...s,tile:s.wal===W.rust?W.rust:W.corr,rise:.16,tc:'#9a9d9c',over:.25},v,false)}
     else if(s.mans)mansard(g,b,s,v,side,centre);
     else{g.ao(1).mat(0,W.gravel).col(s.st==='villa'?'#d8d3c6':s.roofC).flat(x0,x1,z0,z1,v.y1);
       const p=s.st==='villa'?.25:s.crown==='para'?1:.75,t=.28;g.mat(0,s.wal).col(s.col).ao(.95,1);if(!(v.gar)){ // parapet as four thin boxes (outer faces flush with the wall)
-        const yy=v.y1;g.box(x0,x1,yy,yy+p,z1-t,z1,19);g.box(x0,x1,yy,yy+p,z0,z0+t,19);g.box(x0,x0+t,yy,yy+p,z0+t,z1-t,28);g.box(x1-t,x1,yy,yy+p,z0+t,z1-t,28)}}
-    if(vi>0||s.st==='tower')ledge(g,s,v)}
+        const yy=v.y1,P=(a,b,c,d)=>{g.box(x0,x1,yy,yy+p,z1-t,z1,a);g.box(x0,x1,yy,yy+p,z0,z0+t,b);g.box(x0,x0+t,yy,yy+p,z0+t,z1-t,c);g.box(x1-t,x1,yy,yy+p,z0+t,z1-t,d)};P(1,2,4,8);g.near=true;P(18,17,24,20);g.near=false}}   // the inner sides only close by
+    
+    if(!s.form&&(vi>0||s.st==='tower'))ledge(g,s,v)}
   g.near=true;   // from here on: what a phone shows with three pixels beyond 240 m
   if(s.crown==='cornice')for(let k=0;k<4;k++){if(k===2&&nb[2].g<2.4||k&&nb[k].g<2.4||s.vols.length>1&&s.st!=='cbank')continue;const L=side(g,b,main,k),e=L/2,y=main.y1;g.mat(0,W.plain).col(s.trim).ao(.8,1).box(-e-.03,e+.03,y-.32,y+.17,0,.62,61)}
   if(s.para!=null){const L=side(g,b,main,0);parapet(g,s,main,L,s.para,b.seed)}
@@ -163,7 +165,7 @@ function roofStuff(g,b,s){if(['house','villa','burger','tanke','cbank','varro','
 const sgn=x=>x<0?-1:1;
 
 /* ================================================================= signs ================================================================= */
-function signs(sg,b,s){const m=s.vols[0],D=DOORS[s.door],R=makeRng(b.seed^0x99),st=s.st;if(!b.name&&b.kind!=='villa'){side(sg,b,m,0);const w=.5;sg.num(R.int(0,39),D.w/2+.34+w/2,1.95,.05,w);return}
+function signs(sg,b,s){const m=s.vols[0],D=DOORS[s.door],R=makeRng(b.seed^0x99),st=s.st;if(!b.name&&b.kind!=='villa'){side(sg,b,m,0);const w=.5;sg.num(R.int(0,39),D.w/2+.34+w/2-m.x,1.95,.05,w);return}
   if(!b.name)return;const e=b.name+'|'+b.kind;side(sg,b,m,0);
   if(['casino','club','varro','cbank','bank','burger','tanke','cars','police','hospital'].includes(st)){return}
   const y=st==='bank'?4.6:st==='ware'?3.5:3.02,H=st==='ware'?1.15:st==='bank'?.8:st==='villa'?.4:s.shop||s.st==='times'?.66:.55;
@@ -218,7 +220,7 @@ g.mat(0,W.plain).col('#d8dde0').lathe(0,0,[[1.1,top],[.7,top+12],[.3,top+26],[0,
 /* ================================================================= detail (near only) ================================================================= */
 export function detail(g,b,s){for(const _ of detailSteps(g,b,s));}
 /** the same in small steps, for the streamed tiles */
-export function*detailSteps(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v=s.vols[0],L=side(g,b,v,0),D=DOORS[s.door],dx=D.w/2,nb=b._nb,st=s.st;
+export function*detailSteps(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v=s.vols[0],L=side(g,b,v,0),D=DOORS[s.door],dx=D.w/2,nb=b._nb,st=s.st;if(v.x)g.sub(-v.x,0,0);   // the door stands in the middle of the plot, not of the main volume
   /* door niche + frame */
   const dz=-.42;g.ao(.8,1).mat(0,s.wal).col(s.col,.8);g.quad(-dx,0,0,-dx,0,dz,-dx,D.h,dz,-dx,D.h,0);g.quad(dx,0,dz,dx,0,0,dx,D.h,0,dx,D.h,dz);g.ao(.55).quad(-dx,D.h,dz,dx,D.h,dz,dx,D.h,0,-dx,D.h,0);
   g.ao(1).mat(0,W.conc).col('#8d8a82').flat(-dx,dx,dz,.02,.015);
@@ -226,7 +228,7 @@ export function*detailSteps(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c
   else{const V=-1.9;g.mat(0,W.stucco,T.inside).col(s.shop?'#d8cdb8':'#b9a07c');g.quad(-dx,0,V,dx,0,V,dx,D.h,V,-dx,D.h,V);g.quad(-dx,0,dz,-dx,0,V,-dx,D.h,V,-dx,D.h,dz);g.quad(dx,0,V,dx,0,dz,dx,D.h,dz,dx,D.h,V);g.quad(-dx,D.h,V,dx,D.h,V,dx,D.h,dz,-dx,D.h,dz);g.mat(0,W.wood,T.inside).col('#6b4a30').flat(-dx,dx,V,dz,.01)}
   const fc=s.shop&&D.slide?'#4c5358':s.trim,ft=.13;g.ao(1).mat(0,W.plain).col(fc);g.box(-dx-ft,-dx,0,D.h+ft,-.1,.09,13);g.box(dx,dx+ft,0,D.h+ft,-.1,.09,13);g.box(-dx,dx,D.h,D.h+ft,-.1,.09,33);
   if(D.n===1||!D.slide){g.mat(0,W.plain,T.glow).col('#ffd9a0').box(-.14,.14,D.h+.2,D.h+.42,.05,.25,61)}
-  if(st==='villa'||st==='house')g.mat(0,W.ashlar).col('#d8d0be').ao(.7,1).box(-dx-.5,dx+.5,-.8,.015,.01,1.15,29);
+  if(st==='villa')g.mat(0,W.ashlar).col('#d8d0be').ao(.7,1).box(-dx-.5,dx+.5,-.8,.015,.01,1.15,29);
   /* shop fascia + awning */
   const y1=s.gh,lm=!!LAND[st]&&st!=='varro'&&st!=='times',street=k=>nb[k].g>6;
   if(s.fasc&&!lm&&st!=='ware'){for(let k=0;k<4;k++){if(k===2||k&&!street(k))continue;const l=side(g,b,v,k);fascia(g,b,s,l,k,dx);if(s.st==='times'||(b.look||b.district)==='neon'){g.mat(0,W.plain,T.neon).col(s.neon).box(-l/2+.05,l/2-.05,2.62,2.68,.05,.2,45)}
@@ -264,7 +266,7 @@ function roofDetail(g,b,s,R){centre(g,b);for(const f of s.fine)f(g);if(['house',
   if(!M&&(s.st==='tene'||s.st==='brown')){for(let i=0;i<2;i++){const X=R.range(-hw,hw);dish(g,X,y+.75,v.z+v.d/2-.15)}}
   // life on the roof: terrace, washing, skylight, wherever nothing big stands
   const Q=makeRng(b.seed^0x2f19),free=(x0,x1,z0,z1)=>x0>v.x-hw&&x1<v.x+hw&&z0>v.z-hd&&z1<v.z+hd&&!s.solid.some(q=>x1>q[0]&&x0<q[1]&&z1>q[4]&&z0<q[5]),put=(w,d,fn)=>{for(let t=0;t<6;t++){const x=v.x+Q.range(-hw+w/2,hw-w/2),z=v.z+Q.range(-hd+d/2,hd-d/2);if(free(x-w/2,x+w/2,z-d/2,z+d/2)){fn(x,z);s.solid.push([x-w/2,x+w/2,y,y,z-d/2,z+d/2]);return}}},keep=s.solid.length;
-  if(!b._board&&s.kind!=='warehouse'){if(Q.chance(.3))put(4.2,3.6,(x,z)=>deck(g,x-2.1,x+2.1,z-1.8,z+1.8,y,Q));if(Q.chance(.35))put(4.4,1.6,(x,z)=>roofLine(g,x-2,x+2,z,y,Q));if(Q.chance(.4))put(2,1.6,(x,z)=>skylight(g,x,z,y,1.8,1.4))}s.solid.length=keep}
+  if(!b._board&&s.kind!=='warehouse'){g.near=true;if(Q.chance(.3))put(4.2,3.6,(x,z)=>deck(g,x-2.1,x+2.1,z-1.8,z+1.8,y,Q));if(Q.chance(.35))put(4.4,1.6,(x,z)=>roofLine(g,x-2,x+2,z,y,Q));if(Q.chance(.4))put(2,1.6,(x,z)=>skylight(g,x,z,y,1.8,1.4));g.near=false}s.solid.length=keep}
 const DET={
   tene(g,b,s,v,l,k,R){const n=cells(l,s.bay),bw=l/n,e=l/2;
     if(k===0||s.fire&&b._nb[k].g>6){if(s.fire&&n>=3){let i=k?floor(n/2)-1:(b.seed&1?0:n-2);const x0=-e+i*bw+.25;fireEscape(g,b,s,x0,x0+2*bw-.5,v.y1-.6)}}
@@ -290,9 +292,7 @@ const DET={
       const d=DOORS[s.door],x=d.w/2+.14;g.mat(0,W.stucco).col(t,1.12).ao(.85,1);g.box(-x-.3,-x,0,d.h+.15,0,.34,13);g.box(x,x+.3,0,d.h+.15,0,.34,13);g.box(-x-.5,x+.5,d.h+.15,d.h+.5,0,.7,61);
       const f=stripOut(b),q=f-.25;if(q>1.4){for(const c of[-1,1]){const a=c*(x+.34),z=min(1.9,q);g.mat(0,W.stucco).col(t,1.05).ao(.75,1);const lo=min(a,a+c*.34),hi=max(a,a+c*.34);g.quad(lo,0,z,hi,0,z,hi,.55,z,lo,.55,z);g.quad(lo,.55,z,hi,.55,z,hi,1.25,0,lo,1.25,0);const o=c>0?hi:lo;g.quad(c>0?o:o,0,c>0?z:0,o,0,c>0?0:z,o,c>0?1.25:.55,c>0?0:z,o,c>0?.55:1.25,c>0?z:0);const u=c>0?lo:hi;g.quad(u,0,c>0?0:z,u,0,c>0?z:0,u,c>0?.55:1.25,c>0?z:0,u,c>0?1.25:.55,c>0?0:z);g.mat(0,W.stucco).col(t).box(lo-.05,hi+.05,0,.95,z-.05,z+.35,31);
           fence(g,a+c*.55,c*(e-.05),q,.95,'#1b1c1e',.24);g.mat(0,W.hedge).col('#a9b98a').ao(.6,1);const p0=a+c*.8,p1=c*(e-.35);if(abs(p1-p0)>.8&&((b.seed>>2)&1))g.box(min(p0,p1),max(p0,p1),0,.75,q-.65,q-.15,29)}}}},
-  house(g,b,s,v,l,k,R){const e=l/2;if(k===0){const w=min(l*.44,3.2),o=1.7;g.mat(0,W.wood).col('#e9e6dc').ao(1);const y=2.75;g.mat(0,s.tile).col('#a89c92').quad(-w,y,o,w,y,o,w,y+.7,0,-w,y+.7,0);g.mat(0,W.plain).col('#f2efe6');g.box(-w,w,y-.2,y,o-.12,o,61);for(const x of[-w+.08,-1.1,1.1,w-.08])g.box(x-.07,x+.07,0,y-.2,o-.14,o,15);
-      const f=stripOut(b),q=f-.35;const L=b.w/2+min(b._nb[3].g,b._nb[1].g,5)/2-.15;for(const c of[-1,1]){const far=c*L,gx=s.garage&&c>0;const near=c*1.0;if(gx){fence(g,near,b.w/2-3.8,q,.85,'#f3f1ea',.2)}else fence(g,near,far,q,.85,'#f3f1ea',.2)}
-      g.mat(0,W.brick).col('#b08a7c').box(-e+.8,-e+1.5,v.y1,v.y1+3.4,-v.d*.5-.4,-v.d*.5+.3,31)}},
+  house(g,b,s,v,l,k,R){if(!k){centre(g,b);houseDetail(g,b,s,v,fence,R)}},
   villa(g,b,s,v,l,k,R){const e=l/2,f=b.fh;if(s.classic){quoins(g,e,.1,v.y1-.3,'#f4eee0');g.mat(0,W.stucco).col('#f4eee0').ao(.9,1).box(-e-.05,e+.05,f-.06,f+.16,0,.12,61);g.box(-e-.02,e+.02,v.y1-.34,v.y1-.02,0,.3,61);const m=round(l/.7);g.col('#e6decc');for(let i=0;i<m;i++){const x=-e+(i+.5)*l/m;g.box(x-.07,x+.07,v.y1-.32,v.y1-.06,.28,.62,61)}}if(k===0){const o=2.6,w=min(4.2,e-.5);
       if(s.classic){g.mat(0,W.stucco).col('#f7f3e8');const xs=[-w,-w*.45,w*.45,w];for(const x of xs)g.ao(.8,1).lathe(x,o-.4,[[.34,0],[.34,.3],[.24,.42],[.21,f-.55],[.34,f-.3],[.34,f-.1]],10);g.ao(1).box(-w-.5,w+.5,f-.1,f+.4,0,o,61);balcony(g,-w-.4,w+.4,f+.42,o-.08,{kind:'bars',slab:'#f7f3e8',rail:'#26272a'},null)}
       else{g.mat(0,W.wood).col('#9a6a42').ao(1).box(-w-1,w+1,f-.12,f+.3,0,o,61);g.mat(0,W.plain).col('#2c2f31');for(const x of[-w-.8,w+.8])g.box(x-.08,x+.08,0,f-.12,o-.3,o-.14,15);g.mat(0,W.plain,T.glow).col('#ffd9a0').quad(-w,f-.13,.6,w,f-.13,.6,w,f-.13,.75,-w,f-.13,.75)}
@@ -315,7 +315,7 @@ function graf(g,x0,x1,y0,y1,gh=3.5){const z=.03,sh=y=>.62+.38*min(1,y/gh);g.ao(s
   g.face(x0,x1,y0,y1,z)}
 /** free depth between facade and sidewalk */
 function stripOut(b){return b._front}
-function fence(g,x0,x1,z,h,c,st){const a=min(x0,x1),e=max(x0,x1);if(e-a<.3)return;const n=max(1,min(18,round((e-a)/st)));g.mat(0,W.plain).col(c).ao(1);const G=x=>g.gnd?g.gnd(x,z):0;for(const y of[.2,h-.12]){g.quad(a,y+G(a),z,e,y+G(e),z,e,y+.06+G(e),z,a,y+.06+G(a),z);g.quad(e,y+G(e),z-.03,a,y+G(a),z-.03,a,y+.06+G(a),z-.03,e,y+.06+G(e),z-.03)}for(let i=0;i<=n;i++){const x=a+(e-a)*i/n,y=G(x),w=st*.22;g.quad(x-w,y,z+.01,x+w,y,z+.01,x+w,y+h,z+.01,x-w,y+h,z+.01);g.quad(x+w,y,z-.04,x-w,y,z-.04,x-w,y+h,z-.04,x+w,y+h,z-.04)}}
+function fence(g,x0,x1,z,h,c,st){const a=min(x0,x1),e=max(x0,x1);if(e-a<.3)return;const n=max(1,min(st<.3?44:18,round((e-a)/st)));g.mat(0,W.plain).col(c).ao(1);const G=x=>g.gnd?g.gnd(x,z):0;for(const y of[.2,h-.12]){g.quad(a,y+G(a),z,e,y+G(e),z,e,y+.06+G(e),z,a,y+.06+G(a),z);g.quad(e,y+G(e),z-.03,a,y+G(a),z-.03,a,y+.06+G(a),z-.03,e,y+.06+G(e),z-.03)}for(let i=0;i<=n;i++){const x=a+(e-a)*i/n,y=G(x),w=st*.22;g.quad(x-w,y,z+.01,x+w,y,z+.01,x+w,y+h,z+.01,x-w,y+h,z+.01);g.quad(x+w,y,z-.04,x-w,y,z-.04,x-w,y+h,z-.04,x+w,y+h,z-.04)}}
 /** villa plot: wall with open gate, drive, pool, hedge, lanterns */
 function garden(g,b,s,R){const q=b._front-.45,X=b.w/2+min(4,min(b._nb[1].g,b._nb[3].g)/2)-.2,G=(x,z)=>g.gnd(x,z),wc=s.classic?'#ead9b8':'#e4e1d8',gw=1.7;
   const wall=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0),n=max(1,round(L/3)),dx=(x1-x0)/L,dz=(z1-z0)/L,nx=-dz*.14,nz=dx*.14;for(let i=0;i<n;i++){const a=i/n,c=(i+1)/n,ax=x0+(x1-x0)*a,az=z0+(z1-z0)*a,bx=x0+(x1-x0)*c,bz=z0+(z1-z0)*c,ya=G(ax,az),yb=G(bx,bz),h=1.35;g.mat(0,W.stucco).col(wc).ao(.7,1);g.quad(ax-nx,ya-.4,az-nz,bx-nx,yb-.4,bz-nz,bx-nx,yb+h,bz-nz,ax-nx,ya+h,az-nz);g.quad(bx+nx,yb-.4,bz+nz,ax+nx,ya-.4,az+nz,ax+nx,ya+h,az+nz,bx+nx,yb+h,bz+nz);g.mat(0,W.plain).col('#f4efe2').ao(1).quad(ax-nx*1.5,ya+h,az-nz*1.5,bx-nx*1.5,yb+h,bz-nz*1.5,bx+nx*1.5,yb+h,bz+nz*1.5,ax+nx*1.5,ya+h,az+nz*1.5);
@@ -344,5 +344,5 @@ LAND.times=(g,sg,b,s)=>{const R=makeRng(b.seed^0x1717);const v=s.vols[0],top=v.y
 export function yardBoxes(b,s,add,G){const f=b._front;
   if(s.st==='villa'){const q=f-.45,X=b.w/2+min(4,min(b._nb[1].g,b._nb[3].g)/2)-.2;const V=villaDrive(b);for(const c of[-1,1]){const n=3,E=c===V.c?b.w/2+.5:X;for(let i=0;i<n;i++){const a=1.7+(E-1.7)*i/n,e=1.7+(E-1.7)*(i+1)/n;add(c*(a+e)/2,q,(e-a)/2,.16,1.8,'wall')}}
     const c=-V.c,p0=c>0?2.6:-X+.9,p1=c>0?X-.9:-2.6,z0=3,z1=q-1.2;if(p1-p0>4.4&&z1-z0>2.6){let yt=-9;for(const x of[p0,p1])for(const z of[z0,z1])yt=max(yt,G(x,z));add((p0+p1)/2,(z0+z1)/2,(p1-p0)/2,(z1-z0)/2,null,'pool',yt+.12)}}
-  if(s.st==='house'){const q=f-.35,L=b.w/2+min(b._nb[3].g,b._nb[1].g,5)/2-.15;for(const c of[-1,1]){const far=s.garage&&c>0?b.w/2-3.8:L;if(far>1.3)add(c*(1+far)/2,q,(far-1)/2,.06,.95,'fence')}}
+  if(s.st==='house')houseBoxes(b,s,add);
   if(s.st==='brown'&&s.stoop&&f-.25>1.4){const q=f-.25,x=DOORS[s.door].w/2+.14,e=b.w/2;for(const c of[-1,1]){const z=min(1.9,q);add(c*(x+.51),z/2+.15,.22,z/2+.15,1,'fence');const a=x+.89;if(e-.05-a>.3)add(c*(a+e-.05)/2,q,(e-.05-a)/2,.05,.95,'fence')}}}

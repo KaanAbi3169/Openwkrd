@@ -39,7 +39,7 @@ export function createAmbience(G,E,M,H){
     club=null;let cd=60;for(const b of clubs){const d=Math.hypot(b.door.x-x,b.door.z-z);if(d<cd){cd=d;club=b}}
     const e=c.nearestEdge?.(x,z);M.soft=!!e&&!M.onBridge&&e.dist>(e.edge.w/2+4.5)&&(park<1||surf||A.d==='sonnenberg')}
   A.update=dt=>{const L=E.L,I=G.interiors?.current,sky=G.sky||{},v=G.player?.vehicle,car=!!v,open=car&&(G.vehicles?.models?.[v.model]?.open||/bike|boat/.test(v.model));for(const k in tgt)tgt[k]=0;
-    const h=G.state.d.time,night=clamp(sky.night??(h<6||h>20?1:0)),rain=clamp(sky.rain??(/rain|storm/.test(sky.weather)?1:0)),storm=sky.weather==='storm'?1:0,deep=h>1&&h<5?.5:1;
+    const h=G.state.d.time,night=clamp(sky.night??(h<6||h>20?1:0)),rain=clamp(sky.rain??(/rain|storm/.test(sky.weather)?1:0)),storm=sky.weather==='storm'?.25+.75*rain:0,deep=h>1&&h<5?.5:1;
     if(!I&&(tScan-=dt)<=0){tScan=.6;scan()}
     if(I){const k=I.kind||I.building?.kind||'',lively=LIVELY[k]||0,big=BIG.test(k);A.place='innen:'+k;tgt.room=1;tgt.hum=/bank|police|hospital|burger|kiosk|garage|warehouse|club|office/.test(k)?.55:.2;if(/garage|warehouse|workshop/.test(k))tgt.garage=1;if(/club|bar|restaurant|casino/.test(k))tgt.crowd_bar=lively*.9;else tgt.crowd=lively*.7;tgt.rain_roof=rain*.4;tgt.city=.14;M.wind=0;for(const n of ['crowd','crowd_bar'])if(own[n])own[n].has=false;A.env=big?'hall':'room';E.setEnv(A.env,big?.5:.32)}
     else{const d=A.d||'downtown',Q=placeOf(d),inPark=A.park<1,busy=(Q.city??.5)*(inPark?.42:1)*(M.onBridge?.6:1),shore=water?clamp(1-wd/120):0,day=1-night,dry=1-rain*.85,dawn=h>4.5&&h<9?1.35:1,green=A.park<30?1:0;A.place=under?'tunnel':M.onBridge?'brücke':inPark?'park':sqd<4?'platz':surf&&wd<60?'strand':water&&wd<45?'wasser':d;
@@ -53,7 +53,7 @@ export function createAmbience(G,E,M,H){
       const sqv=sq?clamp(1-sqd/90):0,life=d==='neon'?.35+.4*night:d==='strand'&&surf?.4*day:(Q.life||0)*day;tgt.crowd=Math.max(sqv*.95,life)*dry*deep;const cr=loop('crowd');if(sqv>life&&sqd>1&&sq)cr.set({pos:{x:sq.x,y:L.y,z:sq.z}});else cr.has=false;
       if(sq&&sqd<100){tgt.screens=.5+.5*night;loop('screens').set({pos:sqd<6?{x:L.x,y:L.y+9,z:L.z}:{x:sq.x,y:L.y+9,z:sq.z}})}
       if(club&&(h>19||h<6)){tgt.club_thump=1;loop('club_thump').set({pos:club.door,cut:520})}
-      tgt.rain=under?rain*.25:rain*(car?.35:1);tgt.rain_roof=car&&!open&&!under?rain*.95:0;tgt.rain_leaves=rain*Math.max(green,Q.leaf||0)*.8*(car?.4:1);const high=clamp((L.y-8)/40);M.wind=clamp(.1*shore+(M.onBridge?.35:0)+storm*.8+high*.5+(sky.weather==='cloudy'?.06:0))*(car?.4:1);
+      tgt.rain=(under?.25:car?.35:1)*rain*(1+.7*storm);tgt.rain_roof=car&&!open&&!under?rain*(.95+.4*storm):0;tgt.rain_leaves=rain*Math.max(green,Q.leaf||0)*.8*(car?.4:1);const high=clamp((L.y-8)/40);M.wind=clamp(.1*shore+(M.onBridge?.35:0)+storm*.45+high*.5+(sky.weather==='cloudy'?.06:0))*(car?.4:1);
       if(G.started&&!G.paused)events(dt,Q,{car,night,day,rain,deep})}
     const k=1-Math.exp(-dt*1.6);for(const n in tgt){if(!tgt[n]&&!own[n])continue;const l=loop(n);l.vol+=(tgt[n]-l.vol)*k;if(l.vol<.004&&tgt[n]===0)l.vol=0}
     // ambience colour: muffled indoors, slightly closed in a car

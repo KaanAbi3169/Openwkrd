@@ -58,12 +58,19 @@ export class Run{
   /* ---------- places ---------- */
   poi(kind,i=0){const l=this.G.city.pois[kind];return this.G.city.buildings[l[Math.min(i,l.length-1)]]}
   door(b,f=2.2,side=0){const d=b.door,s=Math.sin(d.yaw),c=Math.cos(d.yaw);return{x:d.x+s*f-c*side,z:d.z+c*f+s*side,yaw:d.yaw+Math.PI,out:d.yaw}}
-  home(id){const h=CAST[id].home;if(h.area){const a=this.area(h.area),q=this.free({x:a.x,z:a.z1-6});return{x:q.x,z:q.z,yaw:0,out:0}}return this.door(this.poi(h.poi,h.i||0),1.7,h.side||0)}
+  home(id){const h=CAST[id].home;if(h.at){const q=this.free({x:h.at[0],z:h.at[1]});return{x:q.x,z:q.z,yaw:h.at[2]||0,out:h.at[2]||0}}if(h.area){const a=this.area(h.area),q=this.free({x:a.x,z:a.z1-6});return{x:q.x,z:q.z,yaw:0,out:0}}return this.door(this.poi(h.poi,h.i||0),1.7,h.side||0)}
   /** Lane point near (x,z) facing along the road. dir -1 flips the direction. */
   road(x,z,dir=1,off=0){const C=this.G.city,q=C.nearestEdge(x,z),e=q.edge,from=dir>0?e.a:e.b,t=clamp(dir>0?q.t:e.len-q.t,15,e.len-15);return C.lanePoint(e,from,clamp(t+off,12,e.len-12),0,{})}
   /** Lane point on the nearest road that runs roughly along yaw, facing that way. */
-  lane(x,z,yaw){const C=this.G.city,ax=Math.abs(Math.sin(yaw))>.7071?'x':'z',sg=ax==='x'?Math.sin(yaw)>0:Math.cos(yaw)>0;let b=null,d=1e9,t=0;for(const e of C.core.edges){if(e.axis!==ax)continue;const A=C.nodes[e.a],B=C.nodes[e.b],u=clamp(((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/(e.len*e.len)),q=Math.hypot(A.x+(B.x-A.x)*u-x,A.z+(B.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}
+  lane(x,z,yaw){const C=this.G.city,N=C.nearestEdge(x,z);if(N.edge?.pts){const D=C.edgePoint(N.edge,N.t),f=D.dx*Math.sin(yaw)+D.dz*Math.cos(yaw)>=0;return this._onEdge(N.edge,f,f?N.t:N.edge.len-N.t)}
+    const ax=Math.abs(Math.sin(yaw))>.7071?'x':'z',sg=ax==='x'?Math.sin(yaw)>0:Math.cos(yaw)>0;let b=null,d=1e9,t=0;for(const e of C.core.edges){if(e.axis!==ax)continue;const A=C.nodes[e.a],B=C.nodes[e.b],u=clamp(((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/(e.len*e.len)),q=Math.hypot(A.x+(B.x-A.x)*u-x,A.z+(B.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}
     const A=C.nodes[b.a],B=C.nodes[b.b],fwd=(ax==='x'?B.x>A.x:B.z>A.z)===sg;return C.lanePoint(b,fwd?b.a:b.b,clamp(fwd?t:b.len-t,10,b.len-10),0,{})}
+  /** Lane point t metres along edge e, driven a->b when fwd; kept clear of the crossings at both ends. */
+  _onEdge(e,fwd,t){const C=this.G.city,c=e.cut||[0,0],p=(fwd?c[0]:c[1])+8,q=e.len-(fwd?c[1]:c[0])-8;return C.lanePoint(e,fwd?e.a:e.b,p<q?clamp(t,p,q):e.len/2,0,{})}
+  /** Curved roads outside the old city: point s metres further along the road the player is on (negative = behind). turn: facing the other way. null when off such a road. */
+  _along(s,turn){const C=this.G.city,p=this.G.player,v=p.vehicle,o=v?v.pos:p.pos,y=v?v.yaw:p.yaw,N=C.nearestEdge(o.x,o.z);let e=N.edge;if(!e?.pts||N.dist>30)return null;const D=C.edgePoint(e,N.t);let f=D.dx*Math.sin(y)+D.dz*Math.cos(y)>=0,go=s>=0?f:!f,t=go?N.t:e.len-N.t,left=Math.abs(s); // go: walk a->b, t: metres already behind us on this edge
+    for(let k=0;k<4;k++){if(t+left<=e.len-10||k===3)break;const n=C.nodes[go?e.b:e.a],E=C.edgePoint(e,go?e.len-1:1),dx=go?E.dx:-E.dx,dz=go?E.dz:-E.dz;let b=null,bs=-.2,bg=true;for(const i of n.edges){const q=C.edges[i];if(q===e||!q.pts)continue;const g=q.a===n.id,F=C.edgePoint(q,g?Math.min(12,q.len/2):q.len-Math.min(12,q.len/2)),c=(F.dx*dx+F.dz*dz)*(g?1:-1);if(c>bs){bs=c;b=q;bg=g}}if(!b)break;left-=e.len-t;t=0;e=b;go=bg}
+    t=Math.min(t+left,e.len);const fwd=(s>=0)!==!!turn?go:!go;return this._onEdge(e,fwd,fwd===go?t:e.len-t)}
   /** Crossing nearest to a place plus an offset in metres. */
   cross(p,dx=0,dz=0){const n=this.G.city.nearestNode(p.x+dx,p.z+dz);return{x:n.x,z:n.z,id:n.id}}
   /** Merged open area by name (Volkspark, Neonplatz, Batteriepark) with centre and corner crossings nw ne se sw. */
@@ -127,8 +134,8 @@ export class Run{
         shot-=dt;if(!u.out&&crew[1]&&!crew[1].dead&&D<26&&shot<=0){shot=.55+Math.random()*.5;const P=new THREE.Vector3(q.x+(Math.random()-.5)*2.4,q.y+.8,q.z+(Math.random()-.5)*2.4);try{crew[1].aiming=true;G.combat.fire(crew[1],P)}catch{}}})}
     return u}
   /** Road point roughly d metres behind the player, out of view. */
-  behind(d){const p=this.G.player,v=p.vehicle,q=v?v.pos:p.pos,y=v?v.yaw:p.yaw;return this.lane(q.x-Math.sin(y)*d,q.z-Math.cos(y)*d,y)}
-  ahead(d){const p=this.G.player,v=p.vehicle,q=v?v.pos:p.pos,y=v?v.yaw:p.yaw;return this.lane(q.x+Math.sin(y)*d,q.z+Math.cos(y)*d,y+Math.PI)}
+  behind(d){const r=this._along(-d);if(r)return r;const p=this.G.player,v=p.vehicle,q=v?v.pos:p.pos,y=v?v.yaw:p.yaw;return this.lane(q.x-Math.sin(y)*d,q.z-Math.cos(y)*d,y)}
+  ahead(d){const r=this._along(d,true);if(r)return r;const p=this.G.player,v=p.vehicle,q=v?v.pos:p.pos,y=v?v.yaw:p.yaw;return this.lane(q.x+Math.sin(y)*d,q.z+Math.cos(y)*d,y+Math.PI)}
   /** Static prop from an asset pack (visual only unless solid). */
   prop(pack,name,p,o={}){const g=this.G.assets.geo(pack,name);if(!g)return null;if(!Run.pm)Run.pm=new THREE.MeshLambertMaterial({vertexColors:true});const m=new THREE.Mesh(g,Run.pm);m.position.set(p.x,p.y??this.G.collision.floorAt(p.x,p.z),p.z);m.rotation.y=p.yaw||0;o.scale&&m.scale.setScalar(o.scale);m.castShadow=true;this.G.scene.add(m);this.meshes.add(m);
     if(o.solid){const s=this.G.assets.meta[pack][name].size,id=this.G.collision.add({x:p.x,z:p.z,hx:s[0]/2,hz:s[2]/2,y0:m.position.y-1,y1:m.position.y+s[1],yaw:p.yaw||0,tag:'mission'});this.offs.push(()=>this.G.collision.remove(id))}return m}
@@ -225,7 +232,7 @@ export class Run{
   /** Waves around a point. waves:[()=>actor[]] */
   async waves(list,text,gap=3){for(let i=0;i<list.length;i++){const l=list[i]();G_note(this,list.length>1?'Welle '+(i+1)+' von '+list.length:null);await this.eliminate(l,text);if(i<list.length-1)await this.wait(gap)}}
   /** Walk/drive over pick-ups. pts [{x,z,y?,label}] */
-  async collect(pts,text,o={}){const L=pts.map(p=>({p,mesh:this._case(p,o.color),m:this.mark(p,{r:o.r||1.2,color:o.color||GREEN,route:pts.length===1,world:o.world??false}),got:false}));const s={type:'collect',pts:L};const end=this._step(s);let n=-1;const G=this.G;
+  async collect(pts,text,o={}){const L=pts.map(p=>({p,mesh:o.prop&&this.prop(o.prop[0],o.prop[1],p)||this._case(p,o.color),m:this.mark(p,{r:o.r||1.2,color:o.color||GREEN,route:pts.length===1,world:o.world??false}),got:false}));const s={type:'collect',pts:L};const end=this._step(s);let n=-1;const G=this.G;
     await this.until(()=>{let left=0;const q=G.player.vehicle?G.player.vehicle.pos:G.player.pos;for(const l of L){if(l.got)continue;l.mesh.rotation.y=this.t*2;if(Math.hypot(q.x-l.p.x,q.z-l.p.z)<(o.r||1.6)&&Math.abs(q.y-(l.p.y??q.y))<4){l.got=true;this.dropMesh(l.mesh);this.unmark(l.m);this.sfx('pickup');o.on?.(l.p)}else left++}if(left!==n){n=left;this.obj(text+(L.length>1?' ('+(L.length-left)+'/'+L.length+')':''));if(L.length>1){const nx=L.filter(l=>!l.got).sort((a,b)=>this.dist(a.p)-this.dist(b.p))[0];G.ui.setRoute?.(nx?{x:nx.p.x,z:nx.p.z}:null)}}return!left});end()}
   /** Follow a driving vehicle unnoticed. unit from crewCar. */
   async tail(u,text,o={}){const G=this.G,ez=G.missions?.ease||0,min=(o.min||13)-ez,max=(o.max||85)*(1+.25*ez);const m=this.mark(u.v.pos,{color:GOLD,world:false,route:false,label:'Ziel'});let heat=0,lost=0,last=0,warn=0;this.obj(text);const end=this._step({type:'tail',u,min,max});

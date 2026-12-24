@@ -36,7 +36,7 @@ function makeMaterial(G,people,tex){
   const wet=G.sky&&G.sky.uniforms&&G.sky.uniforms.uWet||{value:0},night=G.sky&&G.sky.uniforms&&G.sky.uniforms.uNight||{value:0};KEY.value.w=0;   // KEY: film light on people in cutscenes, direction in view space, w = strength
   const m=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:26});m.name='character';
   m.onBeforeCompile=s=>{s.uniforms.uWet=wet;s.uniforms.uNight=night;s.uniforms.uKey=KEY;s.uniforms.uSkins={value:tex};s.uniforms.uMorph=people.morph;s.uniforms.uLay=people.layers;
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 _slot;attribute float _paint;attribute float _mid;uniform highp sampler2D uMorph;uniform float uLay[8];attribute vec2 _tuv;'+PARS)
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 _slot;attribute float _paint;attribute float _mid;uniform highp sampler2D uMorph;uniform float uLay[16];attribute vec2 _tuv;'+PARS)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
       if(_mid>.5){float w[16];float any=0.;for(int i=0;i<4;i++){vec4 q=texelFetch(boneTexture,ivec2((${FACE}+i)%${TW},(${FACE}+i)/${TW}),0);any+=dot(abs(q),vec4(1.));for(int c=0;c<4;c++)w[i*4+c]=q[c];}
         if(any>.004){float d[44];int b=int(_mid+.5)*11;for(int i=0;i<11;i++){vec4 q=texelFetch(uMorph,ivec2((b+i)%2046,(b+i)/2046),0);for(int c=0;c<4;c++)d[i*4+c]=q[c];}

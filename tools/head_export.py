@@ -258,11 +258,31 @@ def run(b,parts,A,S,dif,OUT,bpy,TS,Mhclo,find,SP):
             ww=wd*(1-.35*t);nn=n*.8+d*.25*t+rng.normal(0,.03,3)
             for e in(-1,1):hv.append(q+sd*e*ww);m_=nn+sd*e*.35;hn.append(m_/np.linalg.norm(m_));hu.append(((hx+(iv+.04+(e*.5+.5)*.92)*vw)/N,(hy+3+t*(hh-8))/N))
         for j in range(seg):a=k+j*2;ht+=[a,a+1,a+2,a+1,a+3,a+2]
+    # ---- full beard: short tufts on the jaw, chin and upper lip; they follow the skin when the mouth moves (SP['beard'] = length in metres)
+    hsrc=[-1]*len(hv)
+    if SP.get('beard'):
+        bm=np.clip(-mask,0,1);bt=tr[(bm[tr].min(1)>.30)];a,b_,c=pv[bt[:,0]],pv[bt[:,1]],pv[bt[:,2]];ar=np.linalg.norm(np.cross(b_-a,c-a),axis=1);R0=[];LB=SP['beard']
+        for i in rng.choice(len(bt),7000,p=ar/ar.sum()):
+            w=rng.dirichlet((1,1,1));p=w@pv[bt[i]];n=w@pn[bt[i]];n/=np.linalg.norm(n)
+            if p[1]<ey-.118 and p[2]<zc+.045:continue      # no tufts on the throat, they would stand in the collar
+            if all((p-r[0])@(p-r[0])>.0052**2 for r in R0):R0.append((p,n,int(bt[i][int(np.argmax(w))]),float(w@bm[bt[i]])))
+            if len(R0)>=620:break
+        for p,n,vi,bw in R0:
+            low=sst(ey-.085,ey-.125,p[1]) if False else 1-sst(ey-.125,ey-.085,p[1]);lipz=np.hypot(p[0]/.034,(p[1]-(mz+.014))/.012)<1
+            d=np.array([np.sign(p[0])*(.75 if lipz else .10),-1.,.25*low*(p[2]>zc+.05)])+rng.normal(0,.20,3);d-=n*(d@n);d/=np.linalg.norm(d)
+            le=LB*(.42 if lipz else .45+.75*low)*(.5+.5*bw)*rng.uniform(.75,1.2);wd=.0062*rng.uniform(.8,1.2);lift=.30+.18*low;sd=np.cross(d,n);sd/=np.linalg.norm(sd);iv=rng.integers(var);k=len(hv);q=p-n*.0012;seg=2
+            for j in range(seg+1):
+                t=j/seg;ang=lift*(1-.9*t)
+                if j:q=q+(d*np.cos(ang)+n*np.sin(ang))*le/seg
+                for e in(-1,1):hv.append(q+sd*e*wd*(1-.45*t));m_=n*.8+d*.3*t+sd*e*.35+rng.normal(0,.03,3);hn.append(m_/np.linalg.norm(m_));hu.append(((hx+(iv+.04+(e*.5+.5)*.92)*vw)/N,(hy+3+t*(hh-8))/N));hsrc.append(vi)
+            for j in range(seg):a=k+j*2;ht+=[a,a+1,a+2,a+1,a+3,a+2]
+        print('beard cards',len(R0))
     if not hv:hv=[[0,ey,zc]]*3;hn=[[0,1,0]]*3;hu=[[0,0]]*3;ht=[0,1,2]
     hv=np.array(hv);print('cards',len(roots),'tris',len(ht)//3)
     c=hv[ht[::3]];nq=np.cross(hv[ht[1::3]]-c,hv[ht[2::3]]-c);fl=(nq*np.array(hn)[ht[::3]]).sum(1)<0;ht=np.array(ht).reshape(-1,3);ht[fl]=ht[fl][:,::-1]
     # brows/raised forehead carry the front hair a little
-    push(hv,np.array(hn),np.array(hu),1,1,None,None,ht)
+    hs=np.array(hsrc if len(hsrc)==len(hv) else [-1]*len(hv));SD={m:g(D[m])[src] for m in D}
+    push(hv,np.array(hn),np.array(hu),1,1,None,{m:np.where(hs[:,None]>=0,SD[m][np.maximum(hs,0)],0) for m in D},ht)
     cat=lambda l:np.concatenate(l);V,NR,UV,SL,AL,MK,IX=map(cat,(V,NR,UV,SL,AL,MK,IX));names=list(D);DD=np.stack([cat(DL[m]) for m in names],1)
     meta=dict(n=len(V),tri=len(IX),tex=N,morphs=names,eye=[float(x) for x in eye],zc=float(zc),skin=[float(x) for x in sk]);json.dump(meta,open(OUT+'.json','w'))
     with open(OUT+'.bin','wb') as f:

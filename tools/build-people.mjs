@@ -158,7 +158,7 @@ async function region(r,T,sl,p,n,uv,js,ws,mask,isAlpha,bud=BUD[r],cardMax=3200,a
 export const MORPH={blink:.018,jaw:.036,smile:.017,frown:.009,browUp:.009,browDown:.009,wide:.006,squint:.006,funnel:.013,pucker:.012,press:.009,stretch:.009,lookX:.009,lookY:.009};
 export const HEADS=['mika'];
 /** story people: loaded when they appear, files assets/head_<id>.glb/.webp */
-export const GUESTS=['hilde','ede','kralle','jo','voltage','brandl','falkenhorst'];
+export const GUESTS=['hilde','ede','kralle','jo','voltage','brandl','falkenhorst','harms','rosi','fiete','selma','lasse','kessler'];
 async function buildHead(id){const M=JSON.parse(fs.readFileSync(`raw/heads/${id}.json`)),B=fs.readFileSync(`raw/heads/${id}.bin`),nv=M.n,K=M.morphs.length,N=M.tex;let at=0;const f32=c=>{const a=new Float32Array(B.buffer.slice(B.byteOffset+at,B.byteOffset+at+c*4));at+=c*4;return a};
   const P=f32(nv*3),Q=f32(nv*3),UV=f32(nv*2),MK=f32(nv),D=f32(nv*K*3),I=new Uint32Array(B.buffer.slice(B.byteOffset+at,B.byteOffset+at+M.tri*12));at+=M.tri*12;const SL=B.subarray(at,at+=nv),AL=B.subarray(at,at+=nv),out=Buffer.from(B.subarray(at,at+N*N*4));
   // head joint: eyes at the height all hats, glasses and cameras expect

@@ -1,7 +1,7 @@
 // Autopilot: plays every story mission by satisfying each step in the world, fails + retries every phase once, checks clean-up and rewards.
 // usage: node qa/test-missions.mjs [id,id,...] [nofail] [pick=1] [resume]
 import {launch} from './lib.mjs';
-const only=(process.argv[2]||'').split(',').filter(x=>/^m\d/.test(x)),nofail=process.argv.includes('nofail');
+const only=(process.argv[2]||'').split(',').filter(x=>/^[mu]\d/.test(x)),nofail=process.argv.includes('nofail');
 const g=await launch({q:'autodialog=1&nostory=1'});let bad=0;const t0=Date.now();
 await g.ev(()=>{const G=__G,V3=G.THREE.Vector3;
   if(!G.vehicles.spawn('sedan',0,0,0)){ // vehicles module not there yet: tiny stand-in

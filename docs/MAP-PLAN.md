@@ -27,11 +27,11 @@ Things to do outside the city: 14 viewpoints, 30 more crown caps, 8 stunt ramps,
 Add data to a file in `regions/`, then run `node qa/test-world.mjs data` (a few seconds, no browser). It checks connection, gradients, houses on roads, floating doors and the hashes of the old city. The full run without `data` drives the ring and visits 16 places in the browser.
 
 ## Not built or weak
-- No missions, gangs or story in the new regions; the story still plays in the old city.
+- Story: chapter 7 "Der Mautring" (eight missions) plays in the new regions beside the main story. There are still no gangs and no shops of their own out there.
 - No own sounds per region and no own vehicle types (tractors, trains, aircraft you can fly). The trains and aircraft are scenery.
 - Terminal, prison, observatory, lighthouse, refinery and power station have no interiors.
 - No tunnel to the Westufer, as once planned; a bridge replaces it.
 - Outer houses use the house styles of the old city. Birkenfeld (over 500 houses) therefore repeats itself visibly.
-- Quarry and refinery grounds are sparse. Steep rock at the reservoir shows vertical streaks.
+- Quarry and refinery grounds are sparse.
 - Residents do not use the benches of the streamed tiles.
 - Nothing has been measured on a phone or on a real graphics card.

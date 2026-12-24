@@ -31,6 +31,9 @@ let field=null,fieldT=-9;
 /** Next point for someone indoors on the way to `to` (usually the player). */
 function indoorStep(G,from,to){if(!field||G.time<fieldT||G.time-fieldT>.9&&Math.hypot(field.o.x-to.x,field.o.z-to.z)+Math.abs(field.o.y-(to.y??0))>.9){field=flood(G,to);fieldT=G.time}let c=field.near(from,1.1);if(!c)return null;for(let k=0;k<3&&c.next;k++)c=c.next;return c}
 
+/** Speed each point of a route allows: tight bends (serpentine, ramps) are taken at 0.7 g at most. */
+function bends(p){for(let i=0;i<p.length;i++){const b=p[i];b.v=60;let j=i-1,k=i+1;while(j>0&&flat(p[j],b)<6)j--;while(k<p.length-1&&flat(p[k],b)<6)k++;if(j<0||k>=p.length)continue;const a=p[j],c=p[k],l0=flat(a,b),l1=flat(b,c);if(l0<1||l1<1)continue;
+    const w=Math.abs(wrap(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)));if(w>.05)b.v=clamp(Math.sqrt(7*(l0+l1)/2/w),5.5,60)}}
 /** Drives vehicle v. mode 'route' (list of points, finishes) or 'chase' (follows an actor/vehicle). Never gets stuck for good: reverses, then re-seats itself on the road. */
 export class Driver{
   constructor(G,v,o={}){this.G=G;this.v=v;this.o=o;this.speed=o.speed||14;this.pts=o.pts||[];this.i=0;this.done=false;this.stuck=0;this.rev=0;this.side=1;this.repath=0;this.mult=1;this.stop=false;this.jumps=0;this.lx=v.pos.x;this.lz=v.pos.z;this.lt=0}
@@ -44,7 +47,7 @@ export class Driver{
       T=this.pts[this.i];if(!T){this.done=true;return}
       if(this.i===this.pts.length-1&&flat(v.pos,T)<(this.o.endR||7)){if(this.o.loop){this.i=0}else if(!tg){this.done=true;this.o.onEnd&&this.o.onEnd(this);return}}}
     const want=Math.atan2(T.x-v.pos.x,T.z-v.pos.z),err=wrap(want-v.yaw),dist=flat(v.pos,T);
-    let sp=this.speed*this.mult;if(!close){const n=this.pts[this.i+1];if(T.turn&&dist<34)sp=Math.min(sp,7+dist*.28);if(this.i===this.pts.length-1&&!tg)sp=Math.min(sp,4+dist*.5)}else if(this.o.keep)sp=dist<this.o.keep?Math.max(0,Math.abs(this.o.targetSpeed?this.o.targetSpeed():0)*.9):sp;
+    let sp=this.speed*this.mult;if(!close){const n=this.pts[this.i+1];if(T.turn&&dist<34)sp=Math.min(sp,7+dist*.28);if(this.i===this.pts.length-1&&!tg)sp=Math.min(sp,4+dist*.5);if(this.bp!==this.pts){this.bp=this.pts;bends(this.pts)}for(let k=this.i,d=dist;k<this.pts.length&&d<60;k++){const q=this.pts[k];if(q.v<30)sp=Math.min(sp,Math.sqrt(q.v*q.v+9*Math.max(0,d-4)));const e=this.pts[k+1];if(!e)break;d+=flat(q,e)}}else if(this.o.keep)sp=dist<this.o.keep?Math.max(0,Math.abs(this.o.targetSpeed?this.o.targetSpeed():0)*.9):sp;
     if(Math.abs(err)>.5)sp=Math.min(sp,Math.max(5,sp*(1-Math.abs(err)*.45)));
     // something in the way?
     let dodge=0;const L=G.vehicles.list;if(!this.o.ram)for(let k=0;k<L.length;k++){const q=L[k];if(q===v)continue;const dx=q.pos.x-v.pos.x,dz=q.pos.z-v.pos.z;if(Math.abs(dx)>22||Math.abs(dz)>22)continue;const f=dx*Math.sin(v.yaw)+dz*Math.cos(v.yaw),s=-dx*Math.cos(v.yaw)+dz*Math.sin(v.yaw);const look=5+Math.abs(v.speed)*.8;if(f>0&&f<look&&Math.abs(s)<2.3){if(this.o.dodge||Math.abs(q.speed||0)<2){dodge=(s>0?1:-1)*.35;sp=Math.min(sp,Math.max(5,(q.speed||0)+4))}else sp=Math.min(sp,Math.max(0,(q.speed||0)-1+(f-6)*.4))}}

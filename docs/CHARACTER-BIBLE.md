@@ -13,6 +13,17 @@ All people are invented. Heads are own work (MakeHuman/MPFB pipeline, see `CREDI
 | **Kommissarin Brandl** (Katharina Brandl) | organised crime unit | Falkenhorst in court; the law is slower than she is | short dark hair, blue coat, badge | sober, answers with regulations | arms crossed |
 | **Viktor Falkenhorst** | patriarch, owns half the city | the other half | white hair, black suit | polite threats | arms crossed |
 
+### Outside the old city (chapter 7, `src/missions/story/umland.js`)
+
+| Person | Role | Wants | Look | Speaks |
+|---|---|---|---|---|
+| **Bauer Harms** (Hinrich Harms, about 70) | farmer in the Südfelder, cousin of Hilde | keep his land and sell eggs | heavy, white full beard, green cap, dungarees | slow, dry, remembers everything |
+| **Rosi** (Rosemarie Kranz) | runs the rides at the Rummelpier | a season without protection money | red curls, red lipstick, pink leather jacket | like an announcer |
+| **Fiete** (Friedrich Tamm) | old skipper in the fishing village | the sea without oil in it | gaunt, white beard, red knitted cap | few words, all of them about water |
+| **Dr. Selma Arslan** | astronomer at the observatory | darkness | dark bob, glasses, violet blouse | exact, polite, tired |
+| **Lasse** (Lasse Nygaard) | baggage handler at the airport | peace for himself and a fish called Handgepäck | thin, blond, ears that stick out | chatty, everything is a suitcase |
+| **Rainer Kessler** | road builder, the villain of the chapter | every field around the bay; the reservoir is his broker | smooth, light brown hair combed back, beige suit | sentences for posters |
+
 Smaller parts: Bronko (hardware shop), Donna Benedetta (limousine passenger), Knut (foreman), Reuter (head of security), the voice of Radio Varro.
 
 ## Relations that carry the story

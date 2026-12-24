@@ -15,11 +15,24 @@ export const CAST={
     bio:'Dezernat Organisierte Kriminalität. Entweder die letzte Ehrliche oder die Teuerste.'},
   falkenhorst:{blip:'crown',name:'Viktor Falkenhorst',full:'Viktor Falkenhorst',color:'#ff5a4f',icon:'🦅',look:{sex:'m',who:'falkenhorst/biz/biz/biz',Head:'suit',Body:'suit',Legs:'suit',Feet:'suit',colors:{1:'#aaa9a8',8:'#20222b',13:'#20222b'}},
     bio:'Patriarch. Ihm gehört die halbe Stadt. Die andere Hälfte schuldet ihm Miete.'},
+  // Umland: the people outside the old city (home.at = [x,z,yaw] in the world)
+  harms:{blip:'home',name:'Bauer Harms',full:'Hinrich Harms',color:'#b7d36b',icon:'🚜',look:{sex:'m',who:'harms/work/work/work',cut:'bald',Beard:'full',Head:'farmer',Body:'farmer',Legs:'farmer',Feet:'farmer',Hat:'cap',colors:{1:'#c9c6bf',8:'#7a3b2e',13:'#3d4a5e',24:'#5c6b3a'},scale:.98},home:{at:[-1742,1104,-.7]},
+    bio:'Vetter von Oma. Vergisst nichts, vor allem keine Schulden. Verkauft nicht.'},
+  rosi:{blip:'star',name:'Rosi',full:'Rosemarie Kranz',color:'#ff7ab0',icon:'🎡',look:{sex:'f',who:'rosi/leather/justman/leather',Head:'punk',Body:'punk',Legs:'casual',Feet:'punk',colors:{1:'#8f2f1c',8:'#b3245a',13:'#2a3350'}},home:{at:[-322,1078,0]},
+    bio:'Chefin vom Rummelpier. Kann Schießbude, Buchhaltung und Rückwärtsgang im Riesenrad.'},
+  fiete:{blip:'anchor',name:'Fiete',full:'Friedrich Tamm',color:'#7fc4d6',icon:'🎣',look:{sex:'m',who:'fiete/justman/work/work',cut:'crop',Beard:'full',Head:'worker',Body:'adventurer',Legs:'worker',Feet:'worker',Hat:'beanie',colors:{1:'#dcdad4',8:'#22384f',13:'#2d3238',24:'#7a2a26',25:'#5e1f1d'}},home:{at:[96,1692,Math.PI]},
+    bio:'Kapitän a. D. im Fischerdorf. Spricht mit Möwen. Sie sind meistens anderer Meinung.'},
+  selma:{blip:'star',name:'Dr. Arslan',full:'Dr. Selma Arslan',color:'#b9a7ff',icon:'🔭',look:{sex:'f',who:'selma/justman/biz/justman',Head:'suit',Body:'suit',Legs:'suit',Feet:'suit',Glasses:'reading',colors:{1:'#241a16',8:'#5a4a7a',13:'#23262e'}},home:{at:[430,-1834,0]},
+    bio:'Leitet die Sternwarte. Kennt jeden Stern über Varro mit Vornamen.'},
+  lasse:{blip:'flag',name:'Lasse',full:'Lasse Nygaard',color:'#ffd08a',icon:'🧳',look:{sex:'m',who:'lasse/joe/nathan/joe',cut:'cards',Head:'casual',Body:'casual',Legs:'casual',Feet:'casual',colors:{1:'#b98a4a',8:'#d9822b',13:'#2b3340'}},home:{at:[1322,-64,-Math.PI/2]},
+    bio:'Gepäckabfertigung am Varro Airport. Weiß, was in deinem Koffer ist. Auch in dem, den du nicht hast.'},
+  kessler:{name:'Rainer Kessler',full:'Rainer Kessler',color:'#f0e6d2',icon:'🚧',look:{sex:'m',who:'kessler/biz/biz/biz',Head:'suit',Body:'suit',Legs:'suit',Feet:'suit',colors:{1:'#5a4632',8:'#8a7a5e',13:'#8a7a5e'}},
+    bio:'Straßenbau, Maut, Lächeln auf Plakaten. Hält Wasser für einen Makler.'},
   bronko:{name:'Bronko',full:'Bronko',color:'#c9b79c',icon:'🔩'},
   radio:{name:'Radio Varro',color:'#ffffff',icon:'📻'},
   thug:{name:'Geldeintreiber',color:'#d9d9d9',icon:'👊'},guard:{name:'Wachmann',color:'#d9d9d9',icon:'🔦'},cop:{name:'Polizei',color:'#6ea8ff',icon:'🚓'},
   guest:{name:'Kundin',color:'#d9d9d9',icon:'🍔'},debtor:{name:'Schuldner',color:'#d9d9d9',icon:'💸'},vip:{name:'Donna Benedetta',color:'#ffd86b',icon:'💎'},
   foreman:{name:'Vorarbeiter Knut',color:'#d9d9d9',icon:'👷'},crew:{name:'Abrisstrupp',color:'#d9d9d9',icon:'🚧'},boss:{name:'Sicherheitschef Reuter',color:'#d9d9d9',icon:'🕶️'},
 };
-for(const id of ['mika','hilde','ede','kralle','jo','voltage','brandl','falkenhorst'])CAST[id].portrait='assets/face_'+id+'.webp';   // made in the game by tools/portraits.mjs
+for(const id of ['mika','hilde','ede','kralle','jo','voltage','brandl','falkenhorst','harms','rosi','fiete','selma','lasse','kessler'])CAST[id].portrait='assets/face_'+id+'.webp';   // made in the game by tools/portraits.mjs
 export const line=l=>{const c=CAST[l[0]]||{name:l[0]};return{who:c.name,text:l[1],color:c.color,portrait:c.portrait||null,icon:c.icon,id:l[0],mood:l[2]||null}};

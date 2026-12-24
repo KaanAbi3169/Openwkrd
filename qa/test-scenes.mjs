@@ -2,7 +2,7 @@
 // (a third person has a line of their own); gestures end, orders and stances come back, skipping works, every answer can be picked and changes pay and savegame.
 // usage: node qa/test-scenes.mjs [m02,m05,...] [portrait]
 import {launch} from './lib.mjs';
-const only=(process.argv[2]||'').split(',').filter(x=>/^m\d/.test(x)),tall=process.argv.includes('portrait');
+const only=(process.argv[2]||'').split(',').filter(x=>/^[mu]\d/.test(x)),tall=process.argv.includes('portrait');
 const g=await launch({q:'tier=0&nostory=1&off=police,traffic,peds',w:tall?390:844,h:tall?844:390,seed:5,touch:true});let bad=0;const ok=(c,n,v)=>{console.log(c?'  ok  ':'FAIL  ',n,v===undefined?'':typeof v==='string'?v:JSON.stringify(v).slice(0,600));if(!c)bad++};
 await g.ev(()=>{const G=__G,V=G.THREE.Vector3;G.state.d.time=11;const wait=()=>new Promise(r=>setTimeout(r,0));
   // plays the first conversation of a phase; pick = index of the answer; returns what was seen

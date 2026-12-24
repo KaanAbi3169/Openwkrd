@@ -30,12 +30,22 @@ export const HAT_IDS=Object.keys(HATS).filter(k=>k!=='hard');
 function dome(S,y,rx,rz,ry,s){S.grid(24,7,(u,v)=>{const a=u*2*PI,b=v*PI/2;return ring(a,rx*cos(b),rz*cos(b),y+sin(b)*ry)},s,HEAD)}
 const fix=S=>{ // make every hat triangle face away from the head centre axis where ambiguous
   const p=S.p,n=S.n;for(let i=0;i<p.length;i+=9){const cx=(p[i]+p[i+3]+p[i+6])/3,cy=(p[i+1]+p[i+4]+p[i+7])/3-1.72,cz=(p[i+2]+p[i+5]+p[i+8])/3-CZ,k=i/3*4;if(S.keep&&S.keep(i/9))continue;if(n[k]*cx+n[k+1]*cy+n[k+2]*cz<0){for(let q=0;q<3;q++){const t=p[i+3+q];p[i+3+q]=p[i+6+q];p[i+6+q]=t}for(let q=0;q<12;q+=4){n[k+q]*=-1;n[k+q+1]*=-1;n[k+q+2]*=-1}}}return S};
-/** curved glass with a thin rim; drop: teardrop outline */
-function lens(S,s,w,h,drop){const N=20,pt=(i,k,z)=>{const a=i/N*2*PI,e=drop?.8:.45,c=cos(a),q=sin(a);let x=Math.sign(c)*Math.abs(c)**e*w/2*k,y=Math.sign(q)*Math.abs(q)**e*h/2*k;if(drop&&y<0)x+=s*.006*(-y/h*2);const X=s*.039+x;return[X,1.693+y,.172+z-Math.max(0,Math.abs(X)-.02)**2*5.5]};
-  for(let i=0;i<N;i++){S.tri(pt(0,0,.002),pt(i,.9,.001),pt(i+1,.9,.001),26,HEAD);S.quad(pt(i,.88,.0025),pt(i,1,.0025),pt(i+1,1,.0025),pt(i+1,.88,.0025),27,HEAD);S.quad(pt(i,1,.0025),pt(i,1,-.003),pt(i+1,1,-.003),pt(i+1,1,.0025),27,HEAD);S.tri(pt(0,0,-.003),pt(i+1,1,-.003),pt(i,1,-.003),27,HEAD)}}
+/* spectacles: x is stretched to the width of the head later (people.js fit), so the eyes lie at x = +-EYE here */
+const EYE=.046,front=x=>.173-Math.max(0,Math.abs(x)-.02)**2*4.2;
+/** straight bar between two points, w across and h high */
+function rod(S,a,b,w,h,s=27){const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d)||1,u=[-d[2]/l,0,d[0]/l],k=Math.hypot(...u)||1;for(let i=0;i<3;i++)u[i]/=k;const v=[(d[1]*u[2]-d[2]*u[1])/l,(d[2]*u[0]-d[0]*u[2])/l,(d[0]*u[1]-d[1]*u[0])/l],P=(q,e,f)=>[0,1,2].map(i=>q[i]+u[i]*e*w/2+v[i]*f*h/2);
+  for(const[e,f,g,m]of[[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1],[-1,-1,1,-1]])S.quad(P(a,e,f),P(b,e,f),P(b,g,m),P(a,g,m),s,HEAD),S.quad(P(a,g,m),P(b,g,m),P(b,e,f),P(a,e,f),s,HEAD)}
+/** one lens: outline as a round-edged rim, glass only when it is tinted. e: 1 = oval, small = boxy; drop: teardrop */
+function lens(S,s,w,h,{e=.45,drop=0,rim=.003,glass=true}={}){const N=24,pt=(i,k,z)=>{const a=i/N*2*PI,c=cos(a),q=sin(a);let x=Math.sign(c)*Math.abs(c)**e*w/2*k,y=Math.sign(q)*Math.abs(q)**e*h/2*k;if(drop&&y<0)x+=s*.006*(-y/h*2);const X=s*EYE+x;return[X,1.693+y,front(X)+z]},k0=1-rim*2/w;
+  for(let i=0;i<N;i++){const a=pt(i,k0,.0004),b=pt(i,1,.0004),c=pt(i+1,1,.0004),d=pt(i+1,k0,.0004),a2=pt(i,k0,-.0034),b2=pt(i,1,-.0034),c2=pt(i+1,1,-.0034),d2=pt(i+1,k0,-.0034);S.quad(a,b,c,d,27,HEAD);S.quad(b,b2,c2,c,27,HEAD);S.quad(d,d2,a2,a,27,HEAD);S.quad(d2,c2,b2,a2,27,HEAD);
+    if(glass){S.tri(pt(0,0,-.001),pt(i,k0,-.001),pt(i+1,k0,-.001),26,HEAD);S.tri(pt(0,0,-.003),pt(i+1,k0,-.003),pt(i,k0,-.003),26,HEAD)}}}
+/** bridge over the nose, hinges and temples that run along the head to the ear */
+function frame(S,w,y,t,h){const n=5,x0=EYE-w/2+.002;for(let i=0;i<n;i++){const p=k=>{const x=-x0+2*x0*k/n;return[x,y+.004*Math.cos(x/x0*PI/2),front(x)-.0015]};rod(S,p(i),p(i+1),t,t)}
+  for(const s of[1,-1]){const X=EYE+w/2-.003,L=[[X,front(X)-.002],[X+.010,front(X)-.010],[.103,.118],[.108,.060],[.108,.012]];for(let i=0;i<L.length-1;i++)rod(S,[s*L[i][0],y,L[i][1]],[s*L[i+1][0],y,L[i+1][1]],t,h);rod(S,[s*.108,y,.012],[s*.106,y-.022,-.006],t,h)}}
 const GL={
- aviator(S){for(const s of [1,-1]){lens(S,s,.058,.046,1);S.box(s*.108,1.7,.085,.003,.004,.14,27,HEAD)}S.box(0,1.704,.171,.024,.004,.004,27,HEAD);S.box(0,1.713,.17,.03,.003,.003,27,HEAD)},
- square(S){for(const s of [1,-1]){lens(S,s,.056,.038,0);S.box(s*.108,1.7,.085,.004,.009,.14,27,HEAD)}S.box(0,1.7,.17,.022,.006,.005,27,HEAD)},
+ aviator(S){for(const s of[1,-1])lens(S,s,.066,.048,{e:.8,drop:1,rim:.0024});frame(S,.066,1.706,.0026,.0036)},
+ square(S){for(const s of[1,-1])lens(S,s,.066,.040,{e:.45,rim:.005});frame(S,.066,1.702,.004,.008)},
+ reading(S){for(const s of[1,-1])lens(S,s,.060,.038,{e:.72,rim:.0042,glass:false});frame(S,.060,1.699,.0032,.0046)},
  sport(S){S.grid(8,1,(u,v)=>{const a=(u-.5)*2.1;return[sin(a)*.116,1.675+v*.04,.036+cos(a)*.14]},26,HEAD);S.grid(8,1,(u,v)=>{const a=(u-.5)*2.1;return[sin(a)*.117,1.714+v*.006,.036+cos(a)*.142]},27,HEAD);for(const s of [1,-1])S.box(s*.108,1.7,.05,.005,.012,.1,27,HEAD)},
 };
 export const GLASS_IDS=Object.keys(GL);
@@ -47,7 +57,7 @@ const done=new Map();
 export function accessory(kind,id,sex,body){const key=kind+id+sex;if(!body&&done.has(key))return done.get(key);const S=new Soup();
   if(kind==='hat'){(HATS[id]||HATS.cap)(S);const o=HATS[id]?id:'cap';if(o==='beanie'||o==='bandana')fix(S);else if(o!=='headphones')orient(S)}
   else if(kind==='ski'){dome(S,1.728,.113,.139,.108,29);const n=10,ring=[[1.732,1],[1.67,.99],[1.615,.86],[1.56,.66]],at=(j,i)=>{const a=PI*(.36+1.28*i/n),[y,f]=ring[j];return[Math.sin(a)*(.099+.012*(j<1))*f,y,CZ+Math.cos(a)*.137*f]};for(let j=0;j<3;j++)for(let i=0;i<n;i++)S.quad(at(j+1,i),at(j+1,i+1),at(j,i+1),at(j,i),29,HEAD);fix(S)}
-  else if(kind==='glasses'){if(id==='reading'){for(const q of [1,-1]){for(const e of [1,-1]){S.box(q*.05,1.7+e*.019,.172,.05,.003,.003,27,HEAD);S.box(q*.05+e*.025,1.7,.172,.003,.038,.003,27,HEAD)}S.box(q*.108,1.7,.085,.003,.005,.14,27,HEAD)}S.box(0,1.703,.173,.05,.003,.003,27,HEAD)}else(GL[id]||GL.aviator)(S)}
+  else if(kind==='glasses'){(GL[id]||GL.aviator)(S)}
   else if(kind==='chain'){const N=20,big=id==='big',r=big?.0085:.005,L=big?.2:.165;const pt=u=>{const a=u*2*PI,f=(1-cos(a))/2;const x=sin(a)*(.088+.02*f*(1-f)*4),y=1.522-L*Math.pow(f,1.25);const z=f>.35?Math.max(surf(body,x,y,.03),surf(body,x,y+.012,.03),surf(body,x,y-.012,.03))+.011:-.02+f*.24;return[x,y,z]};
     const P=[];for(let i=0;i<N;i++)P.push(pt(i/N));for(let i=0;i<N;i++){const p=P[i],q=[0,1,2].map(k=>(P[(i+N-1)%N][k]+p[k]*2+P[(i+1)%N][k])/4);q[2]=Math.max(q[2],p[2]-.004);P[i]=q}
     for(let i=0;i<N;i++){const a=P[i],b=P[(i+1)%N];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];S.quad([a[0],a[1]+r,a[2]],[a[0],a[1]-r,a[2]+.003],[b[0],b[1]-r,b[2]+.003],[b[0],b[1]+r,b[2]],28,CHEST);S.quad([a[0],a[1]+r,a[2]],[b[0],b[1]+r,b[2]],[b[0],b[1]-r,b[2]+.003],[a[0],a[1]-r,a[2]+.003],28,CHEST)}

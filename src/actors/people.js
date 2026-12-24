@@ -19,7 +19,7 @@ export function createPeople(G){
   const meta=G.assets.meta.people.people,ids=Object.keys(meta),pack=G.assets.packs.people,bits=new Map(),heads=new Map(),api={morph:{value:null}};let reload=null;
   for(const id of ids)meta[id].id=id;
   /* guests: story people with heads of their own. Files are read when one appears; SLOT texture layers are shared, the one not seen for longest gives way */
-  const SLOT=4,gm=G.assets.meta.people.guests||{},gids=Object.keys(gm),guest={},layers=new Float32Array(8);let tex=null,TS=0;api.layers={value:layers};api.onGuest=null;
+  const SLOT=4,gm=G.assets.meta.people.guests||{},gids=Object.keys(gm),guest={},layers=new Float32Array(16);let tex=null,TS=0;api.layers={value:layers};api.onGuest=null;
   for(const id of gids){meta[id]=gm[id];meta[id].id=id;guest[id]={id,i:gids.indexOf(id),state:0,slot:-1,img:null,used:0}}
   const image=src=>new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>ok(im);im.onerror=()=>no(Error(src));im.src=src});
   function call(g){g.state=1;(async()=>{const f=G.assets.base+'head_'+g.id,[buf,im]=await Promise.all([G.assets._buf('head_'+g.id+'.glb'),image(f+'.webp')]);const gl=await new GLTFLoader().parseAsync(buf,'');gl.scene.traverse(o=>{if(o.isMesh)pack[o.name]=o.geometry});g.img=im;g.state=2;for(const lo of [true,false])bit(g.id,'H',lo);api.onGuest&&api.onGuest(g.id)})().catch(e=>{g.state=0;g.wait=performance.now()+8000;console.warn('[people] head '+g.id,e)})}

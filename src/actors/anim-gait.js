@@ -51,7 +51,7 @@ export class Gait{
     for(let s=0;s<2;s++){const i=s*3,f=frac(this.ph+s*.5),X=this.X;let tp=0,g=0;const bal=L.bal;
       if(bal&&bal.on){ // recovery step: the balance controller says where to put which foot
         if(bal.foot===s&&this.st[s]!==3&&bal.u<.5){this.begin(s,3,bal.T,R);this.E[i]=X[i];this.E[i+2]=X[i+2];this.E[i+1]=this.Y[s]}
-        if(this.st[s]===3){const u=bal.foot===s?clamp(bal.u):1,e=ease(u*1.08),d=Math.hypot(bal.x-this.E[i],bal.z-this.E[i+2]);X[i]=this.E[i]+(bal.x-this.E[i])*e;X[i+2]=this.E[i+2]+(bal.z-this.E[i+2])*e;this.Y[s]=this.E[i+1]+ang(yaw+this.home[s*4+2]-this.E[i+1])*e;if(!(this.tick&1)||u<dt/bal.T*1.5)this.h1[s]=this.floor(s,L,R,bal.x,bal.z,0,this.Y[s]);const b=this.h0[s]+(this.h1[s]-this.h0[s])*e;g=(.05+.12*Math.min(1,d))*Math.sin(PI*Math.pow(u,.8));X[i+1]=b+g*R[3];tp=u<.8?.5*Math.sin(PI*u/.8):-.12*(1-u)/.2;this.sl[s]+=(this.slope-this.sl[s])*kp;if(u>=1){this.st[s]=0;X[i+1]=this.h1[s];onStep&&onStep(s,1.2)}}
+        if(this.st[s]===3){const u=bal.foot===s?clamp(bal.u):1,e=ease(u*1.08),d=Math.hypot(bal.x-this.E[i],bal.z-this.E[i+2]);X[i]=this.E[i]+(bal.x-this.E[i])*e;X[i+2]=this.E[i+2]+(bal.z-this.E[i+2])*e;this.Y[s]=this.E[i+1]+ang(yaw+this.home[s*4+2]-this.E[i+1])*e;if(!(this.tick&1)||u<dt/bal.T*1.5)this.h1[s]=this.floor(s,L,R,bal.x,bal.z,0,this.Y[s]);const b=this.h0[s]+(this.h1[s]-this.h0[s])*e;const su=Math.sin(PI*Math.pow(u,.85));g=(.05+.12*Math.min(1,d))*su*Math.sqrt(su);X[i+1]=b+g*R[3];tp=u<.8?.5*Math.sin(PI*u/.8):-.12*(1-u)/.2;this.sl[s]+=(this.slope-this.sl[s])*kp;if(u>=1){this.st[s]=0;X[i+1]=this.h1[s];onStep&&onStep(s,1.2)}}
         else if(this.st[s]===1||this.st[s]===2)this.st[s]=0;
         this.pi[s]+=(tp-this.pi[s])*kp;this.out(B,s,R,yaw);continue}
       if(this.st[s]===3)this.st[s]=0;

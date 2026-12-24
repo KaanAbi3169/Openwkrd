@@ -97,7 +97,7 @@ export function swivel(q,k,C,F,side,rate=.21){const x=C[0],y=C[1],z=C[2],cc=x*x+
 
 /** Working pose: global rotations D and joint positions P in model space. */
 export class Solver{
-  constructor(rig){this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6);this.pk=null}
+  constructor(rig){this.soft=[0,0];this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6);this.pk=null}
   one(F,i){const p=PAR[i],D=this.D,P=this.P,o=this.rig.off;if(p<0)return;qmul(D,i*4,D,p*4,F,i*4);qrot(P,i*3,D,p*4,o[i*3],o[i*3+1],o[i*3+2]);P[i*3]+=P[p*3];P[i*3+1]+=P[p*3+1];P[i*3+2]+=P[p*3+2]}
   torso(F){const D=this.D,P=this.P;for(let k=0;k<4;k++)D[k]=F[k];P[0]=F[PB];P[1]=F[PB+1];P[2]=F[PB+2];for(let i=1;i<=4;i++)this.one(F,i)}
   neck(F){this.one(F,5);this.one(F,6)}
@@ -105,7 +105,9 @@ export class Solver{
   /** legs: FK for the knee hint then two-bone IK to the foot target */
   legs(F){const D=this.D,P=this.P;for(let s=0;s<2;s++){const u=s?18:15,l=u+1,f=u+2,q=s?PR:PL;this.one(F,u);this.one(F,l);
       for(let k=0;k<4;k++)D[f*4+k]=F[f*4+k];const ax=P[u*3],ay=P[u*3+1],az=P[u*3+2],kx=P[l*3],ky=P[l*3+1],kz=P[l*3+2];
-      const tx=F[q],ty=F[q+1],tz=F[q+2];const dx=tx-ax,dy=ty-ay,dz=tz-az,dd=dx*dx+dy*dy+dz*dz||1;
+      let tx=F[q],ty=F[q+1],tz=F[q+2],dx=tx-ax,dy=ty-ay,dz=tz-az,dd=dx*dx+dy*dy+dz*dz||1;
+      const so=this.soft[s];if(so>0){ // swinging leg of a wide step: approaches full length gradually, otherwise the knee would snap open and shut
+        const L=this.rig.leg[0]+this.rig.leg[1],d=Math.sqrt(dd),da=.9*L;if(d>da){const k=1+((da+.085*L*(1-Math.exp(-(d-da)/(.085*L))))/d-1)*so;dx*=k;dy*=k;dz*=k;dd*=k*k;tx=ax+dx;ty=ay+dy;tz=az+dz}}
       // bend direction of the pose itself, carried over to where the foot really goes (shortest turn), so a foot far away from the pose never turns the knee round
       const b=this.rig.b;qrot(T,28,D,l*4,b[f*3]-b[l*3],b[f*3+1]-b[l*3+1],b[f*3+2]-b[l*3+2]);const gx=kx+T[28]-ax,gy=ky+T[29]-ay,gz=kz+T[30]-az,gg=gx*gx+gy*gy+gz*gz||1,t=((kx-ax)*gx+(ky-ay)*gy+(kz-az)*gz)/gg;
       let px=kx-ax-gx*t,py=ky-ay-gy*t,pz=kz-az-gz*t;{const m=1/Math.sqrt(gg*dd),c=(gx*dx+gy*dy+gz*dz)*m;if(c<.9999&&c>-.9){const vx=(gy*dz-gz*dy)*m,vy=(gz*dx-gx*dz)*m,vz=(gx*dy-gy*dx)*m,ux=vy*pz-vz*py,uy=vz*px-vx*pz,uz=vx*py-vy*px,h=1/(1+c);px+=ux+(vy*uz-vz*uy)*h;py+=uy+(vz*ux-vx*uz)*h;pz+=uz+(vx*uy-vy*ux)*h}}const pl=px*px+py*py+pz*pz;if(pl<.004){const w=1-pl/.004;qrot(T,28,D,0,0,0,.05*w);px+=T[28];py+=T[29];pz+=T[30]}

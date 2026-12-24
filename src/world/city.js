@@ -2,7 +2,7 @@
 // and tight cross streets (E-W), a big central park, midtown + financial skylines, an East River with two suspension bridges, and a
 // "Brooklyn/Queens" side with docks, row houses, a villa hill and a boardwalk beach. Single source of truth for roads, blocks, lots, POIs, heights.
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
-import {CORE,WORLD} from './land.js';import {groundHeight,deckOver,along} from './ground.js';import {extendCity,outerDistrict,OUTER} from './outland.js';import {dressHouses} from './dress.js';
+import {CORE,WORLD} from './land.js';import {groundHeight,deckOver,along} from './ground.js';import {extendCity,outerDistrict,OUTER,SPOTS} from './outland.js';import {dressHouses} from './dress.js';
 // Column lines 0-5 = island avenues, 6-9 = east side. Row lines 0-19 = streets every 62 m; the east side only uses odd rows 3..17.
 export const XS=[-230,-138,-46,46,138,230,400,495,590,685], ZS=Array.from({length:20},(_,k)=>-620+62*k);
 const WX=[18,16,16,16,16,18,16,12,12,16], WZ=ZS.map((_,k)=>[0,4,9,12,15,19].includes(k)?16:11);   // carriageway widths; >=16 = 4 lanes
@@ -88,6 +88,8 @@ export function buildCity(){
   extendCity(city);dressHouses(city);
   // where the new roads leave the old city: openings in quay walls, pavements and railings
   city.exits=[{side:'w',x0:-262,x1:-239,z0:-70,z1:-54},{side:'n',x0:38,x1:54,z0:-655,z1:-628},{side:'e',x0:693,x1:716,z0:-70,z1:-54},{side:'s',x0:130,x1:146,z0:566,z1:592}];
+  /** name of a place outside the old city: sight, road, or district */
+  city.spots=SPOTS;city.placeName=(x,z)=>{const q=city.nearestEdge(x,z);if(q.edge&&q.edge.pts&&q.dist<q.edge.w/2+(q.edge.sw||0)+3&&q.edge.name)return q.edge.name;let b=null;for(const s of SPOTS)if((!b||s.r<b.r)&&Math.hypot(x-s.x,z-s.z)<s.r)b=s;if(b)return b.name;return q.edge&&q.edge.pts&&q.dist<45?q.edge.name:DISTRICTS[districtAt(x,z)]?.name||''};
   city.inCore=inCore;Object.assign(city,roadApi(city));return city}
 
 // Right-hand traffic. Lane centre for travelling edge e from node `from`; lane 0 = right-most.

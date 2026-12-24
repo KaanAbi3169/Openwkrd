@@ -32,6 +32,15 @@ function picture(city,F){const PW=1024,PH=Math.round(PW*H/W),k=PW/W,cv=document.
   for(const b of city.buildings)if(b.outer){x.save();x.translate(px(b.x),pz(b.z));x.rotate(-b.yaw);x.fillStyle=ROOF[b.seed%6];x.fillRect(-b.w/2*k,-b.d/2*k,b.w*k,b.d*k);x.restore()}
   return cv}
 
+/** the same picture for the map screen: darker sea and a finely drawn coast. Generator: the map paints it in steps of a few milliseconds */
+export function*mapPicture(cv,Y){const PW=cv.width,PH=cv.height,k=W/PW,out=document.createElement('canvas');out.width=PW;out.height=PH;const g=out.getContext('2d',{willReadFrequently:true});g.drawImage(cv,0,0);const im=g.getImageData(0,0,PW,PH),d=im.data,o={t:[0,0,0]},c=[0,0,0],V=new Uint8Array(GX*GZ),seaOf=h=>h<SEA-3?[20,48,61]:[29,66,82];yield out;
+  const put=(q,r)=>{d[q]=r[0];d[q+1]=r[1];d[q+2]=r[2]};let t=performance.now();
+  for(let j=0;j<GZ;j++)for(let i=0;i<GX;i++){let lo=1e9,hi=-1e9;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const y=Y[clamp(j+a,0,GZ-1)*GX+clamp(i+b,0,GX-1)];lo=Math.min(lo,y);hi=Math.max(hi,y)}V[j*GX+i]=hi<SEA-.3?1:lo<SEA+4?2:0}
+  for(let y=0;y<PH;y++){const z=Z0+(y+.5)*k,gj=clamp(Math.round((z-Z0)/CZ),0,GZ-1);for(let x=0;x<PW;x++){const X=X0+(x+.5)*k,gi=clamp(Math.round((X-X0)/CX),0,GX-1),v=V[gj*GX+gi],q=(y*PW+x)*4;if(!v)continue;if(v===1){put(q,seaOf(Y[gj*GX+gi]));continue}
+      const h=carved(X,z);if(h<SEA)put(q,seaOf(h));else{cover(X,z,h,.1,o);farColor(o,h,c);d[q]=enc(c[0]);d[q+1]=enc(c[1]);d[q+2]=enc(c[2])}}
+    if(performance.now()-t>2){yield out;t=performance.now()}}
+  g.putImageData(im,0,0);yield out}
+
 export function createFar(G,U){const city=G.city,t0=performance.now(),F=farField(city),{Y,T}=F,cv=picture(city,F),tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;tex.flipY=false;
   const mat=new THREE.MeshLambertMaterial({map:tex});mat.name='far';mat.onBeforeCompile=s=>{s.uniforms.uWetF=U.uWetT;s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWetF;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=1.-.35*uWetF;')};
   const group=new THREE.Group();group.name='far';group.matrixAutoUpdate=false;const slots=new Map(),SEC=5,DROP=16;
@@ -60,7 +69,7 @@ export function createFar(G,U){const city=G.city,t0=performance.now(),F=farField
       const f=(a,b,d,g,y0,y1,N)=>{const v=p.length/3;for(const[w,y]of[[a,y0],[b,y0],[d,y1],[g,y1]]){p.push(w[0],w[1]+y,w[2]);n.push(N[0]*127,N[1]*127,N[2]*127,0);uv.push(.0005,.0005)}ix.push(v,v+1,v+2,v,v+2,v+3)},r=[-T[i*2+1],0,T[i*2]];f(c[0],c[1],c[3],c[2],0,0,[0,1,0]);f(c[0],c[2],c[2],c[0],-1.1,0,[-r[0],0,-r[2]]);f(c[3],c[1],c[1],c[3],-1.1,0,r)}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(n),4,true));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uv),2));g.setIndex(ix);const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x77756f,side:THREE.DoubleSide}));m.name='farbridges';m.matrixAutoUpdate=false;group.add(m)}
   const range=(attr,q,on)=>{const a=attr.array;if(on)a.set(q.keep,q.s);else a.fill(0,q.s,q.s+q.c);attr.addUpdateRange(q.s,q.c);attr.needsUpdate=true};
-  return{group,water,mat,canvas:cv,Y,T,tris,ms:performance.now()-t0,
+  return{group,water,mat,canvas:cv,Y,T,tris,mapPicture:()=>mapPicture(cv,Y),ms:performance.now()-t0,
     /** show or hide the far version of one tile */
     show(k,on){const q=slots.get(k);if(q)range(q.g.index,q,on);const w=wslot.get(k);if(w)range(wg.index,w,on)},
     height(x,z){const u=clamp((x-X0)/CX,0,GX-1.001),v=clamp((z-Z0)/CZ,0,GZ-1.001),i=u|0,j=v|0,a=u-i,b=v-j,q=j*GX+i;return(Y[q]*(1-a)+Y[q+1]*a)*(1-b)+(Y[q+GX]*(1-a)+Y[q+GX+1]*a)*b}}}

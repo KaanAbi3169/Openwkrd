@@ -9,4 +9,5 @@ export default{id:'kliff',name:'Kliffhöhe',areas:[{id:'kliff',name:'Kliffhöhe'
     {name:'Klippenstraße',cls:'rd',path:['kB',[440,-1470],[600,-1440],[780,-1480],[960,-1560],'kE',[1260,-1490],[1290,-1370],[1190,-1240],[1040,-1160],[930,-1130],'rNE'],lots:{l:{...VILLA,p:.3},r:0}}],
   pads:[{x:440,z:-1856,hx:34,hz:30,yaw:.2,y:159,kind:'plaza',id:'sternwarte'},{x:-475,z:-1412.8,hx:14,hz:9,yaw:-.44,y:65.9,kind:'lot',id:'dammblick'},{x:1304.8,z:-1427.4,hx:15,hz:10,yaw:-1.36,y:91,kind:'lot',id:'klippenblick'},{x:350.3,z:-1295.2,hx:14,hz:9.4,yaw:1.7,y:61,kind:'lot',id:'stadtblick'}],
   marks:[{t:'observatory',x:440,z:-1864},{t:'dam'},{t:'mast',x:760,z:-1760,h:74},{t:'mast',x:-60,z:-1700,h:60}],
+  spots:[['Staudamm',-610,-1461,110],['Varro-Stausee',-420,-1800,260],['Sternwarte',440,-1856,60],['Dammblick',-475,-1412.8,24],['Klippenblick',1304.8,-1427.4,26],['Stadtblick',350.3,-1295.2,26],['Funkmast Kliff',760,-1760,40]],
   scatter:[{box:[-720,1620,-2420,-830],set:'forest',d:1}]};

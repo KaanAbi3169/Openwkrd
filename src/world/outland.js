@@ -5,6 +5,9 @@ import {natural,SEA,CORE} from './land.js';
 import {ROAD,spline,shape,profile,addEdge,addPoly,addPad,resetGround,surfaceAt,groundHeight,latticeHeight,state,padD,along} from './ground.js';
 import ring from './regions/ring.js';import westufer from './regions/westufer.js';import kliff from './regions/kliff.js';import airport from './regions/airport.js';import suedbucht from './regions/suedbucht.js';import hinterland from './regions/hinterland.js';
 export const REGIONS=[ring,westufer,kliff,airport,suedbucht,hinterland];
+/** places with a name: {name,x,z,r} */
+export const SPOTS=REGIONS.flatMap(r=>(r.spots||[]).map(([name,x,z,R])=>({name,x,z,r:R,reg:r.id})));
+export const REGION_NAMES=[['Westufer',-1300,-560],['Hinterland',-1900,-820],['Südfelder',-1650,860],['Kliffhöhe',620,-1700],['Varro Airport',1640,-430],['Südbucht',140,1330],['Salzmarsch',1330,1420],['Brackenau',-1770,-1190]];
 /** new districts (ids are stable); listed after the old ones */
 export const OUTER={industrie:{name:'Westhafen'},birkenfeld:{name:'Birkenfeld'},farmland:{name:'Südfelder'},kliff:{name:'Kliffhöhe'},airport:{name:'Varro Airport'},suedbucht:{name:'Südbucht'},marsch:{name:'Salzmarsch'},brackenau:{name:'Brackenau'},hinterland:{name:'Hinterland'},bucht:{name:'Varro-Bucht'}};
 const ORDER=[['birkenfeld',westufer],['industrie',westufer],['kliff',kliff],['airport',airport],['marsch',suedbucht],['suedbucht',suedbucht],['brackenau',hinterland],['hinterland',hinterland],['farmland',hinterland]];

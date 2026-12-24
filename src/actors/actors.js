@@ -219,7 +219,10 @@ export default function create(G){
     else if(!a.busy){let ty=a.targetYaw;const v=a.speed;if(ty==null&&v>.4)ty=Math.atan2(a.vel.x,a.vel.z);if(ty!=null&&dt>0){const d=wrap(ty-a.yaw),K=a.turnK,W=K>=16?16:(v<.8?10:v<2.2?9:v<4.5?9-(v-2.2)*1.15:Math.max(4,6.35-(v-4.5)*1))*clamp(K/10,.85,1.2),w=clamp(d*K,-W,W),q=clamp(w-a.tw,-130*dt,130*dt);a.tw+=q;const st=a.tw*dt;if(Math.abs(d)<.002||st*d>0&&Math.abs(st)>=Math.abs(d)){a.yaw=wrap(ty);a.tw=0}else a.yaw=wrap(a.yaw+st)}else a.tw=0}else a.tw=0;
     if(dt>0)a.yawRate=damp(a.yawRate,wrap(a.yaw-y0)/dt,10,dt)}
   function postDown(a){if(!a.isDown||a.dead)return;if(a.getUpUntil){if(t>=a.getUpUntil){a.isDown=false;a.getUpUntil=0;a.anim=null;a.riseT=t+.6}return}
-    const r=ragOf(a);if(t>=a.downUntil&&a.grounded&&(r?(r.lie=r.asleep?(r.lie||0)+1:0)>18||t>a.downUntil+6:Math.hypot(a.vel.x,a.vel.z)<1)){a.anim='getup';a.getUpUntil=t+Math.max(.5,getUp(a,r)-.12)}}
+    const r=ragOf(a);let up;if(r){r.lie=r.asleep?(r.lie||0)+1:0;up=a.grounded&&(r.lie>18||t>a.downUntil+6);
+      // the player does not wait until the last limb lies still: the longer it takes, the less calm the body has to be
+      if(!up&&a.kind==='player'&&r.hit>0&&t>a.downUntil+.15)up=r.lie>3||Math.hypot(a.vel.x,a.vel.y,a.vel.z)<.2+(t-a.downUntil)*.8&&r.pelvis(V).y-Math.min(r.fh[0],r.fh[1])-r.org[1]<.6}else up=a.grounded&&Math.hypot(a.vel.x,a.vel.z)<1;
+    if(up&&t>=a.downUntil){a.anim='getup';a.getUpUntil=t+Math.max(.5,getUp(a,r)-.12)}}
   /** the model is laid over the body: turned to its axis, pelvis over pelvis, then it gathers its limbs and stands up */
   function getUp(a,r){if(r){const front=!r.faceUp,y=wrap(r.heading()+(front?Math.PI:0)),k=a.object.scale.x,o=a.model.anim.lie(front,[0,0]),c=Math.cos(y),s=Math.sin(y);r.pelvis(V);a.pos.x=V.x-(o[0]*c+o[1]*s)*k;a.pos.z=V.z-(-o[0]*s+o[1]*c)*k;a.pos.y=floor(a.pos.x,a.pos.z,V.y+.3);a.vel.set(0,0,0);a.stepOff=0;a.yaw=y;a.targetYaw=null;a.object.position.copy(a.pos);a.object.rotation.set(0,y,0);hashDirty=true;
       return say(()=>a.model.getUp({speed:a.kind==='player'?1.7:1.25,front}))||.85}
@@ -237,7 +240,7 @@ export default function create(G){
     ENV.cars=null;const vs=G.vehicles?.list;if(vs&&!a.noVehicleHit&&a.dist<90&&(!r.asleep||(frame+a.id)%2===0)){CARS.length=0;for(let i=0;i<vs.length;i++){const v=vs[i];if(!v||!v.pos||v===a.ignoreVehicle)continue;const q=v.hz+1.7,x=p.x-v.pos.x,z=p.z-v.pos.z;if(x>q||x<-q||z>q||z<-q||Math.abs(p.y-(v.pos.y||0))>6)continue;if(r.asleep){const c=Math.cos(v.yaw),s=Math.sin(v.yaw),lx=x*c-z*s,lz=x*s+z*c;if(Math.abs(v.speed||0)<.4){ // came to rest on a parked car: rolls off to the nearer side
           if(a.dead||Math.abs(lx)>v.hx+.7||Math.abs(lz)>v.hz+.7)continue;r.pelvis(V);if(V.y-floor(V.x,V.z,p.y-1)<.42)continue;const fr=v.hz-Math.abs(lz)<.45,k=1+.3*(r.off=(r.off||0)+1),q=fr?Math.sign(lz)*1.9*k:(Math.sign(lx)||1)*1.8*k;r.push(fr?q*s:q*c,.8,fr?q*c:-q*s)}
         else{if(Math.abs(lx)>v.hx+.9||Math.abs(lz)>v.hz+.9)continue;r.wake()}}CARS.push(carBox(v,CARS.length))}if(CARS.length)ENV.cars=CARS}
-    if(r.asleep){a.speed=0;w.set(0,0,0);L[0]=L[1]=L[2]=0;postDown(a);return}
+    if(r.asleep){a.speed=0;w.set(0,0,0);L[0]=L[1]=L[2]=0;if(!a.dead){a.grounded=true;a.airT=0} /* rests, even propped up on knees or arms: may get up */postDown(a);return}
     r.touch=0;r.step(dt,ENV);r.pelvis(V);const fy=Math.min(r.fh[0],r.fh[1])+r.org[1],hi=V.y-fy;p.x=V.x;p.z=V.z;p.y=Math.max(fy,V.y-.14);w.set(r.vel.x,r.vel.y,r.vel.z);const near=hi<.36;a.airT=near?0:a.airT+dt;a.grounded=near&&Math.abs(w.y)<2.5;a.fallV=0;a.speed=Math.hypot(w.x,w.z);L[0]=w.x;L[1]=w.y;L[2]=w.z;L[3]=p.x;L[4]=p.y;L[5]=p.z;hashDirty=true;
     if(r.touch&&t>a.hitCd){for(const c of CARS){const v=Math.abs(c.v);if(v>3){a.hitCd=t+.8;if(!a.dead)hurt(a,6+v*1.6,{by:c.v_.driver,type:'vehicle',silent:true});G.audio?.play?.('punch',{pos:p,vol:.5});break}}}
     if(r.bump>1.6||r.bumpW>2.5){const b=r.bump,q=r.bumpW;r.bump=r.bumpW=0;if(a.kind==='player'||a.dist<24)G.audio?.play?.('land',{pos:p,vol:clamp(Math.max(b,q)/9,.12,.9)});if(b>5&&a.dist<30)G.fx?.dust?.(p);if(!a.dead){if(b>12.2)hurt(a,(b-12.2)*9.5,{type:'fall'});else if(q>8)hurt(a,(q-7)*2.5,{type:'fall'})}}

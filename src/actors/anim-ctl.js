@@ -13,10 +13,13 @@ const HOLD=new Set(['fall_back','fall_front','lie_back','lie_front']);
 /** 1-exp(-k*dt) for whole k: the same few values for every actor of a frame, so they are kept per dt */
 const KDT=[0,1,2,3].map(()=>({dt:-1,v:new Float64Array(48)}));let kdn=0,kdc=KDT[0];const kdt=dt=>{if(kdc.dt===dt)return;for(const t of KDT)if(t.dt===dt){kdc=t;return}kdc=KDT[kdn=kdn+1&3];kdc.dt=dt;for(let k=0;k<48;k++)kdc.v[k]=1-Math.exp(-k*dt)},KD=k=>kdc.v[k];
 const spring=(s,k,x,w,z,dt)=>{const n=dt>.034?2:1,h=dt/n;for(let i=0;i<n;i++){s[k+1]+=(w*w*(x-s[k])-2*z*w*s[k+1])*h;s[k]+=s[k+1]*h}return s[k]};
+// Getting up: the feet go round the hips, never through them (a straight line may lead through the hip joint and the knee would whip round).
+const AR=[0,0,0,0],footAng=(f,e)=>{const q=e?PR:PL;return Math.atan2(f[q]-f[PB]-(e?-.1:.1),f[q+2]-f[PB+2])};
+function around(a,b,k,way){for(let e=0;e<2;e++){const q=e?PR:PL,h=e?-.1:.1,ax=a[q]-a[PB]-h,az=a[q+2]-a[PB+2],bx=b[q]-b[PB]-h,bz=b[q+2]-b[PB+2],A=Math.atan2(ax,az),d=way[e]+ang(Math.atan2(bx,bz)-A-way[e]),r=Math.hypot(ax,az)*(1-k)+Math.hypot(bx,bz)*k,t=A+d*k;AR[e*2]=a[PB]+(b[PB]-a[PB])*k+h+Math.sin(t)*r;AR[e*2+1]=a[PB+2]+(b[PB+2]-a[PB+2])*k+Math.cos(t)*r}}
 export class Anim{
   constructor(rig){this.rig=rig;this.S=new Solver(rig);this.out=new Float32Array(FS);this.snap=new Float32Array(FS);this.fade=0;this.fadeT=1;
     this.loco={speed:0,strafe:0,aiming:false,aimPitch:0,aimYaw:0,crouch:false,air:false,swim:false,drive:false,steer:0,sit:false,seatY:null,pose:null,combat:false,drunk:0,injured:0,look:null,panic:false,grips:null,seat:null,upright:0,talk:0,idle:null,root:null,at:null,floor:null,bal:null};
-    this.R=new Float64Array([0,0,0,1]);this.key='';this.keyT=0;this.ph=Math.random();this.time=Math.random()*20;this.act=null;this.up=null;this.v=0;this.th=0;this.rev=1;this.aw=0;this.gw=0;this.cw=0;this.ap=0;this.ay=0;this.lean=0;this.pit=0;this.vp=0;this.sq=0;this.sv=0;this.ly=0;this.lp=0;this.yaw=null;this.yr=0;this.kick=0;this.fx=0;this.fxv=0;this.fz=0;this.fzv=0;this.steer=0;
+    this.R=new Float64Array([0,0,0,1]);this.key='';this.way=[0,0];this.keyT=0;this.ph=Math.random();this.time=Math.random()*20;this.act=null;this.up=null;this.v=0;this.th=0;this.rev=1;this.aw=0;this.gw=0;this.cw=0;this.ap=0;this.ay=0;this.lean=0;this.pit=0;this.vp=0;this.sq=0;this.sv=0;this.ly=0;this.lp=0;this.yaw=null;this.yr=0;this.kick=0;this.fx=0;this.fxv=0;this.fz=0;this.fzv=0;this.steer=0;
     this.gun=null;this.gk=null;this.rl=0;this.rlD=1;this.rag=null;this.down=null;this.idleClip='idle';this.first=true;this.trig=0;this.onStep=null;this.gq=new Float32Array(4);this.gp=new Float32Array(3);this.prop=null;this.yOff=0;this.poseClip=null;this.g=new Gait();this.sp=new Float32Array(14);this.mv=0;this.rw=0;this.sw2=0;this.vz=0;this.vx=0;this.af=0;this.al=0;this.effort=0;this.armK=1;this.posture=0;this.shrug=0;this.tk=0;this.wob=0;this.drop=0;this.dv=0;this.ic='';this.io='';this.ib=1;this.rc=[0,1].map(()=>({w:0,to:0,x:0,y:0,z:0,up:1}));this.pn=[0,1].map(()=>({on:false,x:0,y:0,z:0,a:0}))}
   /* ---- public ---- */
   setLoco(o){Object.assign(this.loco,o)}
@@ -53,12 +56,12 @@ export class Anim{
   lie(front,o){const c=this.rig.clip(front?'getup_front':'getup_back').data;o[0]=c[PB];o[1]=c[PB+2];return o}
   /** stand up from the pose the body has right now: limbs gather under the body first, then the clip runs */
   getUp(o={}){const r=this.rag&&this.rag.on?this.rag:null,front=o.front??(r?!r.faceUp:this.down==='front');if(r){r.pose(this.S,this.R,this.yaw||0);this.S.store(this.out);r.on=false;this.S.pk=r.pd}this.rag=null;const n=front?'getup_front':'getup_back',c=this.rig.clip(n).data;let m=0;for(let j=0;j<21;j++){const k=j*4,d=Math.abs(this.out[k]*c[k]+this.out[k+1]*c[k+1]+this.out[k+2]*c[k+2]+this.out[k+3]*c[k+3]);m=Math.max(m,2*Math.acos(Math.min(1,d)))}
-    const T=clamp(.3+m*.2,.34,.9),sp=o.speed||1;this.act=null;this.fade=0;const d=this.play(n,{...o,fade:0,at:-T*.55*sp});this.act.w=1;this.snapshot(T);return d+T*.55}
+    const T=clamp(.3+m*.2,.34,.9),sp=o.speed||1;this.act=null;this.fade=0;const d=this.play(n,{...o,fade:0,at:-T*.55*sp});this.act.w=1;this.snapshot(T);for(let e=0;e<2;e++){const w=footAng(this.out,e),d=ang(footAng(c,e)-w);this.way[e]=Math.abs(d)>2.2&&d*ang((e?-1.571:1.571)-w)<0?d-Math.sign(d)*6.2832:d}this.key=null /* whatever it did before the fall (falling, driving): the next change of key must not cut this blend short */;return d+T*.55}
   /* ---- update ---- */
   update(dt,yaw){const L=this.loco;this.time+=dt;if(this.yaw===null)this.yaw=yaw;const yr=dt>0?clamp(ang(yaw-this.yaw)/dt,-9,9):0;this.yaw=yaw;kdt(dt);const kd=KD;this.yr+=(yr-this.yr)*kd(8);
     if(this.rag&&this.rag.on){const r=this.rag;if(!r.ext)r.step(dt,this.env);if(!r.done){r.pose(this.S,this.R,yaw);this.S.store(this.out);this.out[GL]=this.out[GR]=.1;r.done=r.asleep}return}
     let key='stand';if(L.drive)key=typeof L.drive!=='string'||L.drive==='car'?'drive':L.drive;else if(L.sit)key=typeof L.sit!=='string'?'sit':L.sit;else if(L.swim)key='swim';else if(L.air)key='air';else if(L.pose)key='pose:'+L.pose;
-    if(key!=='stand')this.g.on=false;if(key!==this.key){if(!this.first){const was=this.key;this.snapshot(key==='air'?.1:was==='air'?.09:key==='drive'||was==='drive'?.25:.3);if(was==='air'&&key==='stand')this.land(this.keyT>.9?1.7:.8)}this.key=key;this.keyT=0}else this.keyT+=dt;
+    if(key!=='stand')this.g.on=false;if(key!==this.key){if(!this.first&&this.key!==null){const was=this.key;this.snapshot(key==='air'?.1:was==='air'?.09:key==='drive'||was==='drive'?.25:.3);if(was==='air'&&key==='stand')this.land(this.keyT>.9?1.7:.8)}this.key=key;this.keyT=0}else this.keyT+=dt;
     // base
     this.yOff=0;const B=F1;const rig=this.rig;
     if(key==='stand')this.stand(B,dt);
@@ -75,11 +78,11 @@ export class Anim{
       if(A.w>=1&&(A.loop||A.hold||A.t<D-.16))this.g.on=false;sample(F2,A.c,Math.max(0,A.t),A.loop);if(A.rise){const k=ease((A.t/D-.2)/.55)*(A.rise-1.5);F2[PB+1]+=k;F2[PL+1]+=k;F2[PR+1]+=k}if(A.pin&&L.at)this.pin(A,F2);mix(B,B,F2,w);
       if(!A.loop&&A.t>=D){if(!A.hold){root=ROOT[A.name];this.act=null;if(root&&root.atEnd){this.snap.set(B);const y=A.rise||root.y;for(const p of [PB,PL,PR]){this.snap[p+1]-=y;this.snap[p+2]-=root.z}this.fade=this.fadeT=.15;this.out.set(this.snap);this.g.on=false}else root=null}const f=A.onEnd;A.onEnd=null;if(f)f()}}
     // transition from snapshot
-    if(root){B.set(this.snap)}else if(this.fade>0){this.fade-=dt;const k=ease(1-this.fade/this.fadeT);if(k<1)mix(B,this.snap,B,k)}
+    if(root){B.set(this.snap)}else if(this.fade>0){this.fade-=dt;const k=ease(1-this.fade/this.fadeT);if(k<1){const up=this.S.pk&&this.act;if(up)around(this.snap,B,k,this.way);mix(B,this.snap,B,k);if(up){B[PL]=AR[0];B[PL+2]=AR[1];B[PR]=AR[2];B[PR+2]=AR[3]}}}
     // overlay
     const U=this.up;if(U){U.t+=dt*U.sp;if(!U.loop&&U.t>U.c.dur-U.fade)U.end=true;U.w=clamp(U.w+(U.end?-dt:dt)/Math.max(.01,U.fade));if(U.end&&U.w<=0){this.up=null;if(U.onEnd)U.onEnd()}else{sample(F2,U.c,U.t,U.loop);mix(B,B,F2,ease(U.w),U.mask)}}
     else if(L.panic&&key==='stand'&&this.v>1.5){sample(F2,rig.clip('panic_arms'),this.time,true);mix(B,B,F2,1,M_ARMS)}
-    // gathering the limbs after a fall: arms may have to come from anywhere, but not faster than an arm can
+    // gathering the limbs after a fall: arms (and trunk) may have to come from anywhere, but not faster than an arm can
     if(this.S.pk&&dt>0){const O=this.out,lim=8.5*dt;for(const j of ARMJ){const d=Math.abs(O[j]*B[j]+O[j+1]*B[j+1]+O[j+2]*B[j+2]+O[j+3]*B[j+3]),a=2*Math.acos(Math.min(1,d));if(a>lim)qlerp(B,j,O,j,B,j,lim/a)}}
     this.out.set(B);this.first=false;
     this.additive(B,dt,kd,key);
@@ -182,7 +185,7 @@ export class Anim{
     // hand frame of the held object
     const S=this.S,D=S.D;qmul(this.gq,0,D,56,GUNQ,0);const tl=!this.prop&&this.gk&&this.gk.tilt;if(tl){qeuler(Q,0,tl,0,0);qmul(this.gq,0,this.gq,0,Q,0)}S.palm(1,this.gp,0)}
 }
-const ARMJ=[32,36,48,52];
+const ARMJ=[0,4,8,12,16,20,24,28,32,36,44,48,52];
 const GM=g=>g<0?g:.4+.6*g;
 const UPPER_OK=new Set(['HitRecieve','HitRecieve_2']);
 const FN=(o,x,y,z)=>{const l=1/(Math.sqrt(x*x+y*y+z*z)||1);o[0]=x*l;o[1]=y*l;o[2]=z*l};

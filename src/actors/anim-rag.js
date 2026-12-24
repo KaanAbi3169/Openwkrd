@@ -23,6 +23,8 @@ export class Ragdoll{
     const b=r.b,B=(i,q)=>{const s=SRC[i];return s>=0?b[s*3+q]:[0,b[19]+.13,b[20]+.02][q]},d=(a,e)=>Math.hypot(B(a,0)-B(e,0),B(a,1)-B(e,1),B(a,2)-B(e,2))*k;FIX.forEach(([a,e],i)=>this.rest[i]=d(a,e));RANGE.forEach(([a,e],i)=>this.up[i]=d(a,e));this.rest.set([r.arm[0]*k,r.arm[0]*k,r.arm[1]*k,r.arm[1]*k,r.leg[0]*k,r.leg[0]*k,r.leg[1]*k,r.leg[1]*k],FIX.length);
     const h=o.h??1.25,sp=o.spread??.45,J0=imp?Math.hypot(imp.x,imp.y,imp.z):0,sd=(Math.random()-.5)*Math.min(2.5,J0*.5+.4),rx=(Math.random()-.5)*.3*Math.min(3,J0),rz=(Math.random()-.5)*.3*Math.min(3,J0);
     for(let i=0;i<N;i++){const e=(p[i*3+1]-h)/sp,w=imp?(o.flat??.55)+(1-(o.flat??.55))*Math.exp(-e*e):0,m=i>4&&i<9?1.1:1,y=p[i*3+1];v[i*3]=base.x+(imp?imp.x*w*m:0)+p[i*3+2]*sd+rx*y;v[i*3+1]=(base.y||0)+(imp?(imp.y||0)*(.75+.25*w):0);v[i*3+2]=base.z+(imp?imp.z*w*m:0)-p[i*3]*sd+rz*y}
+    // nobody falls over like a plank: the knees give way, one more than the other (not when thrown upwards: then they carry nothing)
+    if(J0>1.2&&(imp.y||0)<2.5){const w=Math.min(1,J0/4)*clamp((2.5-(imp.y||0))/1.2),lead=Math.random()<.5?0:1;for(let s=0;s<2;s++){const b=(s===lead?1.1+Math.random()*.7:.3+Math.random()*.5)*w,m=27+s*3,f=33+s*3;v[m]+=n*b;v[m+2]+=c*b;v[m+1]+=.15*b;v[f]-=n*b*.25;v[f+2]-=c*b*.25}}
     this.tone0=clamp(o.tone??(1.15-J0/9.5),.06,1);this.tone=this.tone0;this.legs=o.legs??clamp(1.1-J0/5,0,1)*this.tone0;this.dead=!!o.dead;this.on=true;this.t=0;this.still=0;this.hit=0;this.asleep=false;this.damp=0;this.refresh=0;this.rest_=0;this.bump=0;this.bumpW=0;this.touch=0;this.done=false;this.com()}
   /** one frame. env: floor(x,z,maxY) world height, wall(pos,r,h) pushes pos out of walls, cars [{x,z,y,yaw…}] solids that move */
   step(dt,env=FLAT){if(!this.on||this.asleep)return false;const n=Math.max(1,Math.min(4,Math.ceil(dt*60-.05))),h=dt/n;this.t+=dt;this.env=env;this.ground(env);for(let i=0;i<n;i++)this.sub(h,env);this.walls(env);
@@ -50,6 +52,8 @@ export class Ragdoll{
     const ih=1/h;for(let i=0;i<N;i++){const k=i*3;let vx=(p[k]-o[k])*ih,vy=(p[k+1]-o[k+1])*ih,vz=(p[k+2]-o[k+2])*ih;if(p[k+1]<=this.fh[i]+RAD[i]*k0+.004){ // contact: friction, hardly any bounce
         const im=-v[k+1];if(im>1.2&&i<5){this.hit=Math.max(this.hit,1);if(im>this.bump)this.bump=im}else if(i<5)this.hit=Math.max(this.hit,.5);if(vy>0)vy*=.25;const f=1-Math.min(1,FRIC[i]*h*60*(1-.55*clamp(Math.hypot(vx,vz)/8)));vx*=f;vz*=f}
       const s2=vx*vx+vy*vy+vz*vz;if(s2>900){const s=30/Math.sqrt(s2);vx*=s;vy*=s;vz*=s}v[k]=vx;v[k+1]=vy;v[k+2]=vz;e1+=vx*vx+vy*vy+vz*vz}
+    // a light limb must not collect the energy of the whole body: hands and feet are never much faster than the trunk
+    {const mx=(v[0]+v[3]+v[6]+v[9])/4,my=(v[1]+v[4]+v[7]+v[10])/4,mz=(v[2]+v[5]+v[8]+v[11])/4,cap=this.pushed?11:6.5;for(let i=4;i<13;i++){const k=i*3,x=v[k]-mx,y=v[k+1]-my,z=v[k+2]-mz,q=x*x+y*y+z*z;if(q>cap*cap){const f=cap/Math.sqrt(q);v[k]=mx+x*f;v[k+1]=my+y*f;v[k+2]=mz+z*f}}}
     // joints and limits may stop or redirect a limb but never add energy: otherwise a folded body springs up again after landing (only a car may)
     if(!this.pushed&&e1>e0){const q=Math.sqrt(e0/e1);for(let i=0;i<N*3;i++)v[i]*=q}}
   /** r: rest length; mode 0 exact, 1 at least r, -1 at most r */

@@ -51,6 +51,6 @@ export default function create(G){
     update(dt){hud.update(dt);title.tips(dt);if((saveT-=dt)<0){saveT=150;autosave()}},
     always(dt){const rd=dt/(G.timeScale||1);for(const w of [...waits])if((w.t-=rd)<=0)w.f();if(lazyQ.length)try{lazyQ.shift()()}catch(e){console.warn('[ui.lazy]',e)}for(const f of ui.ticks)f(rd);ctl.always(rd);hud.always(rd);if(bt>0){bt-=rd;if(bt<.35)ban.classList.add('gone');if(bt<=0){bt=0;nextB()}}
       if(!G.started){title.fly(rd);return}const cine=root.classList.contains('cine'),cut=cine||G.camera?.mode==='cut',free=!ui.busy&&!cut;const hide=scr.stack.some(s=>['photo','map','pause','menu','dialog'].includes(s.kind))||cut||G.player?.dead||map.full.open;
-      const showH=!hide,photo=scr.stack.some(s=>s.kind==='photo');for(const c of hud.bits)K(c,'hideme',!showH);K(hud.toasts,'hideme',photo);{const mv=ui.menuView;K(hud.toasts,'mn',!!mv);if(mv)S(hud.toasts,'--mx',mv.x.toFixed(3))}K(hud.el,'off',false);
+      const showH=!hide,photo=scr.stack.some(s=>s.kind==='photo');for(const c of hud.bits)K(c,'hideme',!showH);K(hud.toasts,'hideme',photo);{const mv=ui.menuView;K(hud.toasts,'mn',!!mv);K(hud.toasts,'scrn',!mv&&scr.stack.length>0);if(mv)S(hud.toasts,'--mx',mv.x.toFixed(3))}K(hud.el,'off',false);
       const on=free&&!G.input.locked&&ui.dev==='touch'&&!G.player?.dead&&!G.paused;ctl.show(on);if(!ui.busy&&!G.paused)ctl.update(rd);if(map.full.draw)map.full.draw()}});
   return ui}

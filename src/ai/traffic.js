@@ -17,7 +17,7 @@ const PAINT=['#d9d8d2','#b4b6b6','#8b8f92','#5c6165','#2b2d31','#17181b','#10111
 const SHADY=['#7a5a3c','#6d6f5a','#8b8e86','#7d2a22','#4a5f72','#a59a78','#5c5148','#9a9da0'];
 const FLASH=['#d81e2c','#f2c200','#f4f4f4','#0f1012','#ff6a13','#0c8f8f','#1446c8','#6b1fb0'];
 const BUSY={gosse:.75,altstadt:.85,sonnenberg:.45,hafen:.7,downtown:1.1,gartenstadt:.65,suedpier:.65,strand:.85,neon:.9};
-const MOVING=[11,17,23,27],PARKED=[10,18,28,34],DRIVERS=[2,3,5,7];
+const MOVING=[11,16,21,23],PARKED=[10,18,28,34],DRIVERS=[2,3,5,7];
 const S=14,SMP=3;                                   // path samples ahead / spacing in m
 
 export default function create(G){

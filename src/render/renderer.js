@@ -89,10 +89,10 @@ export default function create(G){
     const p=r.compileAsync(scene,cam).catch(e=>console.warn('[prepare]',e));r.setRenderTarget(null);await Promise.race([p,new Promise(f=>setTimeout(f,25000))])}
   function paint(raw){
     if(dirty)resize();const L=(G.sky&&G.sky.light)||L0;grading(Math.min(raw,.1));
+    if(G.city&&G.city.buildings&&!(G.interiors&&G.interiors.current))(citySun=citySun||createCitySun(G,r)).update(L,raw);
     if(G.sky&&G.sky.beforeRender)G.sky.beforeRender(r,quality);
     r.toneMappingExposure=post.U.exposure.value=L.exposure;post.U.bloom.value=L.bloom;stats.shadowCalls=stats.shadowTris=0;
     probe.update(Math.min(raw,.1),quality.tier>1&&fxOk);const W=G.buildings&&G.buildings.windows;if(W)W.update();   // needs the final camera: a stale one leaves holes in the walls
-    if(G.city&&G.city.buildings&&!(G.interiors&&G.interiors.current))(citySun=citySun||createCitySun(G,r)).update(L,raw);
     const sh=placeSun(L);if(sh)r.shadowMap.needsUpdate=true;
     if(G.studio)G.studio.before(cam);   // shop sets: room reflections
     if(T.post){r.setRenderTarget(post.target);r.render(scene,cam);const i=r.info.render,c=i.calls,t=i.triangles,p=i.points,l=i.lines;

@@ -40,6 +40,7 @@ const CSS=`
 #toasts{position:absolute;left:var(--sl);top:calc(var(--st) + 146px);width:min(290px,60vw);display:grid;gap:5px;justify-items:start}
 .toast{display:flex;gap:9px;align-items:center;background:rgba(0,0,0,.6);border-radius:2px;padding:6px 11px 6px 8px;font-weight:600;font-size:15px;line-height:1.2;animation:tin .18s ease-out;transition:opacity .25s}.toast .ic{width:20px;height:20px;color:var(--tc,var(--ink))}.toast.out{opacity:0}@keyframes tin{0%{transform:translateX(-20px);opacity:0}}
 #toasts.few{transform:translateY(-34px)}#toasts.few>.toast:not(:last-child){display:none}
+#toasts.scrn{position:absolute!important;left:50%;top:calc(var(--st) + 4px);width:max-content;max-width:min(420px,80vw);transform:translateX(-50%)}
 #toasts.mn{left:calc(var(--mx,0)*100% + 12px);top:var(--st)}
 #bot{position:absolute;bottom:var(--sb);left:calc(var(--sl) + 172px);right:calc(var(--sr) + 236px);display:flex;flex-direction:column;align-items:center;gap:8px}
 #act2{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:8px 20px;max-width:100%}#sub{text-shadow:0 0 3px #000,0 1px 2px #000,0 0 10px rgba(0,0,0,.8);padding:4px 8px;font-size:17px;line-height:1.25;font-weight:600;text-align:center;text-wrap:balance;max-width:520px}

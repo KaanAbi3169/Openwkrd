@@ -1,8 +1,9 @@
 // Persistent progress. Everything in S.d is plain JSON and saved to localStorage.
 const KEY='bordstein.save.';
 export const RANKS=[[0,'Straßenkind'],[2500,'Kleinganove'],[15e3,'Hehler'],[6e4,'Vollstrecker'],[2e5,'Drahtzieher'],[6e5,'Unterboss'],[1e6,'Millionär'],[3e6,'Multimillionär'],[1e7,'König von Port Varro']];
+const OLDLOOK='{"sex":"m","Head":"casual","Body":"casual","Legs":"casual","Feet":"casual","colors":{}}';   // first outfit until December 2026: whoever never changed it gets the jacket
 const fresh=()=>({v:1,cash:40,bank:0,earned:0,rep:0,time:8,day:1,health:100,armor:0,pos:null,
-  look:{sex:'m',Head:'casual',Body:'casual',Legs:'casual',Feet:'casual',colors:{}},wardrobe:[],weapons:{fists:{ammo:-1}},weapon:'fists',
+  look:{sex:'m',Head:'casual',Body:'adventurer',Legs:'casual',Feet:'casual',colors:{8:'#5b5a3c',9:'#cfc8b6'}},wardrobe:[],weapons:{fists:{ammo:-1}},weapon:'fists',
   cars:[],properties:[],businesses:{},missions:{done:[],active:null},heists:{},stats:{kills:0,stolen:0,driven:0,walked:0,arrests:0,deaths:0,heists:0,races:0},flags:{},settings:{quality:'auto',sfx:1,music:.7,sens:1,invertY:false,lefty:false,uiSize:1}});
 export class State{
   constructor(bus){this.bus=bus;this.d=fresh();this.slot=0}
@@ -16,6 +17,6 @@ export class State{
   has(slot=this.slot){try{return !!localStorage.getItem(KEY+slot)}catch{return false}}
   peek(slot){try{return JSON.parse(localStorage.getItem(KEY+slot))}catch{return null}}
   save(slot=this.slot){this.bus.emit('beforeSave',this.d);try{localStorage.setItem(KEY+slot,JSON.stringify(this.d));this.bus.emit('saved',{slot});return true}catch{return false}}
-  load(slot=this.slot){try{const s=JSON.parse(localStorage.getItem(KEY+slot));if(!s)return false;const f=fresh();this.d={...f,...s,stats:{...f.stats,...s.stats},settings:{...f.settings,...s.settings},missions:{...f.missions,...s.missions}};this.slot=slot;this.bus.emit('loaded',this.d);return true}catch{return false}}
+  load(slot=this.slot){try{const s=JSON.parse(localStorage.getItem(KEY+slot));if(!s)return false;const f=fresh();if(JSON.stringify(s.look)===OLDLOOK)s.look=f.look;this.d={...f,...s,stats:{...f.stats,...s.stats},settings:{...f.settings,...s.settings},missions:{...f.missions,...s.missions}};this.slot=slot;this.bus.emit('loaded',this.d);return true}catch{return false}}
   reset(){const st=this.d.settings;this.d=fresh();this.d.settings=st;this.bus.emit('loaded',this.d)}
 }

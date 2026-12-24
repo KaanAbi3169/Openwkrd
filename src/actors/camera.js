@@ -88,15 +88,15 @@ export default function create(G){
     if(aiming&&!manual){G.actors.bodyPos(a.autoAim,V);const r=wrap(Math.atan2(V.x-cam.position.x,V.z-cam.position.z)-C.yaw);C.yaw=wrap(C.yaw+r*(1-Math.exp(-3*dt)))}
     else if(manual<=0||(as>9&&manual<.7&&!moved)){ // settle behind: blend of heading and travel direction
       let h=v.yaw;if(sp>4&&v.vel){const r=wrap(Math.atan2(v.vel.x,v.vel.z)-v.yaw);h=v.yaw+clamp(r,-.6,.6)*.55}
-      const st=(v.controls?.steer||0);h-=0*st;const k=as<1.2?(vehT<1.2?2.5:.0):lerp(1.4,4.4,clamp(as/18));C.yaw=wrap(C.yaw+wrap(h-C.yaw)*(1-Math.exp(-k*dt)));if(as>1.2||vehT<1.2)C.pitch=damp(C.pitch,(air?.2:.17)+big*.03,1.8,dt)}
+      const st=(v.controls?.steer||0);h-=0*st;const k=as<1.2?(vehT<1.2?2.5:.0):lerp(1.4,4.4,clamp(as/18));C.yaw=wrap(C.yaw+wrap(h-C.yaw)*(1-Math.exp(-k*dt)));if(as>1.2||vehT<1.2)C.pitch=damp(C.pitch,(air?.2:.125)+big*.03,1.8,dt)}
     vehT+=dt;back=I.is('lookback');
-    const vh=v.height||v.h||1.45,f=clamp(as/50),la=Math.min(1.7,as*.05)*Math.sign(sp||1);height=damp(height,vh*.55+.62+big*.35,6,dt);dipV=damp(dipV,0,7,dt);
+    const vh=v.height||v.h||1.45,f=clamp(as/50),la=Math.min(1.7,as*.05)*Math.sign(sp||1);height=damp(height,vh*.55+.52+big*.35,6,dt);dipV=damp(dipV,0,7,dt);
     const tx=v.pos.x+Math.sin(v.yaw)*la*(back?-1:1),ty=v.pos.y+height-dipV,tz=v.pos.z+Math.cos(v.yaw)*la*(back?-1:1);
     if(!ready||Math.abs(piv.x-tx)+Math.abs(piv.z-tz)>14)piv.set(tx,ty,tz);else{piv.x=damp(piv.x,tx,32,dt);piv.z=damp(piv.z,tz,32,dt);piv.y=damp(piv.y,ty,11,dt)}
     // compensate the follow lag so the car never outruns the lens
-    dist=damp(dist,(air?9.5:boat?8.5:bike?4.4:3.1+v.hz*1.45)+big*1.4+f*1.1,4,dt);side=damp(side,0,8,dt);
+    dist=damp(dist,(air?9.5:boat?8.5:bike?4.4:3.9+v.hz*1.6)+big*1.4+f*1.1,4,dt);side=damp(side,0,8,dt);
     if(as>30)trauma=Math.max(trauma,clamp((as-30)*.006,0,.2));
-    place(dt);finish(dt,61+17*smooth(6,52,as)+(v.nitroActive?7:0),4)}
+    place(dt);finish(dt,54+15*smooth(6,52,as)+(v.nitroActive?7:0),4)}
   let vehT=0;
 
   function deathView(dt,a){C.mode='death';setScope(false);death.t+=dt/Math.max(.05,G.timeScale||1);const e=death.t;C.yaw=wrap(C.yaw+.1*dt/Math.max(.05,G.timeScale||1));C.pitch=damp(C.pitch,.5,1.2,dt/Math.max(.05,G.timeScale||1));back=false;

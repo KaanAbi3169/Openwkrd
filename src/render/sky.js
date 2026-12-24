@@ -14,7 +14,7 @@ const K=[
  [5.6, '#34425f','#94806f','#e8965a',.45,'#ff9a66',.35, '#8f9cab','#564c44',1.39,1.26, '#b98a7c','#4a4c60'],
  [6.4, '#5f7a94','#c3a688','#ffab66',.85,'#ffad70',3.4, '#a3adb6','#6e6050',1.78, 1.14,'#efc2a0','#7f7d8c'],
  [8,   '#7690a2','#bbb9a8','#ffdca8',.5,'#ffdcb2',5.6, '#a9b6c0','#7c6c58',2.05,1.04, '#f7ecdc','#98a2ac'],
- [12,  '#7892a4','#b9bdb2','#fff0d0',.32,'#fff0d8',6.4, '#adb9c2','#857560',2.24, 1.0,'#fbf8f0','#a3adb4'],
+ [12,  '#7892a4','#b9bdb2','#fff0d0',.32,'#fff0d8',5.3, '#adb9c2','#857560',2.24, 1.0,'#fbf8f0','#a3adb4'],
  [16,  '#768fa1','#c0bba6','#ffe2a8',.5,'#ffe0b0',6.1, '#a9b4bc','#82705a',2.14, 1.03,'#fbf0dc','#9ba2a8'],
  [18.2,'#6b829a','#ccae86','#ffb866',.95,'#ffbd78',5.0, '#a2a9b0','#7a6650',1.91,1.1,'#f8d6a6','#8a8896'],
  [19.5,'#50597a','#c08c68','#ff8a42',1.2,'#ff9e60',3.4,'#939aa8','#665648',1.52,1.16, '#ee9c76','#665d78'],
@@ -127,7 +127,7 @@ export default function create(G){
     uniforms.uSunColor.value.copy(W).multiplyScalar(light.intensity);
     U.uTop.value.setRGB(k[1],k[2],k[3]);U.uFogColor.value.setRGB(k[4],k[5],k[6]);
     const top=U.uTop.value,hz=U.uFogColor.value;mixGray(hz,dark,1);tmp.copy(hz);tmp.multiplyScalar(.72);top.lerp(tmp,clamp(dark*1.25));const dm=1-dark*(.34+dark*.46)*(1-sky.night*.65);top.multiplyScalar(dm);hz.multiplyScalar(dm);
-    const gl=k[10]*(1-dark*.92)*(.6+.4*sunMul);FOG.col.set(k[7],k[8],k[9]).multiplyScalar(gl*.62);const gd=t>2&&t<SUNSET+1.6?sd:md;const gy=Math.max(gd.y,0);tmp.r=Math.hypot(gd.x,gd.z)||1;const ch=Math.sqrt(1-gy*gy);FOG.sun.set(gd.x/tmp.r*ch,gy,gd.z/tmp.r*ch,haze);
+    const gl=k[10]*(1-dark*.92)*(.6+.4*sunMul);FOG.col.set(k[7],k[8],k[9]).multiplyScalar(gl*.62);const gd=t>2&&t<SUNSET+1.6?sd:md;const gy=Math.max(gd.y,0);tmp.r=Math.hypot(gd.x,gd.z)||1;const ch=Math.sqrt(1-gy*gy);FOG.sun.set(gd.x/tmp.r*ch,gy,gd.z/tmp.r*ch,haze/(1+Math.max(0,(G.camera3?G.camera3.position.y:0)-25)/70));   // the haze lies in the streets: thinner seen from above
     light.hemiSky.setRGB(k[15],k[16],k[17]);mixGray(light.hemiSky,dark*.8,1);light.hemiGnd.setRGB(k[18],k[19],k[20]);light.hemiI=k[21]*(1-dark*.3*(1-sky.night))*lerp(1,1.12,cover*(day?1:0));light.exposure=k[22]*(1+dark*(.10+.22*sky.night));
     light.bloom=lerp(.26,.42,sky.night);light.threshold=lerp(1.15,.85,sky.night);
     U.uLit.value.setRGB(k[23],k[24],k[25]);U.uShade.value.setRGB(k[26],k[27],k[28]);mixGray(U.uLit.value,dark,1);U.uLit.value.multiplyScalar(1-dark*.84);U.uShade.value.multiplyScalar(1-dark*.72);

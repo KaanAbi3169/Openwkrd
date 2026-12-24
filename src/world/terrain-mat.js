@@ -139,7 +139,7 @@ const OUT=`
 {
  vec3 V=normalize(cameraPosition-vWP);vec2 w=vWP.xz;
  vec2 luv=(w-uLB.xy)*uLB.zw;vec3 lm=bdLamp(texture2D(uLM,luv).rgb);
- outgoingLight+=diffuseColor.rgb*lm*uLampT*3.1;gRef=0.;
+ outgoingLight+=diffuseColor.rgb*lm*uLampT*5.;gRef=0.;
  {float lit=clamp(dot(reflectedLight.directDiffuse,vec3(1.))/max(dot(diffuseColor.rgb*uSunC,vec3(1.))*max(uSunD.y,.12),1e-3)*3.14159,0.,1.);   // shade in a street: light bounced off the sunlit walls
   outgoingLight+=diffuseColor.rgb*mix(uSunC,vec3(dot(uSunC,vec3(.333))),.5)*(.085*(1.-lit)*(1.-uNightT));}
  {vec3 H=normalize(V+uSunD);vec3 GN=normalize((vec4(normal,0.)*viewMatrix).xyz);

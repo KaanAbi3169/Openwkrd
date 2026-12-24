@@ -165,10 +165,12 @@ if(ty>.5){vec3 e=tint;
  else if(ty<2.5){float s=sd*.73;float fl=1.;if(fract(sd*.317)>.72)fl=1.-.85*step(.9,fract(uTime*.13+s))*step(.45,fract(sin(floor(uTime*13.+s))*43.7));bEm+=e*(.12+2.5*fl*smoothstep(.05,.5,uNight));}
  else if(ty<3.5){vec2 q=fract(bUV)-.5;float dt=smoothstep(.36,.2,length(q));float ph=step(.5,fract((floor(bUV.x)+floor(bUV.y))/3.-uTime*1.6+.01));col*=.35;bEm+=e*dt*(.25+(.5+2.4*ph)*(.25+.75*uNight));}
  else if(ty<4.5){vec2 q=bUV;float md=fract(sd*.171+floor(uTime*.14+sd*.31)*.37),tt=uTime+sd;vec2 c=(floor(q*64.)+.5)/64.;vec3 a;
-  if(md<.25)a=bHue(fract(c.y*.35+c.x*.2+tt*.09))*smoothstep(.1,.5,abs(fract(c.x*2.+c.y*2.-tt*.45)-.5)*1.6);
-  else if(md<.5){float r=length(c-vec2(.5));a=mix(vec3(.05,.02,.12),bHue(fract(sd*.21+r*.4-tt*.1)),smoothstep(.06,.0,abs(fract(r*3.-tt*.5)-.5)-.18));}
-  else if(md<.75){float b=bh(vec2(floor(c.x*12.),floor(tt*5.)));a=mix(vec3(.02,.03,.08),bHue(fract(.5+c.y*.35+sd*.1)),step(c.y,.15+.75*b));}
-  else a=mix(bHue(fract(sd*.33))*.9,vec3(1.,.95,.85),smoothstep(.02,0.,abs(c.y-.5-.22*sin(c.x*7.+tt*1.4))-.07));
+  // two printed colours per screen, slow movement: adverts, not a disco
+  float pk=floor(fract(sd*.33)*5.);vec3 pa=pk<1.?vec3(.52,.05,.04):pk<2.?vec3(.03,.09,.24):pk<3.?vec3(.03,.2,.13):pk<4.?vec3(.62,.3,.05):vec3(.05,.05,.06),pb=pk<1.?vec3(.95,.86,.7):pk<2.?vec3(.55,.72,.85):pk<3.?vec3(.9,.8,.45):pk<4.?vec3(.09,.05,.03):vec3(.85,.16,.08);
+  if(md<.25){float sw=smoothstep(.0,.5,abs(fract(c.x*.5+c.y*.25-tt*.05)-.5));a=mix(pa,pa*2.1,sw);a=mix(a,pb,step(abs(c.y-.5),.16)*step(.12,c.x)*step(c.x,.88)*step(.22,bh(vec2(floor(c.x*9.),sd))));}
+  else if(md<.5){float r=length(c-vec2(.5,.5));a=mix(pa,pb,smoothstep(.02,0.,abs(r-.3-.03*sin(tt*.8))-.06)+smoothstep(.13,.11,r));}
+  else if(md<.75){float b=.5+.5*sin(floor(c.x*9.)*2.4+tt*1.1);a=mix(pa*.45,pb,step(c.y,.12+.6*b)*step(.14,fract(c.x*9.)));}
+  else a=mix(pa,pb,smoothstep(.02,0.,abs(c.y-.5-.16*sin(c.x*5.+tt*.7))-.09));
   vec2 px=abs(fract(q*64.)-.5);a*=dist<22.?smoothstep(.5,.3,max(px.x,px.y))*1.25:1.;col=vec3(.02);bEm=a*mix(.75,1.55,uNight);}
  else if(ty<5.5)bEm+=vec3(3.,.12,.05)*smoothstep(.75,1.,sin(uTime*2.4+sd))*(.35+.65*uNight);
  else if(ty<6.5){vec2 q=gu*1.3;float w=sin(q.x+uTime+sin(q.y*1.7+uTime*.7))*sin(q.y*1.3-uTime*.8+sin(q.x*1.1));w=pow(1.-abs(w),6.);col=vec3(.05,.42,.5)+w*.35;float fr=pow(1.-max(dot(V,N),0.),3.);bEm=uSkyTop*fr*.6+vec3(.03,.5,.6)*uNight*(.7+.8*w);}

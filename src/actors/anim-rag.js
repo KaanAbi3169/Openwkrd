@@ -31,7 +31,7 @@ export class Ragdoll{
     this.damp=this.hit>0?Math.min(1,this.damp+dt*(e<.6?1.7:e<3?.3:0)):0;if(this.hit>0&&e<.9)this.rest_=(this.rest_||0)+dt;if(this.still>.28||this.t>9||this.rest_>1.5&&e<.25||this.rest_>2.4){this.asleep=true;this.v.fill(0);this.vel.x=this.vel.y=this.vel.z=0;return false}return true}
   /** somebody pushed: add a velocity to the whole body */
   push(x,y,z){if(!this.on||this.free)return;this.wake();const v=this.v;for(let i=0;i<N;i++){v[i*3]+=x;v[i*3+1]+=y;v[i*3+2]+=z}this.com()}
-  wake(){if(this.on&&this.asleep&&!this.free){this.asleep=false;this.still=0;this.rest_=0;this.t=.6;this.damp=0;this.tone=Math.min(this.tone,.15)}}
+  wake(){if(this.on&&this.asleep&&!this.free){this.asleep=false;this.done=false;this.still=0;this.rest_=0;this.t=.6;this.damp=0;this.tone=Math.min(this.tone,.15)}}
   com(){const v=this.v,o=this.vel;o.x=(v[0]+v[3]+v[6]+v[9])/4;o.y=(v[1]+v[4]+v[7]+v[10])/4;o.z=(v[2]+v[5]+v[8]+v[11])/4;return o}
   ground(env){const p=this.p,o=this.org,a=this.refresh++;for(let i=0;i<N;i++)if(this.t<.05||(a+i)%2===0){const k=i*3,h=p[k+1]+.24+Math.max(0,-this.v[k+1])*.04,y=env.floor(p[k]+o[0],p[k+2]+o[2],o[1]+(a>1&&h<this.fh[i]+.1?this.fh[i]+.1:h));this.fh[i]=y-o[1]}}
   walls(env){if(!env.wall)return;const p=this.p,o=this.org,v=this.v;for(const i of WALL){const k=i*3;HIT.x=p[k]+o[0];HIT.y=p[k+1]+o[1]-.05;HIT.z=p[k+2]+o[2];const x=HIT.x,z=HIT.z;if(env.wall(HIT,RAD[i],.1)){const dx=HIT.x-x,dz=HIT.z-z,l=Math.hypot(dx,dz);if(l>1e-5&&l<.6){p[k]+=dx;p[k+2]+=dz;const nx=dx/l,nz=dz/l,vn=v[k]*nx+v[k+2]*nz;if(vn<0){if(-vn>this.bumpW)this.bumpW=-vn;v[k]-=nx*vn*1.1;v[k+2]-=nz*vn*1.1;v[k]*=.8;v[k+2]*=.8}}}}}

@@ -187,7 +187,9 @@ g.mat(0,W.plain).col('#d8dde0').lathe(0,0,[[1.1,top],[.7,top+12],[.3,top+26],[0,
 };
 
 /* ================================================================= detail (near only) ================================================================= */
-export function detail(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v=s.vols[0],L=side(g,b,v,0),D=DOORS[s.door],dx=D.w/2,nb=b._nb,st=s.st;
+export function detail(g,b,s){for(const _ of detailSteps(g,b,s));}
+/** the same in small steps, for the streamed tiles */
+export function*detailSteps(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v=s.vols[0],L=side(g,b,v,0),D=DOORS[s.door],dx=D.w/2,nb=b._nb,st=s.st;
   /* door niche + frame */
   const dz=-.42;g.ao(.8,1).mat(0,s.wal).col(s.col,.8);g.quad(-dx,0,0,-dx,0,dz,-dx,D.h,dz,-dx,D.h,0);g.quad(dx,0,dz,dx,0,0,dx,D.h,0,dx,D.h,dz);g.ao(.55).quad(-dx,D.h,dz,dx,D.h,dz,dx,D.h,0,-dx,D.h,0);
   g.ao(1).mat(0,W.conc).col('#8d8a82').flat(-dx,dx,dz,.02,.015);
@@ -200,9 +202,9 @@ export function detail(g,b,s){g.seed=b.seed%251;const R=makeRng(b.seed^0x3c3c),v
   const y1=s.gh,lm=!!LAND[st]&&st!=='varro'&&st!=='times',street=k=>nb[k].g>6;
   if(s.fasc&&!lm&&st!=='ware'){for(let k=0;k<4;k++){if(k===2||k&&!street(k))continue;const l=side(g,b,v,k);fascia(g,b,s,l,k,dx);if(s.st==='times'||(b.look||b.district)==='neon'){g.mat(0,W.plain,T.neon).col(s.neon).box(-l/2+.05,l/2-.05,2.62,2.68,.05,.2,45)}
       if((b.seed+k)%5<3&&s.g!==F.lobby&&s.g!==F.arcade&&s.kind!=='bar'){const a0=k?-l/2+.4:dx+.5,a1=l/2-.4;if(a1-a0>.8){awning(g,a0,a1,s.awn);if(!k)awning(g,-a1,-a0,s.awn)}}}}
-  const f=DET[st];
+  const f=DET[st];yield;
   for(let k=0;k<4;k++){if(k===2&&nb[2].g<2.4)continue;if(k&&nb[k].g<2.4)continue;const l=side(g,b,v,k);cornice(g,b,s,v,l,k);
-    if(f)f(g,b,s,v,l,k,R);side(g,b,v,k);wear(g,b,s,v,l,k,b._bare?.[k],k?null:b._paint)}
+    if(f)f(g,b,s,v,l,k,R);side(g,b,v,k);wear(g,b,s,v,l,k,b._bare?.[k],k?null:b._paint);yield}
   if(st==='tower'||st==='times')for(let k=0;k<4;k+=1){if(k&&!street(k))continue;const l=side(g,b,v,k);towerFoot(g,b,s,v,l,k)}
   /* canopies */
   side(g,b,v,0);if(!lm&&(b.kind==='hotel'||b.kind==='office'||b.kind==='estate'||b.kind==='apartment_lux')){const c=b.kind==='apartment_lux'?AWN[1+b.seed%3]:'#2c3034',o=b.kind==='apartment_lux'?3:2.1;if(b.kind==='apartment_lux'){g.mat(0,W.plain).col(c).ao(1);g.lathe(0,0,[[0,0]],1);const n=6;for(let i=0;i<n;i++){const a=PI*i/n,e=PI*(i+1)/n,r=1.5,q=.7;g.quad(cos(a)*r,2.55+sin(a)*q,o,cos(a)*r,2.55+sin(a)*q,.05,cos(e)*r,2.55+sin(e)*q,.05,cos(e)*r,2.55+sin(e)*q,o);g.tri3(0,2.55,o,cos(a)*r,2.55+sin(a)*q,o,cos(e)*r,2.55+sin(e)*q,o)}g.col('#c8a24a');for(const x of[-1.42,1.42])g.box(x-.04,x+.04,0,2.55,o-.12,o-.04,15)}

@@ -2,7 +2,7 @@
 // Base = walls, roofs, painted doors and signs of one tile; detail = porches, fences, gardens … close to the camera.
 import * as THREE from 'three';
 import {Geo} from './building-geo.js';import {W} from './building-mat.js';import {Signs} from './building-signs.js';
-import {doorPicture,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {LABEL} from './buildings.js';
+import {doorPicture,makeSpec,base,detailSteps,yardBoxes,DOORS} from './building-styles.js';import {LABEL} from './buildings.js';
 import {marksOf} from './landmarks.js';
 export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.material)return null;const mat=A.material,ht=G.city.height,scratch=new Geo(32768),bg=new Geo(32768),marks=marksOf(G,index);
   const mesh=(g,cast,far)=>{const m=new THREE.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;m.name='tilehouses';group.add(m);return m};
@@ -23,13 +23,13 @@ export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.materi
         const loc=(x,z)=>[b.door.x+x*cs+z*sn,b.door.z-x*sn+z*cs];yardBoxes(b,s,(x,z,hx,hz,h,tag,top)=>{const[X,Z]=loc(x,z),y=ht(X,Z);col({x:X,z:Z,hx,hz,y0:y-2.5,y1:h===null?b.y+top:y+h,yaw,tag,data:b})},(x,z)=>{const[X,Z]=loc(x,z);return ht(X,Z)-b.y});
         acts.push(G.interact.add({x:b.door.x+sn*.8,y:b.door.y,z:b.door.z+cs*.8,r:1.9,building:b,label:`${b.name||LABEL[b.kind]||'Gebäude'} betreten`,fn:()=>{A.openDoor(b.id);G.interiors?.enter?.(b)},when:()=>!(G.interiors&&G.interiors.current)}))}}
     else if(!on&&t.hids){for(const i of t.hids)G.collision.remove(i);for(const a of t.acts)G.interact.remove(a);t.hids=t.acts=null}}
-  function*porches(t){const sp=specs(t);scratch.reset();for(const b of t.houses){scratch.gnd=(x,z)=>ht(scratch.ox+x*scratch.c+z*scratch.s,scratch.oz-x*scratch.s+z*scratch.c)-b.y;detail(scratch,b,sp.get(b.id));yield}
+  function*porches(t){const sp=specs(t);scratch.reset();for(const b of t.houses){scratch.gnd=(x,z)=>ht(scratch.ox+x*scratch.c+z*scratch.s,scratch.oz-x*scratch.s+z*scratch.c)-b.y;yield*detailSteps(scratch,b,sp.get(b.id));yield}
     if(!tilesHas(t)){return}if(scratch.nv){t.porch=mesh(scratch.build(),t.d<30)}t.pbuilt=true}
   let tilesHas=()=>true;
   const api={missing:[],marks,solid,bind(f){tilesHas=f},
     /** next piece of work: walls of the nearest tile, then its details */
     next(tiles){let a=null,b=null;const r=range();for(const t of tiles.values()){if(!t.ready)continue;if(!t.hbuilt){if(!a||t.d<a.d)a=t}else if(!t.pbuilt&&t.d<r&&t.houses.length&&(!b||t.d<b.d))b=t}
-      if(a&&!(b&&b.d<40&&a.d>150))return{t:a,g:walls(a),n:0};return b?{t:b,g:porches(b),n:0}:null},
+      if(a&&!(b&&b.d<40&&a.d>150))return{t:a,g:walls(a),k:'walls',n:0};return b?{t:b,g:porches(b),k:'porches',n:0}:null},
     look(t){if(t.house)t.house.castShadow=t.d<90;if(t.porch){t.porch.visible=t.d<range()+25;t.porch.castShadow=t.d<30;if(t.d>range()+110){free(t.porch);t.porch=null;t.pbuilt=false}}},
     drop(t){for(const k of['house','porch','signs'])if(t[k]){free(t[k]);t[k]=null}solid(t,false)}};
   const free=m=>{group.remove(m);m.geometry.dispose()};

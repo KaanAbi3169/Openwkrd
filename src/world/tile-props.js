@@ -118,7 +118,7 @@ export function createPlants(G,index){
     /** 1 = house or landmark, 2 = garden, 0 = open, null = tile not planted yet */
     occupied(t,x,z){return t&&t.occ?t.occ[Math.floor((z-t.z0)/2)*RI+Math.floor((x-t.x0)/2)]:null},
     next(tiles){if(!S())return null;let a=null,b=null;const r=reach(),f=fineR();for(const t of tiles.values()){if(!t.ready)continue;if(!t.planted){if(t.d<r&&(!a||t.d<a.d))a=t}else if(!t.grassed&&t.d<f&&(!b||t.d<b.d))b=t}
-      if(b&&!(a&&a.d<30))return{t:b,g:fine(b),n:0};return a?{t:a,g:coarse(a),n:0}:null},
+      if(b&&!(a&&a.d<30))return{t:b,g:fine(b),k:'grass',n:0};return a?{t:a,g:coarse(a),k:'plants',n:0}:null},
     /** collision boxes around the player, far tiles give their plants back */
     look(t,p){const st=S();if(!st)return;if(t.batch&&t.planted){if(t.d<90)st.near(t.batch,p.x,p.z);if(t.d>reach()+130){st.close(t.batch);t.batch=null;t.planted=false;t.occ=null}}if(t.grass&&t.grassed&&t.d>fineR()+90){st.close(t.grass);t.grass=null;t.grassed=false}},
     drop:free}}

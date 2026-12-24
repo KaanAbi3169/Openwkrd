@@ -8,7 +8,7 @@ export function forgeCore(dspKit,kits,voiceKit){
   /** -> {data,gain,sr,ls,le}: gain brings the loudest part to the level the recipe asks for */
   function* build(name,v=0){const r=RECIPES[name],D=dsp(r.sr||32000),R=D.rng(hash(name)+v*7919+17);let b=r.make(D,R,v);if(b&&b.next){let s;while(!(s=b.next()).done)yield;b=s.value}yield;
     let loop=null;if(b.b){loop=b;b=b.b}for(let i=0;i<b.length;i++)if(!(b[i]>-1e6&&b[i]<1e6))b[i]=0;
-    D.norm(b,.93);if(!r.loop&&!loop)D.fade(b,.0004,.008);yield;
+    yield;D.norm(b,.93);if(!r.loop&&!loop)D.fade(b,.0004,.008);yield;
     const L=r.loop?D.loud(b,0):D.loud(b,r.win||.1);
     return{data:b,gain:Math.min(6,Math.pow(10,(r.lufs-L)/20)),sr:D.SR,ls:loop?loop.ls:0,le:loop?loop.le:0}}
   return{RECIPES,build,voices,dsp,hash}}

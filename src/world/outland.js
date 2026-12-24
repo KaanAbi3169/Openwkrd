@@ -57,7 +57,7 @@ export function extendCity(city){
   const corners=(x,z,hx,hz,c,s)=>[[1,1],[1,-1],[-1,-1],[-1,1]].map(([u,v])=>[x+u*hx*c+v*hz*s,z-u*hx*s+v*hz*c]);
   const sat=(A,B)=>{for(const R of[A,B])for(let i=0;i<2;i++){const nx=R[i+1][1]-R[i][1],nz=R[i][0]-R[i+1][0];let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const[x,z]of A){const d=x*nx+z*nz;a0=Math.min(a0,d);a1=Math.max(a1,d)}for(const[x,z]of B){const d=x*nx+z*nz;b0=Math.min(b0,d);b1=Math.max(b1,d)}if(a1<b0||b1<a0)return false}return true};
   const free=(x,z,hx,hz,yaw,own,pad=1.2)=>{const c=Math.cos(yaw),s=Math.sin(yaw),K=corners(x,z,hx+pad,hz+pad,c,s);let lo=1e9,hi=-1e9;
-    for(let u=-1;u<=1;u+=.5)for(let v=-1;v<=1;v+=.5){const X=x+u*(hx+pad)*c+v*(hz+pad)*s,Z=z-u*(hx+pad)*s+v*(hz+pad)*c,h=natural(X,Z);if(h<SEA+1)return false;const q=surfaceAt(X,Z);if(q&&!(q.o.t===0&&q.y<-99))return false;const g=latticeHeight(X,Z);lo=Math.min(lo,g);hi=Math.max(hi,g)}
+    for(let u=-1;u<=1;u+=.5)for(let v=-1;v<=1;v+=.5){const X=x+u*(hx+pad)*c+v*(hz+pad)*s,Z=z-u*(hx+pad)*s+v*(hz+pad)*c,h=natural(X,Z);if(h<SEA+1)return false;const q=surfaceAt(X,Z);if(q&&!(q.type==='grass'&&own&&q.o.e===own))return false;const g=latticeHeight(X,Z);lo=Math.min(lo,g);hi=Math.max(hi,g)}
     if(hi-lo>4.2)return false;
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const o of H.get(hk(x+i*40,z+j*40))||[])if(sat(K,o.K))return false;
     for(const m of LM)if(Math.hypot(m.x-x,m.z-z)<m.r+Math.max(hx,hz)&&!m.ok)return false;return K};
@@ -69,7 +69,7 @@ export function extendCity(city){
   for(const e of made){const l=e.lots;if(!l)continue;const R=makeRng(e.id*7717+31);
     for(const sd of[-1,1]){const S=sd<0?l.l:l.r;if(!S)continue;let p=e.cut[0]+5,last=null;const end=e.len-e.cut[1]-5;   // sd<0: left of the direction a->b
       while(p<end){const w=R.range(...S.w),gap=R.range(...S.gap),d=R.range(...S.d),kind=R.pick(S.kinds),f=R.int(...S.f),seed=R.int(1,1e9),hit=R()<S.p;const c=p+w/2;p+=w+gap;if(!hit||c+w/2>end)continue;
-        along(e,c,Q);const rx=-Q.dz*sd,rz=Q.dx*sd,o=e.w/2+e.sw+S.set+d/2,x=Q.x+rx*o,z=Q.z+rz*o;if(inOld(x,z))continue;const yaw=Math.atan2(-rx,-rz),K=free(x,z,w/2,d/2,yaw,e);if(!K)continue;
+        along(e,c,Q);const rx=-Q.dz*sd,rz=Q.dx*sd,o=e.w/2+e.sw+S.set+d/2,x=Q.x+rx*o,z=Q.z+rz*o;if(inOld(x,z))continue;const yaw=Math.atan2(-rx,-rz),K=free(x,z,w/2,d/2,yaw,e,S.set<1.5?.3:1.2);if(!K)continue;
         const b={id:0,block:-1,district:outerDistrict(x,z),look:S.look,x,z,w,d,yaw,floors:kind==='warehouse'||kind==='workshop'?Math.min(f,2):f,kind,seed,name:null,poi:null,fh:kind==='warehouse'||kind==='workshop'?6.2:3.3,gapL:20,gapR:20};
         b.set=S.set;if(NAMES[kind])b.name=makeRng(seed).pick(NAMES[kind]);
         if(last){const g=Math.max(0,c-last.c-(w+last.b.w)/2);if(g<14){const near=Math.max(0,g-.01);last.b._nb[sd<0?1:3].g=near;b[sd<0?'gapL':'gapR']=near}}

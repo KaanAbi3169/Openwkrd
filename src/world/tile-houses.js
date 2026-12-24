@@ -3,16 +3,15 @@
 import * as THREE from 'three';
 import {Geo} from './building-geo.js';import {W} from './building-mat.js';import {Signs} from './building-signs.js';
 import {doorPicture,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {LABEL} from './buildings.js';
-import {marksOf,buildMark} from './landmarks.js';
+import {marksOf} from './landmarks.js';
 export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.material)return null;const mat=A.material,ht=G.city.height,scratch=new Geo(32768),bg=new Geo(32768),marks=marksOf(G,index);
   const mesh=(g,cast,far)=>{const m=new THREE.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;m.name='tilehouses';group.add(m);return m};
   const range=()=>[70,90,130,180][G.render?.quality?.tier??1]||110;
   const specs=t=>t.specs||(t.specs=new Map(t.houses.map(b=>[b.id,b._spec||(b._spec=makeSpec(b))])));
   function lowest(b){let lo=0;const c=Math.cos(b.yaw),s=Math.sin(b.yaw);for(const u of[-1,0,1])for(const v of[-1,0,1]){const x=u*b.w/2,z=v*b.d/2;lo=Math.min(lo,ht(b.x+x*c+z*s,b.z-x*s+z*c)-b.y)}return lo}
   /** walls and signs of a whole tile */
-  function*walls(t){t.houses=index.get(t.k)?.houses||[];const M=marks.get(t.k)||[];if(!t.houses.length&&!M.length){t.hbuilt=true;return}const g=bg,sg=new Signs(A.signMeta);g.reset();g.rec=null;const sp=specs(t);t.boxes=[];
+  function*walls(t){t.houses=index.get(t.k)?.houses||[];if(!t.houses.length){t.hbuilt=true;return}const g=bg,sg=new Signs(A.signMeta);g.reset();g.rec=null;const sp=specs(t);t.boxes=[];
     for(const b of t.houses){const s=sp.get(b.id),lo=lowest(b);b._lo=lo;b._front=b.set??6;base(g,sg,b,s,lo);const D=DOORS[s.door];g.seed=b.seed%251;g.frame(b.door.x,b.door.y,b.door.z,b.yaw);g.mat(D.lay,W.plain,0,D.lay===60?0:9).col(D.lay===60?[0,0,0]:D.lay===61?'#8e979c':s.doorC).ao(.8,1);const w=D.w/D.n;for(let i=0;i<D.n;i++){if(D.lay===60)g.col([doorPicture(b)*20+10,i*255,0]);g.face(-D.w/2+i*w,-D.w/2+(i+1)*w,.02,D.h,-.3,i?1:0,0,i?0:1,1)}g.ao(1,1);yield}
-    for(const m of M){yield*buildMark(G,m,g,sg,t.boxes);yield}
     if(g.nv){yield;t.house=mesh(g.build(),true);t.house.castShadow=t.d<90}
     if(sg.nv){t.signs=sg.mesh(A.signMaterial);t.signs.frustumCulled=true;t.signs.geometry.computeBoundingSphere();t.signs.matrixAutoUpdate=false;group.add(t.signs)}
     if(sg.missing.size)api.missing.push(...sg.missing);t.hbuilt=true}

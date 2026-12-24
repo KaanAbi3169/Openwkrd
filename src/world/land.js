@@ -61,6 +61,8 @@ function elev(id,x,z){
   const qd=Math.hypot(x-QUARRY.x,z-QUARRY.z)+(vn(x/33,z/33)-.5)*34;                             // terraced pit
   if(qd<QUARRY.r+30){const dep=Math.max(0,Math.min(1,(QUARRY.r-qd)/92))*32,st=8,f=dep/st,t=Math.floor(f)+ss(.7,1,f%1);h=lerp(h,Math.max(h,30),ss(QUARRY.r+30,QUARRY.r,qd))-t*st}
   return h}
+/** dredged harbour basins in front of the quays: rectangle, depth, slope of the banks */
+const BASIN=[{x0:-640,x1:-500,z0:-30,z1:300,y:-7.5,k:.85},{x0:60,x1:170,z0:1700,z1:1800,y:-5.5,k:.55}];
 const SLOPE={main:.11,air:.75,sued:.075,marsch:.05,leucht:.8};
 /** natural ground height, valid outside CORE (inside it returns the sea bed) */
 export function natural(x,z){let b=DEEP;for(const P of COAST){if(x<P.x0-110||x>P.x1+110||z<P.z0-110||z>P.z1+110)continue;
@@ -70,6 +72,7 @@ export function natural(x,z){let b=DEEP;for(const P of COAST){if(x<P.x0-110||x>P
     k*=lerp(.65+1.1*vn(x/210+31,z/210),1,ss(.2,.6,k));
     let h;if(s<=0)h=SEA+s*Math.max(.12,Math.min(k,.5));else{const e=elev(P.id,x,z)-SEA;h=e<=0?SEA+Math.max(e,-s*.08):SEA+smin(s*k,e,Math.min(4+cliff*10,Math.max(.4,e*.5)));if(h<SEA&&e>0)h=SEA+Math.min(e,s*k*.5)}
     if(h>b)b=h}
+  for(const q of BASIN){const d=Math.max(q.x0-x,x-q.x1,q.z0-z,z-q.z1);if(d<20)b=Math.min(b,q.y+Math.max(0,d)*q.k)}
   return b<DEEP?DEEP:b}
 /** surface of the water at (x,z): reservoir or sea */
 export const waterLevel=(x,z)=>x>-820&&x<-120&&z<-1470&&z>-2200&&lakeIn(x,z)>-30?LAKE:SEA;

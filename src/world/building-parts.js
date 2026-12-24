@@ -11,6 +11,9 @@ export function balconyStyle(b,s){const R=makeRng(b.seed^0x6ba1),kind=s.tv==='re
   return{kind,slab:R.pick(['#b9b5aa','#a7a39a','#c4c0b4']),rail:kind==='bars'?R.pick([IRON,IRON,'#3d4a45','#5a4c40']):STEEL,panel:kind==='glass'?R.pick(['#54666c','#4c5c58','#5d6466']):R.pick(['#b4573a','#3f6f78','#c9a24c','#8c9a86','#d2cec2','#7d4a43'])}}
 /** balcony in front of x0..x1, floor at y, depth o. lod 0 = everything, 1 = no furniture and fewer bars. ends: draw left / right return */
 export function balcony(g,x0,x1,y,o,st,R,lod=0){const w=x1-x0,h=.98,t=.05;
+  if(lod>1){const P=st.kind==='solid'||st.kind==='sheet';g.mat(0,W.conc).col(st.slab).ao(.95,1).box(x0,x1,y-.17,y,0,o,P?45:61);g.mat(0,W.plain).col(st.rail).ao(1);   // high up: slab, handrail and a coarse grid in the same places
+    if(P||st.kind!=='bars'){g.mat(0,st.kind==='solid'?W.stucco:st.kind==='sheet'?W.corr:W.plain).col(st.panel).ao(.82,1).box(x0,x1,y+.05,y+h,o-.06,o-.02,17);g.box(x0,x0+.03,y+.05,y+h,.04,o-.06,4);g.box(x1-.03,x1,y+.05,y+h,.04,o-.06,8);return}
+    g.box(x0,x1,y+h,y+h+.045,o-.07,o-.02,17);const m=round(w/.3);for(let i=0;i<=m;i++){const x=x0+.015+(w-.03)*i/m,q=i%4?.012:.026;g.quad(x-q,y,o-.035,x+q,y,o-.035,x+q,y+h,o-.035,x-q,y+h,o-.035)}return}
   g.mat(0,W.conc).col(st.slab).ao(.95,1).box(x0,x1,y-.17,y,0,o,61);g.col(st.slab,.8).ao(1).box(x0+.03,x1-.03,y-.21,y-.17,.05,o-.04,13);   // slab with drip edge
   g.mat(0,W.plain).col(st.rail).ao(1);const n=max(2,round(w/1.15));
   g.box(x0,x1,y+h,y+h+.045,o-.075,o-.015,lod?17:61);g.box(x0,x0+.06,y+h,y+h+.045,0,o-.02,28);g.box(x1-.06,x1,y+h,y+h+.045,0,o-.02,28);
@@ -36,10 +39,10 @@ export function dish(g,x,y,z,r=.42){const o=g.sub(x,y+.35,z,.5);g.mat(0,W.plain)
 
 /* ================================================================= roof shapes (base mesh) ================================================================= */
 /** gabled dormer standing on a slope; frame: x along the wall, z out. zf = front plane, zb = where it has vanished in the roof */
-export function dormer(g,x,y,zf,zb,w,h,s,c){const e=w/2,p=w*.3;g.mat(F.grid,s.dormW??W.plain).col(c).ao(.95,1).face(x-e,x+e,y,y+h,zf);g.mat(0,W.plain).col(c).ao(.8,1);g.box(x-e,x+e,y,y+h,zb,zf,12);
+export function dormer(g,x,y,zf,zb,w,h,s,c){const e=w/2,p=w*.3,was=g.near;g.near=true;g.mat(F.grid,s.dormW??W.plain).col(c).ao(.95,1).face(x-e,x+e,y,y+h,zf);g.mat(0,W.plain).col(c).ao(.8,1);g.box(x-e,x+e,y,y+h,zb,zf,12);
   g.tri3(x-e,y+h,zf,x+e,y+h,zf,x,y+h+p,zf);const o=.14,q=o*p/e;g.mat(0,s.roofW||W.slate).col(s.mans?.c||s.roofC2||'#8d9096').ao(1);
   g.quad(x+e+o,y+h-q,zf+o,x+e+o,y+h-q,zb,x,y+h+p+.03,zb,x,y+h+p+.03,zf+o);g.quad(x-e-o,y+h-q,zb,x-e-o,y+h-q,zf+o,x,y+h+p+.03,zf+o,x,y+h+p+.03,zb);
-  g.mat(0,W.plain).col(c,1.08).ao(1);for(const m of[-1,1]){const X=x+m*(e+o),z=zf+o+.01;m>0?g.quad(X,y+h-q-.1,z,X,y+h-q+.02,z,x,y+h+p+.03,z,x,y+h+p-.09,z):g.quad(X,y+h-q-.1,z,x,y+h+p-.09,z,x,y+h+p+.03,z,X,y+h-q+.02,z)}}
+  g.mat(0,W.plain).col(c,1.08).ao(1);for(const m of[-1,1]){const X=x+m*(e+o),z=zf+o+.01;m>0?g.quad(X,y+h-q-.1,z,X,y+h-q+.02,z,x,y+h+p+.03,z,x,y+h+p-.09,z):g.quad(X,y+h-q-.1,z,x,y+h+p-.09,z,x,y+h+p+.03,z,X,y+h-q+.02,z)}g.near=was}
 /** steep storey under the roof. sl = sides that slope (street sides and free backs), the others end in a fire wall. side(k) sets the frame of side k */
 export function mansard(g,b,s,v,side,centre){const M=s.mans,h=M.h,i=M.i,sl=M.sl,y=v.y1,Y=y+h;
   for(let k=0;k<4;k++){const L=side(g,b,v,k),e=L/2,l=sl[(k+3)%4]?i:0,r=sl[(k+1)%4]?i:0;

@@ -12,7 +12,7 @@ export default function create(G){
   root.insertBefore(ctl.el,ui.fadeEl);root.insertBefore(hud.el,ui.fadeEl);root.insertBefore(hud.wheel,ui.fadeEl);K(ctl.el,'off',true);K(hud.el,'off',true);
   ui.setDev=d=>{if(d===ui.dev&&ui._d)return;ui._d=1;ui.dev=d;root.classList.toggle('mouse',d!=='touch');if(d!=='touch')ctl.releaseAll();ui.rescale?.()};ui.setDev(ui.dev);
   // interface scale for mouse, keyboard and gamepad (1 = phone size)
-  ui.rescale=()=>{ui.scale=ui.dev==='touch'?1:Math.max(1,Math.min(3,innerHeight/720,innerWidth/1180)*(G.state.d.settings.uiSize||1));root.style.setProperty('--uz',ui.scale.toFixed(3));map.resize()};ui.rescale();
+  ui.rescale=()=>{ui.scale=ui.dev==='touch'?1:Math.max(1,Math.min(3,innerHeight/720,innerWidth/1180)*(G.state.d.settings.uiSize||1));root.style.setProperty('--uz',ui.scale.toFixed(3));root.style.setProperty('--tx',ui.dev==='touch'?G.state.d.settings.textSize||1:1);map.resize()};ui.rescale();
   ui.refresh=()=>{const b=scr.stack.length>0;if(b&&!ui.busy)ctl.releaseAll();ui.busy=b};
   addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!Q.get('forcetouch')){if(ui.dev!=='mouse')ui.setDev('mouse')}else if(e.pointerType!=='mouse')ui.setDev('touch');try{G.audio?.unlock?.()}catch{}root.classList.remove('keys')},true);
   addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName||'')&&e.target.type!=='range')return;try{G.audio?.unlock?.()}catch{}const t=scr.top(),c=e.code;

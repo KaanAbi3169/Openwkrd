@@ -28,7 +28,7 @@ A status only counts with the evidence in the last column. Nothing here was meas
 | R-30 | 30 | Interiors | IN PROGRESS | |
 | R-31 | 31 to 34 | Light, weather, vegetation, water without filters as a substitute | IN PROGRESS | stripe fix kept, `qa/test-stripes.mjs` |
 | R-35 | 35 | Own sound per vehicle, weapon, horn, collision | IN PROGRESS | |
-| R-36 | 36 | HUD and touch controls adjustable | TESTED | position and size of every button per mode and orientation, overall size, opacity, look speed, hands; `qa/test-pads.mjs`. Text size on touch devices missing |
+| R-36 | 36 | HUD and touch controls adjustable | TESTED | position and size of every button per mode and orientation, overall size, opacity, look speed, hands, text size; `qa/test-pads.mjs`, `qa/test-textsize.mjs` |
 | R-37 | 37 | Camera | TESTED | `qa/test-camera.mjs` |
 | R-38 | 38 to 42 | Budgets, streaming, quality tiers | IN PROGRESS | real phone frame rate: BLOCKED, no device |
 | R-43 | 43 | Economy | TESTED | `qa/test-economy.mjs` |

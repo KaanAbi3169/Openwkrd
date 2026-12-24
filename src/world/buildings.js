@@ -30,7 +30,9 @@ export default function create(G){
     leafAt[b.id]=leaf.nv;leaf.seed=b.seed%251;leaf.frame(b.door.x,b.door.y,b.door.z,b.yaw);leaf.mat(D.lay,W.plain,0,D.lay===60?0:9).col(D.lay===60?[0,0,0]:D.lay===61?'#8e979c':s.doorC).ao(.8,1);const w=D.w/D.n;for(let i=0;i<D.n;i++){if(D.lay===60)leaf.col([doorPicture(b)*20+10,i*255,0]);leaf.face(   // glass leaves: red = room picture, green = left / right leaf
       -D.w/2+i*w,-D.w/2+(i+1)*w,.02,D.h,-.3,i?1:0,0,i?0:1,1)}}
   const mesh=(geo,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;group.add(m);return m};
-  let baseTris=0;for(const g of parts.values()){baseTris+=g.ni/3;mesh(g.build())}
+  let baseTris=0;const cells=[];for(const g of parts.values()){baseTris+=(g.ni+g.J.length)/3;const m=mesh(g.build());m.geometry.computeBoundingBox();cells.push(m)}
+  /** roofs, bays and cornices of far cells are cut off at the end of the index buffer: no extra draw call */
+  const trim=p=>{const far=[180,240,700,1e9][G.render?.quality?.tier??1];for(const m of cells){const g=m.geometry,b=g.boundingBox,d=Math.hypot(Math.max(b.min.x-p.x,0,p.x-b.max.x),Math.max(b.min.z-p.z,0,p.z-b.max.z));g.setDrawRange(0,d<far?g.userData.all:g.userData.core)}};
   const far=mesh(leaf.build(),false);far.frustumCulled=false;const fp=far.geometry.attributes.position,fp0=fp.array.slice();fp.setUsage(THREE.DynamicDrawUsage);
   const win=createWindows(G,mat,quads);group.add(win.group);
   const signs=sg.mesh(smat);group.add(signs);if(sg.missing.size)console.warn('signs missing (run tools/facades.mjs)',[...sg.missing].join(', '));
@@ -51,13 +53,13 @@ export default function create(G){
   const near=[],refreshDoors=()=>{const p=G.camera3.position;near.length=0;for(const b of B){const d=dd(b,p);if(d<1600)near.push([d,b.id])}near.sort((a,b)=>a[0]-b[0]);if(near.length>POOL)near.length=POOL;const want=new Set(near.map(n=>n[1]));for(const s of slots)if(s.id>=0&&!want.has(s.id)&&!s.to&&s.t<.01)assign(s,-1);for(const id of want)if(!slots.some(s=>s.id===id)){const s=slots.find(s=>s.id<0);if(s)assign(s,id)}};
   /* ---- detail chunks ---- */
   const chunks=[...byBlock].map(([id,list])=>{const k=blocks.get(id)||{x0:list[0].x,x1:list[0].x,z0:list[0].z,z1:list[0].z};return{id,list,x0:k.x0,x1:k.x1,z0:k.z0,z1:k.z1,mesh:null,d:0}});let job=null;const scratch=new Geo(32768);
-  const gen=b=>{scratch.gnd=(x,z)=>ht(scratch.ox+x*scratch.c+z*scratch.s,scratch.oz-x*scratch.s+z*scratch.c)-b.y;detail(scratch,b,sp[b.id])};
+  const gen=b=>{scratch.gnd=(x,z)=>ht(scratch.ox+x*scratch.c+z*scratch.s,scratch.oz-x*scratch.s+z*scratch.c)-b.y;const s=sp[b.id];s.lite=(G.render?.quality?.tier??1)<2;detail(scratch,b,s)};
   const stepJob=ms=>{const t=performance.now();while(job){if(job.i<job.c.list.length)gen(job.c.list[job.i++]);else{job.c.mesh=mesh(scratch.build());job=null}if(performance.now()-t>ms)return}};
   const startJob=c=>{scratch.reset();job={c,i:0}};
   const dist=(c,p)=>Math.hypot(Math.max(c.x0-p.x,0,p.x-c.x1),Math.max(c.z0-p.z,0,p.z-c.z1),Math.max(0,p.y-25));
   const range=()=>[75,100,140,190][G.render&&G.render.quality?G.render.quality.tier:1]||120;
   let tick=0,lx=1e9,lz=1e9;
-  const scan=()=>{const p=G.camera3.position;if(p.x>2000)return;const r=range(),jump=Math.hypot(p.x-lx,p.z-lz)>60;lx=p.x;lz=p.z;let best=null;
+  const scan=()=>{const p=G.camera3.position;if(p.x>2000)return;trim(p);const r=range(),jump=Math.hypot(p.x-lx,p.z-lz)>60;lx=p.x;lz=p.z;let best=null;
     for(const c of chunks){c.d=dist(c,p);if(c.mesh){c.mesh.visible=c.d<r;c.mesh.castShadow=c.d<28;if(c.d>r+90){group.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null}}else if(c.d<r+30&&!(job&&job.c===c)&&(!best||c.d<best.d))best=c}
     if(jump){if(job)stepJob(1e9);for(const c of chunks)if(!c.mesh&&c.d<55){startJob(c);stepJob(1e9)}U.uNear.value=[38,60,80,100][G.render&&G.render.quality?G.render.quality.tier:1]||60}
     else if(!job&&best)startJob(best)};

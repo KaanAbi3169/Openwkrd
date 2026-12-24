@@ -126,12 +126,13 @@ export const base=(g,sg,b,s,ground)=>{b._bare=[[],[],[],[]];const nb=b._nb;g.see
       const p=s.st==='villa'?.25:s.crown==='para'?1:.75,t=.28;g.mat(0,s.wal).col(s.col).ao(.95,1);if(!(v.gar)){ // parapet as four thin boxes (outer faces flush with the wall)
         const yy=v.y1;g.box(x0,x1,yy,yy+p,z1-t,z1,19);g.box(x0,x1,yy,yy+p,z0,z0+t,19);g.box(x0,x0+t,yy,yy+p,z0+t,z1-t,28);g.box(x1-t,x1,yy,yy+p,z0+t,z1-t,28)}}
     if(vi>0||s.st==='tower')ledge(g,s,v)}
+  g.near=true;   // from here on: what a phone shows with three pixels beyond 240 m
   if(s.crown==='cornice')for(let k=0;k<4;k++){if(k===2&&nb[2].g<2.4||k&&nb[k].g<2.4||s.vols.length>1&&s.st!=='cbank')continue;const L=side(g,b,main,k),e=L/2,y=main.y1;g.mat(0,W.plain).col(s.trim).ao(.8,1).box(-e-.03,e+.03,y-.32,y+.17,0,.62,61)}
   if(s.para!=null){const L=side(g,b,main,0);parapet(g,s,main,L,s.para,b.seed)}
   if(s.tow)cornerTower(g,b,s,main,s.tow.m,centre);
   if(s.bow){side(g,b,main,0);const x0=D.w/2+.75,x1=main.w/2-.25;if(x1-x0>1.8)bay(g,s,s.bowSide<0?-x1:x0,s.bowSide<0?-x0:x1,0,main.y1-1,.95,F.tall,0)}
   if(s.bays){const L=side(g,b,main,0),e=L/2,q=min(3.4,e-1.2);for(const c of s.bays>1?[-1,1]:[b.seed&1?1:-1])bay(g,s,c*(e-.75-q/2)-q/2,c*(e-.75-q/2)+q/2,s.gh,main.y1-.75,.8,s.win===F.arch?F.tall:s.win,1)}
-  roofStuff(g,b,s);const f=LAND[s.st];if(f)f(g,sg,b,s,false);signs(sg,b,s)};
+  g.near=b.floors<9;roofStuff(g,b,s);g.near=false;const f=LAND[s.st];if(f)f(g,sg,b,s,false);signs(sg,b,s)};
 function ledge(g,s,v){if(s.tv==='glass'||s.tv==='bronze'||s.st==='villa')return;const o=.3,x0=v.x-v.w/2-o,x1=v.x+v.w/2+o,z0=v.z-v.d/2-o,z1=v.z+v.d/2+o;g.mat(0,s.wal).col(s.col,1.08).ao(.8,1).box(x0,x1,v.y1-.5,v.y1+.08,z0,z1,47)}
 function gable(g,s,v,alongX){const r=s.rise||.62,o=s.over??.55,y=v.y1,x0=v.x-v.w/2,x1=v.x+v.w/2,z0=v.z-v.d/2,z1=v.z+v.d/2;const t=s.tile;
   if(alongX){const hy=v.d/2*r,zc=v.z,e=o*r;g.ao(1).mat(0,t).col(s.tc||'#b9aca0');g.quad(x0-o,y-e,z1+o,x1+o,y-e,z1+o,x1+o,y+hy,zc,x0-o,y+hy,zc);g.quad(x1+o,y-e,z0-o,x0-o,y-e,z0-o,x0-o,y+hy,zc,x1+o,y+hy,zc);g.mat(0,s.wal).col(s.col);g.tri3(x1,y,z1,x1,y,z0,x1,y+hy-.1,zc);g.tri3(x0,y,z0,x0,y,z1,x0,y+hy-.1,zc)}
@@ -252,7 +253,7 @@ function towerFoot(g,b,s,v,l,k){const e=l/2,stone=['lime','pre','grid','resi'].i
   if(s.tv==='pre'){g.box(-e,e,s.gh+s.fh*2-.1,s.gh+s.fh*2+.2,0,.3,61)}
   if(s.tv==='pre'&&s.stone){const y=s.gh+s.stone*s.fh;g.box(-e,e,y-.14,y+.16,0,.3,61);quoins(g,e,y+.2,min(v.y1-.8,y+s.fh*6),s.stoneC)
     for(let i=0;i<n;i++)for(let f=1;f<min(round(v.y1/s.fh),7);f++){const x=-e+(i+.5)*l/n,Y=f*s.fh;g.mat(0,W.stucco).col(s.stoneC).ao(.9,1);g.box(x-.78,x+.78,Y+2.64,Y+2.9,0,.17,f>3?33:45);g.box(x-.12,x+.12,Y+2.6,Y+3,0,.22,f>3?33:45)}}
-  if(s.tv==='resi'){const bs=balconyStyle(b,s),R=makeRng(b.seed^0x33a1^k),c=l/n,two=b.seed&1;for(let f=1;f<min(18,round(v.y1/s.fh));f++)for(let i=0;i<n;i++){if(two?i&1:(i+f)&1)continue;const x=-e+c*i;balcony(g,x+c*.06,x+c*.95,f*s.fh+.05,1.35,bs,R,f>7?1:0)}}}
+  if(s.tv==='resi'){const bs=balconyStyle(b,s),R=makeRng(b.seed^0x33a1^k),c=l/n,two=b.seed&1;for(let f=1;f<min(18,round(v.y1/s.fh));f++)for(let i=0;i<n;i++){if(two?i&1:(i+f)&1)continue;const x=-e+c*i;balcony(g,x+c*.06,x+c*.95,f*s.fh+.05,1.35,bs,R,s.lite?f>6?2:f>3?1:0:f>7?1:0)}}}
 function roofDetail(g,b,s,R){centre(g,b);for(const f of s.fine)f(g);if(['house','villa','varro','cbank'].includes(s.st)||s.lowGable||b.floors>14)return;const v=s.vols[0],M=s.mans,y=v.y1+(M?M.h:0);centre(g,b);const hw=v.w/2-1-(M?M.i:0),hd=v.d/2-1-(M?M.i:0);if(hw<1||hd<1)return;g.mat(0,W.plain).col('#3a3a3a').ao(1);
   // antenna, pipes, chimney
   const x=R.range(-hw,hw),z=hd*.75;g.beam(x,y,z,x,y+3.2,z,.06);for(let i=0;i<4;i++)g.beam(x-.7+i*.1,y+2+i*.33,z,x+.7-i*.1,y+2+i*.33,z,.035);

@@ -39,3 +39,19 @@ Own city, own brands. The reference is New York as a type of city (brick walk-up
 
 ## Budget
 Base mesh of all 832 houses: at most 260 000 triangles (now about 220 000, before this kit 112 000).
+
+Roof parts, bays, cornices and dormers are written to the end of the index buffer (`Geo.near`). Cells farther than 180 / 240 / 700 m (tier 0 / 1 / 2) draw without them; tier 3 always draws everything. No extra draw call. Measured difference at tier 1: 0.00 to 0.01 % of the pixels on the street, up to 0.15 % from the air.
+
+Triangles per frame in fixed street views, in thousands (844 x 390, noon, no traffic):
+
+| View | tier 1 before | tier 1 now | tier 0 now |
+|---|---|---|---|
+| Gosse | 164 | 196 | 155 |
+| Altstadt | 291 | 344 | 246 |
+| Gartenstadt | 300 | 336 | 257 |
+| Downtown | 346 | 373 | 310 |
+| Neonmeile | 368 | 405 | 305 |
+| Sonnenberg | 240 | 233 | 217 |
+| Hafen | 230 | 220 | 198 |
+
+Draw calls are the same as before. Downtown and Neonmeile are above the 350 000 of CONTRACT.md at tier 1.

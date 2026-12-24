@@ -4,10 +4,10 @@ import * as THREE from 'three';
 const hexCache=new Map();
 export const rgb=h=>{let c=hexCache.get(h);if(!c){const n=parseInt(h.slice(1),16);c=[n>>16,n>>8&255,n&255];hexCache.set(h,c)}return c};
 export class Geo{
-  constructor(cap=4096){this.cap=cap;this.nv=0;this.ni=0;this.P=new Float32Array(cap*3);this.N=new Int8Array(cap*4);this.U=new Float32Array(cap*2);this.L=new Uint8Array(cap*4);this.C=new Uint8Array(cap*4);this.W=new Float32Array(cap*2);this.rec=null;this.room=0;this.front=null;this.cw=this.ch=0;this.I=new Uint32Array(cap*2);
+  constructor(cap=4096){this.cap=cap;this.nv=0;this.ni=0;this.P=new Float32Array(cap*3);this.N=new Int8Array(cap*4);this.U=new Float32Array(cap*2);this.L=new Uint8Array(cap*4);this.C=new Uint8Array(cap*4);this.W=new Float32Array(cap*2);this.rec=null;this.J=[];this.near=false;this.room=0;this.front=null;this.cw=this.ch=0;this.I=new Uint32Array(cap*2);
     this.ox=this.oy=this.oz=0;this.c=1;this.s=0;this.win=0;this.wal=0;this.typ=0;this.seed=0;this.r=this.g=this.b=200;this.ao0=255;this.ao1=255}
   _grow(){this.cap*=2;for(const[k,n]of[['P',3],['N',4],['U',2],['L',4],['C',4],['W',2],['I',2]]){const a=this[k],b=new a.constructor(this.cap*n);b.set(a);this[k]=b}}
-  reset(){this.nv=this.ni=0}
+  reset(){this.nv=this.ni=0;this.J.length=0}
   frame(x,y,z,yaw){this.ox=x;this.oy=y;this.oz=z;let c=Math.cos(yaw),s=Math.sin(yaw);if(Math.abs(c)<1e-6)c=0;if(Math.abs(s)<1e-6)s=0;if(Math.abs(c)>.999999)c=Math.sign(c);if(Math.abs(s)>.999999)s=Math.sign(s);this.c=c;this.s=s;return this}
   /** enter a frame relative to the current one; returns a token for pop() */
   sub(x,y,z,yaw=0){const o=[this.ox,this.oy,this.oz,this.c,this.s];const wx=this.ox+x*this.c+z*this.s,wz=this.oz-x*this.s+z*this.c;this.frame(wx,this.oy+y,wz,Math.atan2(this.s,this.c)+yaw);return o}
@@ -19,7 +19,8 @@ export class Geo{
     this.P[p]=this.ox+x*c+z*s;this.P[p+1]=this.oy+y;this.P[p+2]=this.oz-x*s+z*c;
     this.N[q]=(nx*c+nz*s)*127;this.N[q+1]=ny*127;this.N[q+2]=(nz*c-nx*s)*127;this.U[w]=u;this.U[w+1]=v;
     this.L[q]=this.win;this.L[q+1]=this.wal;this.L[q+2]=this.typ;this.L[q+3]=this.seed;this.C[q]=this.r;this.C[q+1]=this.g;this.C[q+2]=this.b;this.C[q+3]=ao;this.W[w]=this.cw;this.W[w+1]=this.ch;return i}
-  tri(a,b,c){if(this.ni+3>this.I.length)this._grow();const I=this.I;I[this.ni++]=a;I[this.ni++]=b;I[this.ni++]=c}
+  /** near = true: triangles that may be left out from far away; they go to the end of the index buffer (see build) */
+  tri(a,b,c){if(this.near){this.J.push(a,b,c);return}if(this.ni+3>this.I.length)this._grow();const I=this.I;I[this.ni++]=a;I[this.ni++]=b;I[this.ni++]=c}
   /** corners a,b,c,d counter-clockwise seen from outside, a/b = bottom edge */
   quad(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,u0=0,v0=0,u1=1,v1=1){let ex=cx-ax,ey=cy-ay,ez=cz-az,fx=dx-bx,fy=dy-by,fz=dz-bz;let nx=ey*fz-ez*fy,ny=ez*fx-ex*fz,nz=ex*fy-ey*fx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
     // whole window cells on an upright rectangle: remembered so that world/windows3d.js can put real geometry there
@@ -39,5 +40,5 @@ export class Geo{
   lathe(x,z,prof,seg=10,a0=0,a1=Math.PI*2,vr=1){for(let j=0;j<prof.length-1;j++){const[r0,y0]=prof[j],[r1,y1]=prof[j+1];const dr=r0-r1,dy=y1-y0,l=Math.hypot(dr,dy)||1,ny=dr/l,nr=dy/l;for(let i=0;i<=seg;i++){const a=a0+(a1-a0)*i/seg,s=Math.sin(a),c=Math.cos(a);const k=this.v(x+s*r0,y0,z+c*r0,s*nr,ny,c*nr,i/seg*vr,0,this.ao0);this.v(x+s*r1,y1,z+c*r1,s*nr,ny,c*nr,i/seg*vr,1,this.ao1);if(i){this.tri(k-2,k,k+1);this.tri(k-2,k+1,k-1)}}}}
   cyl(x,z,r,y0,y1,seg=8,r1=r,cap=true){this.lathe(x,z,cap&&r1>.01?[[r,y0],[r1,y1],[.0001,y1]]:[[r,y0],[r1,y1]],seg)}
   build(geo=new THREE.BufferGeometry()){const n=this.nv,A=(a,s,norm)=>new THREE.BufferAttribute(a.slice(0,n*s),s,norm);geo.setAttribute('position',A(this.P,3,false));geo.setAttribute('normal',A(this.N,4,true));geo.setAttribute('aUV',A(this.U,2,false));geo.setAttribute('aL',A(this.L,4,false));geo.setAttribute('aC',A(this.C,4,true));if(this.rec)geo.setAttribute('aW',A(this.W,2,false));
-    const I=this.I.subarray(0,this.ni);geo.setIndex(new THREE.BufferAttribute(n<65536?new Uint16Array(I):new Uint32Array(I),1));geo.computeBoundingSphere();return geo}
+    let I=this.I.subarray(0,this.ni);if(this.J.length){const K=new Uint32Array(this.ni+this.J.length);K.set(I);K.set(this.J,this.ni);I=K}geo.userData.core=this.ni;geo.userData.all=I.length;geo.setIndex(new THREE.BufferAttribute(n<65536?new Uint16Array(I):new Uint32Array(I),1));geo.computeBoundingSphere();return geo}
 }

@@ -43,9 +43,11 @@ void main(){vec2 u0=sn(vUv);float z=lz(texture2D(d,u0).r);if(z>90.){gl_FragColor
  float S=1.;if(cs>.01&&z<28.){float len=.05+z*.022;vec3 st=sunV*len/7.;vec3 q=P+N*(.012+z*.002)+st*n;for(int i=0;i<7;i++){q+=st;vec2 uv=sn(q.xy/(-q.z*pj.zw)*.5+.5);float zz=lz(texture2D(d,uv).r),df=-q.z-zz;if(df>.008+z*.0012&&df<.12+z*.02&&dot(vp(uv,zz)-P,N)>.01+z*.0015){S=0.;break;}}S=mix(1.,S,cs*step(.05,dot(N,sunV))*(1.-smoothstep(18.,28.,z)));}
  gl_FragColor=vec4(A,z,S,1.);}`,{d:dU,pj:pU,px:px(),sunV:{value:new THREE.Vector3()},cs:{value:1}},{defines:{TAPS:10}});
   const blur=mat(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;void main(){vec4 c=texture2D(t,vUv);vec2 s=c.rb;float w=1.;for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec4 q=texture2D(t,vUv+vec2(float(x),float(y))*px);float k=max(0.,1.-abs(q.g-c.g)/(.06+c.g*.035));s+=q.rb*k;w+=k;}s/=w;gl_FragColor=vec4(s.x,c.g,s.y,1.);}`,{t:{value:null},px:px()});
-  const rays=mat(DP+`uniform vec3 sun;uniform float n0;
-void main(){vec2 st=(sun.xy-vUv);float n=ign(gl_FragCoord.xy+n0);st*=min(1.,.75/max(length(st),1e-3))/14.;vec2 u=vUv+st*n;float s=0.,w=1.,W=0.;for(int i=0;i<14;i++){float sky=step(.99995,texture2D(d,clamp(u,.001,.999)).r);s+=sky*w;W+=w;w*=.95;u+=st;}
- float a=length((vUv-sun.xy)*vec2(pj.z/pj.w,1.));gl_FragColor=vec4(vec3(s/W)*exp(-a*a*2.6)*sun.z,1.);}`,{d:dU,pj:pU,px:px(),sun:{value:new THREE.Vector3()},n0:{value:0}});
+  const rays=mat(DP+`uniform vec3 sun;
+void main(){vec2 st=(sun.xy-vUv);float n=ign(gl_FragCoord.xy);st*=min(1.,.75/max(length(st),1e-3))/14.;vec2 u=vUv+st*n;float s=0.,w=1.,W=0.;for(int i=0;i<14;i++){float sky=step(.99995,texture2D(d,clamp(u,.001,.999)).r);s+=sky*w;W+=w;w*=.95;u+=st;}
+ float a=length((vUv-sun.xy)*vec2(pj.z/pj.w,1.));gl_FragColor=vec4(vec3(s/W)*exp(-a*a*2.6)*sun.z,1.);}`,{d:dU,pj:pU,px:px(),sun:{value:new THREE.Vector3()}});
+  // four bilinear taps = the mean of 4x4 texels, one whole Bayer cell: the pattern of the shafts cancels out. Left alone it shows as blotches on dark clothes
+  const cell=mat(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;void main(){gl_FragColor=(texture2D(t,vUv+px*vec2(-.5,-.5))+texture2D(t,vUv+px*vec2(1.5,-.5))+texture2D(t,vUv+px*vec2(-.5,1.5))+texture2D(t,vUv+px*vec2(1.5,1.5)))*.25;}`,{t:{value:null},px:px()});
   // reflection of what is on screen in wet ground: the ground writes its reflectivity as 1-alpha
   const ssr=mat(DP+`uniform sampler2D t;uniform vec3 upV;uniform float tm;
 void main(){vec4 c0=texture2D(t,vUv);float k=1.-c0.a;gl_FragColor=vec4(0.);if(k<.02)return;vec2 u0=sn(vUv);float z=lz(texture2D(d,u0).r);if(z>120.)return;vec3 P=vp(u0,z),V=normalize(P);float n=ign(gl_FragCoord.xy);
@@ -89,21 +91,21 @@ void main(){
  c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(.41666))-.055,step(.0031308,c));
  c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))+seed))-.5)/255.;gl_FragColor=vec4(c,1.);}`;
   const comps={},compM=k=>comps[k]||(comps[k]=mat(FS,U,{defines:{...(k&1&&{FXAA:1}),...(k&2&&{SS:1}),...(k&4&&{SSR:1})}}));
-  let ss=0,okd=false,aA=null,aB=null,rR=null,sR=null;const pr=new THREE.Vector3(),vr=new THREE.Vector3();
+  let ss=0,okd=false,aA=null,aB=null,rR=null,rS=null,sR=null;const pr=new THREE.Vector3(),vr=new THREE.Vector3();
   let rt=null,lv=[],W=0,H=0,S=0;
   const half=r.capabilities.isWebGL2&&(r.extensions.has('EXT_color_buffer_float')||r.extensions.has('EXT_color_buffer_half_float'))?THREE.HalfFloatType:THREE.UnsignedByteType;
   const mk=(w,h,o)=>{const x=new THREE.WebGLRenderTarget(w,h,{type:half,depthBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,...o});return x};
-  const free=()=>{if(rt&&rt.depthTexture)rt.depthTexture.dispose();for(const x of [aA,aB,rR,sR])x&&x.dispose();aA=aB=rR=sR=null;rt&&rt.dispose();lv.forEach(x=>x.dispose());rt=null;lv=[]};
+  const free=()=>{if(rt&&rt.depthTexture)rt.depthTexture.dispose();for(const x of [aA,aB,rR,rS,sR])x&&x.dispose();aA=aB=rR=rS=sR=null;rt&&rt.dispose();lv.forEach(x=>x.dispose());rt=null;lv=[]};
   const pass=(m,to)=>{mesh.material=m;r.setRenderTarget(to);r.render(sc,cam)};
-  const dbg={cs:1,ss:1};   // qa/road-shot.mjs switches single effects off
+  const dbg={cs:1,ss:1,ry:1};   // qa/road-shot.mjs switches single effects off
   return{U,dbg,hdr:half===THREE.HalfFloatType,get target(){return rt},free,
-    size(w,h,msaa,bl,fx=0){w=Math.max(16,w|0);h=Math.max(16,h|0);if(rt&&w===W&&h===H&&S===msaa&&lv.length===bl&&ss===fx)return;ss=fx;W=w;H=h;S=msaa;free();rt=mk(w,h,{depthBuffer:true,samples:msaa});if(fx){const dt=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);dt.minFilter=dt.magFilter=THREE.NearestFilter;rt.depthTexture=dt;const A=w>>1,B=h>>1;aA=mk(A,B);aB=mk(A,B);rR=mk(w>>2,h>>2);sR=mk(A,B);ao.defines.TAPS=fx>1?16:9;ao.needsUpdate=true}let a=w/4,b=h/4;for(let i=0;i<bl;i++){lv.push(mk(Math.max(4,a|0),Math.max(4,b|0)));a/=2;b/=2}U.asp.value=w/h},
+    size(w,h,msaa,bl,fx=0){w=Math.max(16,w|0);h=Math.max(16,h|0);if(rt&&w===W&&h===H&&S===msaa&&lv.length===bl&&ss===fx)return;ss=fx;W=w;H=h;S=msaa;free();rt=mk(w,h,{depthBuffer:true,samples:msaa});if(fx){const dt=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);dt.minFilter=dt.magFilter=THREE.NearestFilter;rt.depthTexture=dt;const A=w>>1,B=h>>1;aA=mk(A,B);aB=mk(A,B);rR=mk(w>>2,h>>2);rS=mk(w>>2,h>>2);sR=mk(A,B);ao.defines.TAPS=fx>1?16:9;ao.needsUpdate=true}let a=w/4,b=h/4;for(let i=0;i<bl;i++){lv.push(mk(Math.max(4,a|0),Math.max(4,b|0)));a/=2;b/=2}U.asp.value=w/h},
     render(fxaa,threshold,env){const ac=r.autoClear;r.autoClear=false;let k=fxaa?1:0;
       if(ss&&env&&dbg.ss){const c=env.cam,n=c.near,f=c.far;pj.set(n*f/(f-n),f/(f-n),Math.tan(c.fov*Math.PI/360)*c.aspect,Math.tan(c.fov*Math.PI/360));dU.value=rt.depthTexture;k|=2;
         vr.copy(env.dir).transformDirection(c.matrixWorldInverse);ao.uniforms.px.value.set(1/W,1/H);ao.uniforms.sunV.value.copy(vr);ao.uniforms.cs.value=env.sun*dbg.cs;pass(ao,aA);blur.uniforms.t.value=aA.texture;blur.uniforms.px.value.set(1/aA.width,1/aA.height);pass(blur,aB);U.aoT.value=aB.texture;
-        const ahead=-vr.z;pr.set(-vr.x/vr.z/pj.z*.5+.5,-vr.y/vr.z/pj.w*.5+.5,ahead>0?Math.min(1,ahead*2.2)*env.rays:0);if(ahead<=.02)pr.z=0;U.rayC.value.set(env.col.r,env.col.g,env.col.b).multiplyScalar(pr.z>0?.42:0);if(pr.z>0){rays.uniforms.sun.value.copy(pr).setZ(1);U.rayC.value.multiplyScalar(pr.z);rays.uniforms.n0.value=(rays.uniforms.n0.value+5.588)%64}else rays.uniforms.sun.value.set(.5,.5,0);pass(rays,rR);U.ray.value=rR.texture;
+        const ahead=-vr.z;pr.set(-vr.x/vr.z/pj.z*.5+.5,-vr.y/vr.z/pj.w*.5+.5,ahead>0?Math.min(1,ahead*2.2)*env.rays*dbg.ry:0);if(ahead<=.02)pr.z=0;U.rayC.value.set(env.col.r,env.col.g,env.col.b).multiplyScalar(pr.z>0?.42:0);if(pr.z>0){rays.uniforms.sun.value.copy(pr).setZ(1);U.rayC.value.multiplyScalar(pr.z)}else rays.uniforms.sun.value.set(.5,.5,0);pass(rays,rR);cell.uniforms.t.value=rR.texture;cell.uniforms.px.value.set(1/rR.width,1/rR.height);pass(cell,rS);U.ray.value=rS.texture;
         if(env.wet>.02){k|=4;ssr.uniforms.t.value=rt.texture;ssr.uniforms.upV.value.set(0,1,0).transformDirection(c.matrixWorldInverse);pass(ssr,sR);U.rf.value=sR.texture}}
-      if(ss&&env&&!okd){okd=true;const gl=r.getContext(),bad=m=>{const q=r.properties.get(m).currentProgram;return q&&!gl.getProgramParameter(q.program,gl.LINK_STATUS)};if([ao,blur,rays].some(bad)){console.warn('[post] screen-space effects off');ss=0;k&=1}}   // a driver that rejects a shader must not leave a black screen
+      if(ss&&env&&!okd){okd=true;const gl=r.getContext(),bad=m=>{const q=r.properties.get(m).currentProgram;return q&&!gl.getProgramParameter(q.program,gl.LINK_STATUS)};if([ao,blur,rays,cell].some(bad)){console.warn('[post] screen-space effects off');ss=0;k&=1}}   // a driver that rejects a shader must not leave a black screen
       bright.uniforms.t.value=rt.texture;bright.uniforms.px.value.set(1/W,1/H);bright.uniforms.th.value=threshold;pass(bright,lv[0]);
       for(let i=1;i<lv.length;i++){down.uniforms.t.value=lv[i-1].texture;down.uniforms.px.value.set(1/lv[i-1].width,1/lv[i-1].height);pass(down,lv[i])}
       for(let i=lv.length-1;i>0;i--){up.uniforms.t.value=lv[i].texture;up.uniforms.px.value.set(1/lv[i].width,1/lv[i].height);pass(up,lv[i-1])}

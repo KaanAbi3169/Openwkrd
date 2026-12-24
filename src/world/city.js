@@ -2,26 +2,29 @@
 // and tight cross streets (E-W), a big central park, midtown + financial skylines, an East River with two suspension bridges, and a
 // "Brooklyn/Queens" side with docks, row houses, a villa hill and a boardwalk beach. Single source of truth for roads, blocks, lots, POIs, heights.
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
+import {CORE,WORLD} from './land.js';import {groundHeight,deckOver,along} from './ground.js';import {extendCity,outerDistrict,OUTER} from './outland.js';
 // Column lines 0-5 = island avenues, 6-9 = east side. Row lines 0-19 = streets every 62 m; the east side only uses odd rows 3..17.
 export const XS=[-230,-138,-46,46,138,230,400,495,590,685], ZS=Array.from({length:20},(_,k)=>-620+62*k);
 const WX=[18,16,16,16,16,18,16,12,12,16], WZ=ZS.map((_,k)=>[0,4,9,12,15,19].includes(k)?16:11);   // carriageway widths; >=16 = 4 lanes
 export const SIDEWALK=3.6, CURB=.14, SEA=-1.2;
-export const BOUNDS={x0:-430,x1:830,z0:-740,z1:700};                       // playable world incl. water
+export const BOUNDS=WORLD;                                                // playable world incl. water; the old city alone is CORE (land.js)
+export {CORE};export const inCore=(x,z)=>x>CORE.x0&&x<CORE.x1&&z>CORE.z0&&z<CORE.z1;
 export const ISLAND={x0:-243,x1:243,z0:-633,z1:571}, EAST={x0:387,x1:698,z0:-446,z1:446}, STATUE={x:-330,z:610,r:30}; // land rectangles; statue islet in the harbour
 export const BRIDGES=[{name:'Kronenbrücke',row:9},{name:'Varro Bridge',row:15}].map(b=>({...b,z:ZS[b.row],x0:239,x1:392,w:16+2*SIDEWALK,rise:9}));
 // district ids are stable; mood = New York reference for the art direction
-export const DISTRICTS={gosse:{name:'Die Gosse',mood:'Harlem/Bronx tenements'},altstadt:{name:'Altstadt',mood:'Greenwich Village/SoHo cast iron and brick'},sonnenberg:{name:'Sonnenberg',mood:'villa hill'},hafen:{name:'Freihafen',mood:'Red Hook docks'},downtown:{name:'Varro City',mood:'Midtown and Financial District towers'},gartenstadt:{name:'Gartenstadt',mood:'Brooklyn/Queens brownstone rows'},suedpier:{name:'Südpier',mood:'Hudson piers'},strand:{name:'Goldstrand',mood:'Coney Island boardwalk'},neon:{name:'Neonviertel',mood:'Times Square'}};
+export const DISTRICTS={gosse:{name:'Die Gosse',mood:'Harlem/Bronx tenements'},altstadt:{name:'Altstadt',mood:'Greenwich Village/SoHo cast iron and brick'},sonnenberg:{name:'Sonnenberg',mood:'villa hill'},hafen:{name:'Freihafen',mood:'Red Hook docks'},downtown:{name:'Varro City',mood:'Midtown and Financial District towers'},gartenstadt:{name:'Gartenstadt',mood:'Brooklyn/Queens brownstone rows'},suedpier:{name:'Südpier',mood:'Hudson piers'},strand:{name:'Goldstrand',mood:'Coney Island boardwalk'},neon:{name:'Neonviertel',mood:'Times Square'},...OUTER};
 // district by block column i (0-4 island, 6-8 east) and row line j (north edge)
 export function districtOf(i,j){
   if(i<=4){if(j<=3)return'gosse';if(j<=11)return(i===1||i===2)&&(j===9||j===10)?'neon':'downtown';if(i===0)return'suedpier';return j<=14?'altstadt':'downtown'}
   if(j<=5)return'sonnenberg';if(j>=15)return'strand';return i===6&&j>=9?'hafen':'gartenstadt'}
-export function districtAt(x,z){let j=clamp(Math.floor((z+620)/62),0,18);if(x<315)return districtOf(clamp(Math.floor((x+230)/92),0,4),j);j=clamp(j,3,16);if(j%2===0)j--;return districtOf(6+clamp(Math.floor((x-400)/95),0,2),j)}
+export function districtAt(x,z){if(!inCore(x,z))return outerDistrict(x,z);let j=clamp(Math.floor((z+620)/62),0,18);if(x<315)return districtOf(clamp(Math.floor((x+230)/92),0,4),j);j=clamp(j,3,16);if(j%2===0)j--;return districtOf(6+clamp(Math.floor((x-400)/95),0,2),j)}
 // merged open areas (block columns i0..i1, rows j0..j1): inner roads are removed
 export const AREAS=[{type:'park',name:'Volkspark',i0:1,i1:3,j0:4,j1:7},{type:'square',name:'Neonplatz',i0:2,i1:2,j0:9,j1:9},{type:'green',name:'Batteriepark',i0:2,i1:3,j0:18,j1:18}];
 const EAST_OPEN={'6,13':'lot','8,15':'pier'};
 const land=(r,x,z,n)=>{const d=Math.max(r.x0-x,x-r.x1,r.z0-z,z-r.z1);return smooth(0,5,d+n)};
 /** Terrain without bridges (seabed under them). */
-export function baseHeight(x,z){const n=Math.sin(x*.05)*.5+Math.sin(z*.043+1.3)*.5-.8;
+export const baseHeight=(x,z)=>inCore(x,z)?coreBase(x,z):groundHeight(x,z,true);
+function coreBase(x,z){const n=Math.sin(x*.05)*.5+Math.sin(z*.043+1.3)*.5-.8;
   let a=-land(ISLAND,x,z,n)*8;
   const hill=22*smooth(470,640,x)*smooth(-170,-390,z);
   const south=smooth(EAST.z1+4,EAST.z1+110,z+Math.sin(x*.021)*8)*7;                 // wide sand beach
@@ -31,7 +34,8 @@ export function baseHeight(x,z){const n=Math.sin(x*.05)*.5+Math.sin(z*.043+1.3)*
   return Math.max(a,b,s,-8)}
 export function bridgeAt(x,z){for(const b of BRIDGES)if(x>b.x0&&x<b.x1&&Math.abs(z-b.z)<=b.w/2)return b;return null}
 /** Standable ground: terrain, or the arched deck when (x,z) lies on a bridge. */
-export function height(x,z){const b=bridgeAt(x,z);if(b){const t=(x-b.x0)/(b.x1-b.x0);return b.rise*Math.sin(Math.PI*t)**2}return baseHeight(x,z)}
+export function height(x,z){if(!inCore(x,z))return groundHeight(x,z);const b=bridgeAt(x,z);if(b){const t=(x-b.x0)/(b.x1-b.x0);return b.rise*Math.sin(Math.PI*t)**2}
+  const h=coreBase(x,z);return h<-.05?Math.max(h,deckOver(x,z)):h}                  // decks of the new bridges begin at the quays
 export const isWater=(x,z)=>height(x,z)<SEA;
 
 export function buildCity(){
@@ -79,24 +83,52 @@ export function buildCity(){
     b.door={x:b.x+s*(b.d/2),z:b.z+c*(b.d/2),yaw:b.yaw,y:0};b.door.y=height(b.door.x+s*1.5,b.door.z+c*1.5)+CURB;b.y=b.door.y;b.enterable=true}
   // kerbside parking spots, along 2-lane roads
   for(const e of city.edges){if(e.lanes>1||e.bridge)continue;const A=city.nodes[e.a],B=city.nodes[e.b];for(const sd of [-1,1]){const n=Math.floor((e.len-32)/7.5);for(let k=0;k<n;k++){if(hash(e.id,k,sd+7)>.33)continue;const t=16+k*7.5+3;const x=e.axis==='x'?A.x+t:A.x+sd*(e.w/2-1.15),z=e.axis==='x'?A.z+sd*(e.w/2-1.15):A.z+t;city.parking.push({x,z,yaw:e.axis==='x'?(sd>0?Math.PI/2:-Math.PI/2):(sd>0?Math.PI:0)*1,edge:e.id})}}}
+  /* ---- everything outside the old city is appended (outland.js); city.core keeps the old part for code that builds only that ---- */
+  city.core={nodes:city.nodes.slice(),edges:city.edges.slice(),blocks:city.blocks,buildings:city.buildings.slice(),parking:city.parking.slice(),rect:CORE};
+  extendCity(city);
+  // where the new roads leave the old city: openings in quay walls, pavements and railings
+  city.exits=[{side:'w',x0:-262,x1:-239,z0:-70,z1:-54},{side:'n',x0:38,x1:54,z0:-655,z1:-628},{side:'e',x0:693,x1:716,z0:-70,z1:-54},{side:'s',x0:130,x1:146,z0:566,z1:592}];
   Object.assign(city,roadApi(city));return city}
 
 // Right-hand traffic. Lane centre for travelling edge e from node `from`; lane 0 = right-most.
-function roadApi(city){const {nodes,edges}=city;
+function roadApi(city){const {nodes,edges}=city,NE=city.core.edges.length,Q={};
   const other=(e,n)=>e.a===n?e.b:e.a;
   const laneOffset=(e,lane=0)=>e.lanes===1?Math.min(1.9,e.w/4):e.w/2-2.2-lane*3.6;
   // point at distance t from the start node; returns {x,z,yaw}
-  const lanePoint=(e,from,t,lane=0,out={})=>{const A=nodes[from],B=nodes[other(e,from)];const dx=(B.x-A.x)/e.len,dz=(B.z-A.z)/e.len,o=laneOffset(e,lane);out.x=A.x+dx*t-dz*o;out.z=A.z+dz*t+dx*o;out.yaw=Math.atan2(dx,dz);return out};
+  const lanePoint=(e,from,t,lane=0,out={})=>{const o=laneOffset(e,lane);if(e.pts){const f=e.a===from?1:-1;along(e,f>0?t:e.len-t,Q);const dx=Q.dx*f,dz=Q.dz*f;out.x=Q.x-dz*o;out.z=Q.z+dx*o;out.yaw=Math.atan2(dx,dz);return out}
+    const A=nodes[from],B=nodes[other(e,from)];const dx=(B.x-A.x)/e.len,dz=(B.z-A.z)/e.len;out.x=A.x+dx*t-dz*o;out.z=A.z+dz*t+dx*o;out.yaw=Math.atan2(dx,dz);return out};
+  /** any edge, straight or curved: point t metres from node a, `off` metres to the right of the direction a->b -> {x,z,yaw,dx,dz} */
+  const edgePoint=(e,t,off=0,out={})=>{if(e.pts){along(e,t,Q);out.dx=Q.dx;out.dz=Q.dz;out.x=Q.x-Q.dz*off;out.z=Q.z+Q.dx*off}else{const A=nodes[e.a],B=nodes[e.b];out.dx=(B.x-A.x)/e.len;out.dz=(B.z-A.z)/e.len;out.x=A.x+out.dx*t-out.dz*off;out.z=A.z+out.dz*t+out.dx*off}out.yaw=Math.atan2(out.dx,out.dz);return out};
+  /* the new roads lie in a grid of 120 m cells; the old ones are few enough for a plain loop */
+  const GC=120,cells=new Map(),gk=(i,j)=>i*4096+j,box={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9};for(const n of city.core.nodes){box.x0=Math.min(box.x0,n.x);box.x1=Math.max(box.x1,n.x);box.z0=Math.min(box.z0,n.z);box.z1=Math.max(box.z1,n.z)}
+  for(let i=NE;i<edges.length;i++){const e=edges[i],p=e.pts;for(let k=0;k<e.cum.length-1;k++){const a=k*3,x0=Math.min(p[a],p[a+3]),x1=Math.max(p[a],p[a+3]),z0=Math.min(p[a+2],p[a+5]),z1=Math.max(p[a+2],p[a+5]);for(let u=Math.floor(x0/GC);u<=Math.floor(x1/GC);u++)for(let v=Math.floor(z0/GC);v<=Math.floor(z1/GC);v++){const c=gk(u,v);(cells.get(c)||cells.set(c,[]).get(c)).push(e,k)}}}
   const nearestNode=(x,z)=>{let b=null,d=1e9;for(const n of nodes){const q=(n.x-x)**2+(n.z-z)**2;if(q<d){d=q;b=n}}return b};
-  const nearestEdge=(x,z)=>{let b=null,d=1e9,t=0;for(const e of edges){const A=nodes[e.a],B=nodes[e.b];const u=clamp(((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/(e.len*e.len));const q=Math.hypot(A.x+(B.x-A.x)*u-x,A.z+(B.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}return{edge:b,dist:d,t}};
+  const nearestEdge=(x,z)=>{let b=null,d=1e9,t=0;const bd=Math.hypot(Math.max(box.x0-x,0,x-box.x1),Math.max(box.z0-z,0,z-box.z1));
+    const old=()=>{for(let i=0;i<NE;i++){const e=edges[i],A=nodes[e.a],B=nodes[e.b];const u=clamp(((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/(e.len*e.len));const q=Math.hypot(A.x+(B.x-A.x)*u-x,A.z+(B.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}};
+    if(bd<200)old();
+    const ci=Math.floor(x/GC),cj=Math.floor(z/GC),fx=x-ci*GC,fz=z-cj*GC,m=Math.min(fx,GC-fx,fz,GC-fz);
+    for(let r=0;r<48&&(r?m+(r-1)*GC:0)<d;r++)for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j+=(i===ci-r||i===ci+r||!r)?1:2*r){const l=cells.get(gk(i,j));if(l)for(let q=0;q<l.length;q+=2){const e=l[q],k=l[q+1],p=e.pts,a=k*3,dx=p[a+3]-p[a],dz=p[a+5]-p[a+2],u=clamp(((x-p[a])*dx+(z-p[a+2])*dz)/(dx*dx+dz*dz)),w=Math.hypot(p[a]+dx*u-x,p[a+2]+dz*u-z);if(w<d){d=w;b=e;t=e.cum[k]+(e.cum[k+1]-e.cum[k])*u}}}
+    if(bd>=200&&bd<d)old();return{edge:b,dist:d,t}};
   const onRoad=(x,z)=>{const n=nearestEdge(x,z);return n.dist<=n.edge.w/2};
   // A* over nodes -> array of {x,z} centre-line points from start to goal (GPS)
-  const path=(x0,z0,x1,z1)=>{const s=nearestEdge(x0,z0),g=nearestEdge(x1,z1);const pt=q=>{const A=nodes[q.edge.a],B=nodes[q.edge.b],u=q.t/q.edge.len;return{x:A.x+(B.x-A.x)*u,z:A.z+(B.z-A.z)*u}};const S=pt(s),E=pt(g);if(s.edge===g.edge)return[S,E];
+  const path=(x0,z0,x1,z1)=>{const s=nearestEdge(x0,z0),g=nearestEdge(x1,z1);if(s.edge.pts||g.edge.pts)return far(s,g);const pt=q=>{const A=nodes[q.edge.a],B=nodes[q.edge.b],u=q.t/q.edge.len;return{x:A.x+(B.x-A.x)*u,z:A.z+(B.z-A.z)*u}};const S=pt(s),E=pt(g);if(s.edge===g.edge)return[S,E];
     const D=new Map(),prev=new Map(),open=new Set();const f=n=>Math.abs(nodes[n].x-E.x)+Math.abs(nodes[n].z-E.z);for(const n of [s.edge.a,s.edge.b]){D.set(n,Math.hypot(nodes[n].x-S.x,nodes[n].z-S.z));open.add(n)}
-    let end=-1;while(open.size){let c=-1,m=1e9;for(const n of open){const q=D.get(n)+f(n);if(q<m){m=q;c=n}}open.delete(c);if(c===g.edge.a||c===g.edge.b){end=c;break}for(const ei of nodes[c].edges){const e=edges[ei],o=other(e,c),q=D.get(c)+e.len;if(q<(D.get(o)??1e9)){D.set(o,q);prev.set(o,c);open.add(o)}}}
+    let end=-1;while(open.size){let c=-1,m=1e9;for(const n of open){const q=D.get(n)+f(n);if(q<m){m=q;c=n}}open.delete(c);if(c===g.edge.a||c===g.edge.b){end=c;break}for(const ei of nodes[c].edges){if(ei>=NE)continue;const e=edges[ei],o=other(e,c),q=D.get(c)+e.len;if(q<(D.get(o)??1e9)){D.set(o,q);prev.set(o,c);open.add(o)}}}
     const r=[E];for(let c=end;c!==undefined&&c>=0;c=prev.get(c))r.unshift({x:nodes[c].x,z:nodes[c].z});r.unshift(S);return r};
-  // traffic light: 'g'|'y'|'r' for traffic travelling along axis ('x'|'z') at node n, world time t seconds. 24 s cycle, offset per node.
-  const signal=(n,axis,t)=>{if(!n.signal)return'g';const p=(t+n.id*5)%24,q=axis==='x'?p:(p+12)%24;return q<9?'g':q<11?'y':'r'};
+  /* long routes: fastest way over all roads, binary heap; curved roads give all their points */
+  const cost=e=>12/(e.spd||12),VM=12/23;
+  const walk=(e,a,b,out)=>{if(!e.pts){out.push(edgePoint(e,b));return}const c=e.cum;if(a<b){for(let i=0;i<c.length;i++)if(c[i]>a+1&&c[i]<b-1)out.push({x:e.pts[i*3],z:e.pts[i*3+2]})}else for(let i=c.length-1;i>=0;i--)if(c[i]<a-1&&c[i]>b+1)out.push({x:e.pts[i*3],z:e.pts[i*3+2]});out.push(edgePoint(e,b))};
+  const far=(s,g)=>{const out=[edgePoint(s.edge,s.t)];if(s.edge===g.edge){walk(s.edge,s.t,g.t,out);return out}
+    const n=nodes.length,D=new Float64Array(n).fill(1e12),via=new Int32Array(n).fill(-1),done=new Uint8Array(n),E=edgePoint(g.edge,g.t),hp=[],hv=[];const h=i=>Math.hypot(nodes[i].x-E.x,nodes[i].z-E.z)*VM;
+    const push=(v,i)=>{let k=hp.length;hp.push(v);hv.push(i);while(k){const p=k-1>>1;if(hp[p]<=v)break;hp[k]=hp[p];hv[k]=hv[p];k=p}hp[k]=v;hv[k]=i},pop=()=>{const r=hv[0],v=hp.pop(),i=hv.pop(),m=hp.length;if(m){let k=0;for(;;){let c=2*k+1;if(c>=m)break;if(c+1<m&&hp[c+1]<hp[c])c++;if(hp[c]>=v)break;hp[k]=hp[c];hv[k]=hv[c];k=c}hp[k]=v;hv[k]=i}return r};
+    const cs=cost(s.edge),cg=cost(g.edge);D[s.edge.a]=s.t*cs;D[s.edge.b]=(s.edge.len-s.t)*cs;push(D[s.edge.a]+h(s.edge.a),s.edge.a);push(D[s.edge.b]+h(s.edge.b),s.edge.b);let best=1e12,end=-1;
+    while(hp.length){const v=hp[0],c=pop();if(done[c])continue;if(v>=best)break;done[c]=1;for(const[q,l]of[[g.edge.a,g.t],[g.edge.b,g.edge.len-g.t]])if(c===q&&D[c]+l*cg<best){best=D[c]+l*cg;end=c}
+      for(const i of nodes[c].edges){const e=edges[i],o=e.a===c?e.b:e.a,q=D[c]+e.len*cost(e);if(q<D[o]){D[o]=q;via[o]=i;push(q+h(o),o)}}}
+    if(end<0)return[out[0],E];const chain=[];for(let c=end;via[c]>=0;){const e=edges[via[c]];chain.unshift([e,c]);c=other(e,c)}
+    const first=chain.length?other(chain[0][0],chain[0][1]):end;walk(s.edge,s.t,first===s.edge.a?0:s.edge.len,out);for(const[e,to]of chain)walk(e,to===e.b?0:e.len,to===e.b?e.len:0,out);walk(g.edge,end===g.edge.a?0:g.edge.len,g.t,out);return out};
+  // traffic light: 'g'|'y'|'r' for traffic travelling along axis ('x'|'z') at node n, world time t seconds. 24 s cycle, offset per node. New crossings know the phase of every arm (n.sg[edge id]).
+  const signal=(n,axis,t,e)=>{if(!n.signal)return'g';if(n.sg&&e)axis=n.sg[e.id]||axis;const p=(t+n.id*5)%24,q=axis==='x'?p:(p+12)%24;return q<9?'g':q<11?'y':'r'};
   // random point on a sidewalk within [rmin,rmax] of (x,z): {x,z,edge,side}
-  const sidewalkNear=(x,z,rmin,rmax,rng=Math.random)=>{for(let k=0;k<24;k++){const a=rng()*Math.PI*2,r=rmin+(rmax-rmin)*rng(),px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;const q=nearestEdge(px,pz),e=q.edge,A=nodes[e.a];const t=clamp(q.t,12,e.len-12),sd=rng()<.5?-1:1,o=e.w/2+SIDEWALK*.55;const X=e.axis==='x'?A.x+t:A.x+sd*o,Z=e.axis==='x'?A.z+sd*o:A.z+t;const d=Math.hypot(X-x,Z-z);if(d>=rmin*.8&&d<=rmax*1.2)return{x:X,z:Z,edge:e,side:sd,t}}return null};
-  return{other,laneOffset,lanePoint,nearestNode,nearestEdge,onRoad,path,signal,sidewalkNear}}
+  const sidewalkNear=(x,z,rmin,rmax,rng=Math.random)=>{for(let k=0;k<24;k++){const a=rng()*Math.PI*2,r=rmin+(rmax-rmin)*rng(),px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;const q=nearestEdge(px,pz),e=q.edge,A=nodes[e.a];const sd=rng()<.5?-1:1,o=e.w/2+SIDEWALK*.55;let X,Z,t;
+      if(e.pts){if(!e.sw)continue;t=clamp(q.t,e.cut[0]+3,e.len-e.cut[1]-3);edgePoint(e,t,sd*o,Q2);X=Q2.x;Z=Q2.z}else{t=clamp(q.t,12,e.len-12);X=e.axis==='x'?A.x+t:A.x+sd*o;Z=e.axis==='x'?A.z+sd*o:A.z+t}const d=Math.hypot(X-x,Z-z);if(d>=rmin*.8&&d<=rmax*1.2)return{x:X,z:Z,edge:e,side:sd,t}}return null},Q2={};
+  return{other,laneOffset,lanePoint,edgePoint,nearestNode,nearestEdge,onRoad,path,signal,sidewalkNear}}

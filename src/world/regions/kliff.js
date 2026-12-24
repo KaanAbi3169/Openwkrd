@@ -1,0 +1,12 @@
+// Kliffhöhe: wooded hills over the north shore, serpentine road to the observatory, villas, reservoir and dam.
+const VILLA={look:'sonnenberg',kinds:['villa'],w:[17,24],d:[12,16],f:[2,2],gap:[16,30],set:8,p:.8};
+export default{id:'kliff',name:'Kliffhöhe',areas:[{id:'kliff',name:'Kliffhöhe',box:[-720,1620,-2420,-830]}],
+  nodes:{kA:[215,-1375],kB:[345,-1520],kO:[455,-1800],kD:[-508,-1446,{y:62}],kDw:[-712,-1476,{y:62}],kE:[1140,-1560],kV:[-215,-1385]},
+  roads:[
+    {name:'Serpentine',cls:'rd',path:['rN',[62,-1150],[150,-1205],[285,-1225],[335,-1285],[300,-1350],'kA',[120,-1380],[60,-1430],[90,-1490],[200,-1500],'kB',[470,-1535],[525,-1590],[480,-1645],[350,-1645],[290,-1695],[340,-1745],'kO']},
+    {name:'Panoramaweg',cls:'rd',path:['kA',[160,-1310],[60,-1300],[-70,-1330],'kV',[-330,-1375],[-420,-1405],'kD'],lots:{l:VILLA,r:{...VILLA,p:.55}}},
+    {name:'Staudamm',cls:'main',w:9,lanes:1,path:['kD','kDw'],o:{rise:0,plain:true}},
+    {name:'Klippenstraße',cls:'rd',path:['kB',[440,-1470],[600,-1440],[780,-1480],[960,-1560],'kE',[1260,-1490],[1290,-1370],[1190,-1240],[1040,-1160],[930,-1130],'rNE'],lots:{l:{...VILLA,p:.3},r:0}}],
+  pads:[{x:440,z:-1858,hx:34,hz:26,yaw:.2,kind:'plaza',id:'sternwarte'},{x:-455,z:-1400,hx:14,hz:9,yaw:.5,kind:'lot',id:'dammblick'},{x:1330,z:-1440,hx:15,hz:10,yaw:1.2,kind:'lot',id:'klippenblick'},{x:395,z:-1290,hx:14,hz:9,yaw:.2,kind:'lot',id:'stadtblick'}],
+  marks:[{t:'observatory',x:440,z:-1864},{t:'dam'},{t:'mast',x:760,z:-1760,h:74},{t:'mast',x:-60,z:-1700,h:60}],
+  scatter:[{box:[-720,1620,-2420,-830],set:'forest',d:1}]};

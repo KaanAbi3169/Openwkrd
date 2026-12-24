@@ -5,7 +5,7 @@ The outside world measures 4.90 x 4.56 km (`WORLD` in `src/world/land.js`: x -26
 ## What is built
 | Region | Where | Built | Reached by |
 |---|---|---|---|
-| Küstenring | round the bay | 8.2 km closed ring road with four bridges and dams, signs, guard rails | Westbrücke, Nordbrücke, Südbrücke, Flughafendamm |
+| Küstenring | round the bay | 8.2 km closed four-lane ring road, on bridges where it crosses water, with signs and guard rails | Westbrücke, Nordbrücke, Südbrücke, Flughafendamm |
 | Westufer | x -2100..-520 | refinery, power station with two cooling towers, rail yard, container quay with three gantries; suburb Birkenfeld; 545 houses | Westbrücke, ring |
 | Kliffhöhe | north, z < -700 | wooded hills up to 224 m, serpentine, reservoir with dam that can be driven, observatory, cliffs, 25 villas | ring, Klippenauffahrt |
 | Varro Airport | x 900..2100 | runways, terminal with forecourt and car parks, tower, three hangars, six parked aircraft (scenery), motels | Flughafendamm |

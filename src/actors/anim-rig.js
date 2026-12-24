@@ -102,7 +102,7 @@ export function swivel(q,k,C,F,side,rate=.21){const x=C[0],y=C[1],z=C[2],cc=x*x+
 
 /** Working pose: global rotations D and joint positions P in model space. */
 export class Solver{
-  constructor(rig){this.soft=[0,0];this.kn=[0,0];this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6);this.pk=null;this.fl=[new Float32Array(228),new Float32Array(228)];this.fk=[NaN,NaN,NaN,NaN]}
+  constructor(rig){this.soft=[0,0];this.kn=[0,0];this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6);this.pk=null;this.fl=[new Float32Array(228),new Float32Array(228)];this.fk=[NaN,NaN,NaN,NaN];this.fq=.045}
   one(F,i){const p=PAR[i],D=this.D,P=this.P,o=this.rig.off;if(p<0)return;qmul(D,i*4,D,p*4,F,i*4);qrot(P,i*3,D,p*4,o[i*3],o[i*3+1],o[i*3+2]);P[i*3]+=P[p*3];P[i*3+1]+=P[p*3+1];P[i*3+2]+=P[p*3+2]}
   torso(F){const D=this.D,P=this.P;for(let k=0;k<4;k++)D[k]=F[k];P[0]=F[PB];P[1]=F[PB+1];P[2]=F[PB+2];for(let i=1;i<=4;i++)this.one(F,i)}
   neck(F){this.one(F,5);this.one(F,6)}
@@ -142,8 +142,8 @@ export class Solver{
       const a=M[o]=1-yy-zz,c=M[o+1]=xy+wz,e=M[o+2]=xz-wy,f=M[o+4]=xy-wz,g=M[o+5]=1-xx-zz,h=M[o+6]=yz+wx,k=M[o+8]=xz+wy,l=M[o+9]=yz-wx,m=M[o+10]=1-xx-yy;
       M[o+12]=P[j*3]-a*bx-f*by-k*bz;M[o+13]=P[j*3+1]-c*bx-g*by-l*bz;M[o+14]=P[j*3+2]-e*bx-h*by-m*bz}
     this.hand(M,11,this.rig.fing[0],gl,0,0);this.hand(M,34,this.rig.fing[1],gr,trig,1)}
-  /** fingers: the blend between open and closed hand is kept until the grip changes, only the wrist is applied every frame */
-  hand(M,w,K,g,trig,h){const A=this.fl[h],fk=this.fk;if(!(Math.abs(fk[h]-g)<.002)||fk[h+2]!==trig){fk[h]=g;fk[h+2]=trig;for(let n=0;n<19;n++){const t=n<4&&trig?g-trig:g,X=K[1],Y=t<0?K[0]:K[2],s=t<0?-t:t,u=1-s;for(let k=n*12,e=k+12;k<e;k++)A[k]=X[k]*u+Y[k]*s}}
+  /** fingers: the blend between open and closed hand is kept until the grip changes by more than fq (finer for the player), only the wrist is applied every frame */
+  hand(M,w,K,g,trig,h){const A=this.fl[h],fk=this.fk;if(!(Math.abs(fk[h]-g)<this.fq)||fk[h+2]!==trig){fk[h]=g;fk[h+2]=trig;for(let n=0;n<19;n++){const t=n<4&&trig?g-trig:g,X=K[1],Y=t<0?K[0]:K[2],s=t<0?-t:t,u=1-s;for(let k=n*12,e=k+12;k<e;k++)A[k]=X[k]*u+Y[k]*s}}
     const o=w*16,a=M[o],b=M[o+1],c=M[o+2],d=M[o+4],e=M[o+5],f=M[o+6],p=M[o+8],i=M[o+9],j=M[o+10],x=M[o+12],y=M[o+13],z=M[o+14];
     for(let k=0,v=o+16;k<228;k+=12,v+=16){let X=A[k],Y=A[k+1],Z=A[k+2];M[v]=a*X+d*Y+p*Z;M[v+1]=b*X+e*Y+i*Z;M[v+2]=c*X+f*Y+j*Z;X=A[k+3];Y=A[k+4];Z=A[k+5];M[v+4]=a*X+d*Y+p*Z;M[v+5]=b*X+e*Y+i*Z;M[v+6]=c*X+f*Y+j*Z;
       X=A[k+6];Y=A[k+7];Z=A[k+8];M[v+8]=a*X+d*Y+p*Z;M[v+9]=b*X+e*Y+i*Z;M[v+10]=c*X+f*Y+j*Z;X=A[k+9];Y=A[k+10];Z=A[k+11];M[v+12]=a*X+d*Y+p*Z+x;M[v+13]=b*X+e*Y+i*Z+y;M[v+14]=c*X+f*Y+j*Z+z}}

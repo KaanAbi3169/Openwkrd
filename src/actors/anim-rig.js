@@ -91,9 +91,13 @@ export const M_ALL=(1<<NJ)-1,M_UP=0b000000111111111111000,M_ARMS=0b0000001111111
 export function mix(o,a,b,t,mask=M_ALL){for(let j=0;j<NJ;j++)if(mask>>j&1)qlerp(o,j*4,a,j*4,b,j*4,t);else if(o!==a){o[j*4]=a[j*4];o[j*4+1]=a[j*4+1];o[j*4+2]=a[j*4+2];o[j*4+3]=a[j*4+3]}
   const leg=mask&1;for(let j=84;j<93;j++)o[j]=leg?a[j]+(b[j]-a[j])*t:a[j];o[GL]=mask&1024?a[GL]+(b[GL]-a[GL])*t:a[GL];o[GR]=mask&16384?a[GR]+(b[GR]-a[GR])*t:a[GR]}
 
+/** bend directions turn around the limb axis C, they do not jump: q[k..] is the last one shown, F the wanted one (changed in place), side the way round if both are opposite */
+export function swivel(q,k,C,F,side,rate=.21){const x=C[0],y=C[1],z=C[2],cc=x*x+y*y+z*z||1;let g=(F[0]*x+F[1]*y+F[2]*z)/cc,u=F[0]-x*g,v=F[1]-y*g,w=F[2]-z*g,m=1/(Math.sqrt(u*u+v*v+w*w)||1);u*=m;v*=m;w*=m;let a=q[k],b=q[k+1],c=q[k+2];g=(a*x+b*y+c*z)/cc;a-=x*g;b-=y*g;c-=z*g;m=Math.sqrt(a*a+b*b+c*c);
+  if(m>.15){a/=m;b/=m;c/=m;const d=a*u+b*v+c*w;if(d<1-rate*rate*.5){const l=1/Math.sqrt(cc),X=(y*c-z*b)*l,Y=(z*a-x*c)*l,Z=(x*b-y*a)*l,o=d<-.9?side:X*u+Y*v+Z*w<0?-1:1,n=rate*o,e=Math.sqrt(1-rate*rate);u=a*e+X*n;v=b*e+Y*n;w=c*e+Z*n}}q[k]=F[0]=u;q[k+1]=F[1]=v;q[k+2]=F[2]=w}
+
 /** Working pose: global rotations D and joint positions P in model space. */
 export class Solver{
-  constructor(rig){this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6)}
+  constructor(rig){this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6);this.pk=null}
   one(F,i){const p=PAR[i],D=this.D,P=this.P,o=this.rig.off;if(p<0)return;qmul(D,i*4,D,p*4,F,i*4);qrot(P,i*3,D,p*4,o[i*3],o[i*3+1],o[i*3+2]);P[i*3]+=P[p*3];P[i*3+1]+=P[p*3+1];P[i*3+2]+=P[p*3+2]}
   torso(F){const D=this.D,P=this.P;for(let k=0;k<4;k++)D[k]=F[k];P[0]=F[PB];P[1]=F[PB+1];P[2]=F[PB+2];for(let i=1;i<=4;i++)this.one(F,i)}
   neck(F){this.one(F,5);this.one(F,6)}
@@ -103,6 +107,7 @@ export class Solver{
       for(let k=0;k<4;k++)D[f*4+k]=F[f*4+k];const ax=P[u*3],ay=P[u*3+1],az=P[u*3+2],kx=P[l*3],ky=P[l*3+1],kz=P[l*3+2];
       const tx=F[q],ty=F[q+1],tz=F[q+2];const dx=tx-ax,dy=ty-ay,dz=tz-az,dd=dx*dx+dy*dy+dz*dz||1;const t=((kx-ax)*dx+(ky-ay)*dy+(kz-az)*dz)/dd;
       let px=kx-ax-dx*t,py=ky-ay-dy*t,pz=kz-az-dz*t;const pl=px*px+py*py+pz*pz;if(pl<.004){const w=1-pl/.004;qrot(T,28,D,0,0,0,.05*w);px+=T[28];py+=T[29];pz+=T[30]}
+      if(this.pk){SC[0]=dx;SC[1]=dy;SC[2]=dz;SF[0]=px;SF[1]=py;SF[2]=pz;swivel(this.pk,s*3,SC,SF,s?-1:1,.12);px=SF[0];py=SF[1];pz=SF[2]}
       this.limb(u,tx,ty,tz,px,py,pz,this.rig.leg)}}
   /** two-bone IK: joints i,i+1 reach for (tx,ty,tz); writes end position P[i+2] (clamped) */
   limb(i,tx,ty,tz,px,py,pz,L){const P=this.P,D=this.D,F=this.rig.F,a=L[0],b=L[1],l=i+1,e=i+2;const ax=P[i*3],ay=P[i*3+1],az=P[i*3+2];let dx=tx-ax,dy=ty-ay,dz=tz-az,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-4;dx/=d;dy/=d;dz/=d;d=clampN(d,Math.abs(a-b)+.02,(a+b)*.9985);
@@ -132,4 +137,4 @@ export class Solver{
     for(let n=0;n<19;n++){let t=n<4&&trig?g-trig:g;const A=t<0?K[1]:K[1],B=t<0?K[0]:K[2],s=t<0?-t:t,u=1-s,k=n*12,q=o+16+n*16;
       for(let r=0;r<4;r++){const p=k+r*3,vx=A[p]*u+B[p]*s,vy=A[p+1]*u+B[p+1]*s,vz=A[p+2]*u+B[p+2]*s,v=q+r*4;M[v]=a*vx+d*vy+h*vz;M[v+1]=b*vx+e*vy+i*vz;M[v+2]=c*vx+f*vy+j*vz;if(r===3){M[v]+=x;M[v+1]+=y;M[v+2]+=z}}}}
 }
-const SAVE=new Float32Array(12),LA=[9,10],RA=[13,14];
+const SC=[0,0,0],SF=[0,0,0],SAVE=new Float32Array(12),LA=[9,10],RA=[13,14];

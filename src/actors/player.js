@@ -16,7 +16,7 @@ export default function create(G){
   const homeAt=()=>({x:home.x+Math.sin(home.yaw)*2.4,z:home.z+Math.cos(home.yaw)*2.4,yaw:wrap(home.yaw+1.15)})   // look along the pavement, camera free of the facade
   ;
   const h0=homeAt();
-  const a=G.actors.spawn({kind:'player',faction:'player',look:G.state.d.look,x:h0.x,z:h0.z,yaw:h0.yaw,accel:24,turnK:12});
+  const a=G.actors.spawn({kind:'player',faction:'player',look:G.state.d.look,x:h0.x,z:h0.z,yaw:h0.yaw,accel:17,turnK:12});
   const V=new THREE.Vector3(),V2=new THREE.Vector3(),V3=new THREE.Vector3(),dirF=new THREE.Vector3(),probe={x:0,y:0,z:0},cand=[];
   const now=()=>G.time;
   let ctl=true,aimHold=0,buf=0,coyote=0,exhausted=false,strideAcc=0,enter=null,exitT=0,death=null,scan=0,stuckT=0,regenWait=0,lookKey='',rollT=0,walkAcc=0,driveAcc=0,lastV=null;
@@ -167,10 +167,11 @@ export default function create(G){
     let sp=0;if(mag>.08){sp=mag<.45?lerp(.9,WALK,mag/.45):lerp(WALK,JOG,(mag-.45)/.55);if(sprint)sp=lerp(SPRINT,SPRINT+.7,clamp(d.fitness||0));if(a.crouch)sp=Math.min(sp,CROUCH);if(a.aiming||a.lock)sp=Math.min(sp,a.crouch?1.5:a.lock?3:AIM);if(a.swimming)sp=I.is('sprint')&&!exhausted?SWIM_FAST:SWIM;if(exhausted&&!a.swimming)sp=Math.min(sp,JOG*.85);if(a.health<20)sp*=.85}
     if(G.interiors?.current&&sprint)sp=Math.min(sp,5.6);
     if(t<a.rollUntil){a.move(a.rollX,a.rollZ)}
-    else{ // sharp reversals bleed speed first so the body can plant and turn
-      if(sp>0&&!a.aiming&&!a.lock&&a.grounded){const dev=Math.abs(wrap(Math.atan2(wx,wz)-a.yaw));if(dev>1.9&&a.speed>4)sp*=.35;else if(dev>.9)sp*=lerp(1,.75,clamp((dev-.9)))}
-      a.move(wx*sp,wz*sp);a.accel=sprint?20:26;a.turnK=a.aiming||a.lock?18:sprint?9:12;
-      if(a.aiming)a.targetYaw=a.autoAim?Math.atan2(a.aimPoint.x-a.pos.x,a.aimPoint.z-a.pos.z):Math.atan2(a.aimPoint.x-a.pos.x,a.aimPoint.z-a.pos.z);else if(a.lock)a.targetYaw=Math.atan2(a.lock.pos.x-a.pos.x,a.lock.pos.z-a.pos.z);else a.targetYaw=sp>0?Math.atan2(wx,wz):null}
+    else{ // the body leads: the way goes where the hips point, so a sharp turn brakes, plants the foot and pushes off again
+      let mx=wx,mz=wz;const free=sp>0&&!a.aiming&&!a.lock&&a.grounded;if(free){const dev=wrap(Math.atan2(wx,wz)-a.yaw),q=Math.abs(dev),v=a.speed;
+        if(q>2&&v>2.4)sp=0;else if(v>2.4&&q>.35){const y=a.yaw+Math.sign(dev)*Math.min(q,.35+.5*clamp((5-v)/2.6));mx=Math.sin(y);mz=Math.cos(y);sp*=lerp(1,.55,clamp((q-.35)/1.4))}else if(q>.9)sp*=lerp(1,.45,clamp((q-.9)/1.6))}
+      a.move(mx*sp,mz*sp);a.accel=sprint?clamp(18-1.7*a.speed,7.5,17):a.aiming||a.lock?22:17;a.turnK=a.aiming||a.lock?18:sprint?10:12;
+      if(a.aiming)a.targetYaw=a.autoAim?Math.atan2(a.aimPoint.x-a.pos.x,a.aimPoint.z-a.pos.z):Math.atan2(a.aimPoint.x-a.pos.x,a.aimPoint.z-a.pos.z);else if(a.lock)a.targetYaw=Math.atan2(a.lock.pos.x-a.pos.x,a.lock.pos.z-a.pos.z);else a.targetYaw=mag>.08?Math.atan2(wx,wz):null}
     // jump / vault / climb / roll
     if(I.pressed('crouch')&&!a.busy&&!a.swimming){if(!a.crouch)a.crouch=true;else if(room(a.pos.x,a.pos.y+.4,a.pos.z,1.3))a.crouch=false}
     if(I.pressed('jump'))buf=t+.14;if(a.grounded)coyote=t+.1;

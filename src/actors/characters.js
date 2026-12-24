@@ -104,9 +104,10 @@ export default function create(G){
     fire(k){this.anim.fire(k)}
     flinch(dx,dz,k){this.anim.flinch(dx,dz,k)}
     hit(){this.flash=1;this.force=true}
-    /** impulse {x,y,z} in WORLD m/s */
-    ragdoll(i){const y=this.object.rotation.y,c=Math.cos(y),s=Math.sin(y),x=i?i.x||0:0,z=i?i.z||0:0;this.anim.ragdoll(x*c-z*s,i?i.y||0:0,x*s+z*c,(Math.random()-.5)*6);this.force=true}
-    getUp(o){return this.anim.getUp(o)}
+    /** impulse {x,y,z} in WORLD m/s; o: base velocity, h height of the hit (m above the feet), tone, legs, flat, dead */
+    ragdoll(i,o={}){this._root();this.anim.yaw=this.object.rotation.y;this.anim.ragdoll(o.base,i,o);this.force=true;return this.anim.rag}
+    _root(){const p=this.object.position,R=this.anim.R;R[0]=p.x;R[1]=p.y;R[2]=p.z;R[3]=this.object.scale.x}
+    getUp(o){this._root();this.anim.yaw=this.object.rotation.y;return this.anim.getUp(o)}
     get down(){return this.anim.down}
     setLOD(n){n=n|0;if(n===this.lod)return;this.lod=n;if(!this.dirty)this._geo();this.mesh.castShadow=n<2;if(this.gunMesh)this.gunMesh.castShadow=n<1}
     hold(name){if(name==='fists'||name==='none')name=null;if(name===this.gun)return;this.gun=name||null;if(name){const n=people.armed(this.look);if(n){this.look=norm(n);this._look()}}this.anim.gk=name?GUNS[name]||null:null;this.anim.gun=name;this._held()}
@@ -116,7 +117,7 @@ export default function create(G){
       if(!this.gunMesh){this.gunMesh=new THREE.Mesh(g,gmat);this.gunMesh.matrixAutoUpdate=false;this.gunMesh.castShadow=this.lod<1;this.object.add(this.gunMesh)}this.gunMesh.geometry=g;this.gunMesh.visible=true;this.heldDef=this.prop?PROPS[this.prop]:GUNS[n]||{g:[0,0],s:1};this.force=true}
     update(dt){tick++;if(this.dirty&&!this.pre)this._geo();const a=this.anim;this.acc+=dt;if(this.flash>0){this.flash=Math.max(0,this.flash-dt*5)}
       const step=this.lod===0?0:this.lod===1?1/31:.1;if(!this.force&&(this.acc+(step>.05?this.tickOff*.0:0)<step||!this.object.visible))return;const d=Math.min(this.acc,.25);this.acc=0;this.force=false;people.seen(this.headId);
-      a.update(d,this.object.rotation.y);const up=a.up&&!a.up.end&&a.up.prop||a.act&&a.act.prop||null;if(this.autoProp!==up){const was=this.autoProp;this.autoProp=up;if(up)this.setProp(up);else if(this.prop===was)this.setProp(null)}
+      this._root();a.update(d,this.object.rotation.y);const up=a.up&&!a.up.end&&a.up.prop||a.act&&a.act.prop||null;if(this.autoProp!==up){const was=this.autoProp;this.autoProp=up;if(up)this.setProp(up);else if(this.prop===was)this.setProp(null)}
       const M=this.M;a.write(M);const k=(TW*TH-1)*4;M[k]=this.flash;M[k+1]=this.wet;M[k+2]=this.outdoor;if(this.face&&this.lod===0)this.face.write(M,FACE*4,d,this.anim);this.pose.boneTexture.needsUpdate=true;
       const m=this.gunMesh;if(m&&m.visible){const h=this.heldDef,s=h.s||1;q4.fromArray(a.gq);v3.set(0,h.g[0]*s,h.g[1]*s).applyQuaternion(q4);m.matrix.compose(o3.fromArray(a.gp).sub(v3),q4,s3.setScalar(s));m.matrixWorldNeedsUpdate=true}
       if(this.proxies)for(const n in this.proxies)this._proxy(n)}
@@ -139,7 +140,7 @@ export default function create(G){
   const api={update(){if(!queue||queue.length)warm()},create:l=>new Model(l),randomLook,ITEMS,LOOKS,apply,remove,previewLook,ROOT,rigs,list,material:mat,people,
     /** all playable names */
     clips:()=>[...Object.keys(Rig.defs),...G.assets.rigs.m.animations.map(a=>a.name)],LOOPS,UPPER,
-    init(){for(const s of ['m','f'])for(const c of ['idle','Walk','Run','jump','fall','crouch','crouch_walk','drive','fall_back','fall_front','getup_back','getup_front','HitRecieve','Punch_Right','Punch_Left','cower','panic_arms','guard'])rigs[s].clip(c);
+    init(){for(const s of ['m','f'])for(const c of ['idle','walk_u','run_u','sprint_u','pant','jump','fall','crouch','crouch_walk','drive','fall_back','fall_front','getup_back','getup_front','HitRecieve','Punch_Right','Punch_Left','cower','panic_arms','guard'])rigs[s].clip(c);
       if(G.interiors)G.bus.on('interiorEnter',()=>{for(const m of list)m.outdoor=0});G.bus.on('interiorExit',()=>{for(const m of list)m.outdoor=1})}};
   return api;
 }

@@ -45,7 +45,8 @@ export function extendCity(city){
   for(const e of made){profile(e,Y(city.nodes[e.a]),Y(city.nodes[e.b]),e.o);addEdge(e)}
   /* junction surfaces */
   const L={},Q={};
-  for(const n of city.nodes){if(!n.arms||n.arms.length<2)continue;const P=[],W=[];
+  for(const n of city.nodes){if(!n.arms||!n.arms.length)continue;const P=[],W=[];
+    if(n.arms.length===1){const A=n.arms[0],e=A.e,f=e.a===n.id?-1:1;along(e,f<0?e.cut[0]:e.len-e.cut[1],Q);const dx=Q.dx*f,dz=Q.dz*f,R=A.h+1.4;n.corners=[];n.poly=[];for(let i=0;i<=8;i++){const a=i/8*Math.PI,c=Math.cos(a)*R,s=Math.sin(a)*R;n.poly.push([Q.x+dz*c+dx*s,Q.z-dx*c+dz*s])}n.poly=hullish(n.poly,n);addPoly(n.poly,n.y,{node:n.id,dirt:!!e.dirt,deck:false});continue}   // rounded end of a dead-end road
     for(const A of n.arms){const s=A.e.a===n.id?A.c:A.e.len-A.c;along(A.e,s,Q);const sg=A.e.a===n.id?1:-1,dx=Q.dx*sg,dz=Q.dz*sg,h=A.h,k=A.e.sw;   // direction away from the node; left border first (angles grow counter-clockwise seen from above)
       A.p=[[Q.x-dz*h,Q.z+dx*h],[Q.x+dz*h,Q.z-dx*h]];A.q=[[Q.x-dz*(h+k),Q.z+dx*(h+k)],[Q.x+dz*(h+k),Q.z-dx*(h+k)]];P.push(...A.p)}
     n.poly=hullish(P,n);const dirt=n.arms.every(a=>a.e.dirt),deck=n.arms.some(a=>a.e.deck[a.e.a===n.id?0:a.e.deck.length-1]);

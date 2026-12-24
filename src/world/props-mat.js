@@ -29,12 +29,14 @@ float gn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(0.,1.);r
       vAo=_ao.rgb*1.275*mix(vec3(.84,.86,.8),vec3(1.14,1.06,.92),rn);`);
     s.fragmentShader=(key==='veg2'?'#define VT 1.35':'#define VT 1.')+'\nvarying vec3 vAo;\n'+s.fragmentShader.replace('#include <map_fragment>',MAP+'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.8)*vAo*VT;').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')});
   // far trees: upright camera-facing cards. aRect = atlas rect, aBias = (width, height, brightness, -)
+  // the sample stays inside its atlas cell at every mip level, otherwise the neighbour shows as a thin line above the tree
+  const CARD='vec2 cPx=min(fwidth(vMapUv)*1.1+.0004,vR.zw*.3);vec2 cUv=clamp(vMapUv,vR.xy+cPx,vR.xy+vR.zw-cPx);'+MAP.replaceAll('vMapUv','cUv');
   const impM=(name,key)=>hook(new THREE.MeshLambertMaterial({map:tex(name),alphaTest:.35}),key,s=>{
-    s.vertexShader='attribute vec4 aRect;varying float vB;\n'+s.vertexShader.replace('#include <uv_vertex>','vMapUv=aRect.xy+vec2(uv.x,1.-uv.y)*aRect.zw;').replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>',`
+    s.vertexShader='attribute vec4 aRect;varying float vB;varying vec4 vR;\n'+s.vertexShader.replace('#include <uv_vertex>','vMapUv=aRect.xy+vec2(uv.x,1.-uv.y)*aRect.zw;vR=aRect;').replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>',`
       vec3 ip=instanceMatrix[3].xyz;vec2 dv=normalize(cameraPosition.xz-ip.xz);float iw=length(instanceMatrix[0].xyz),ih=instanceMatrix[1].y;vec3 wp=vec3(dv.y*position.x*iw,position.y*ih,-dv.x*position.x*iw);
       vec3 transformed=vec3(wp.x*instanceMatrix[0].x+wp.z*instanceMatrix[0].z,0.,wp.x*instanceMatrix[2].x+wp.z*instanceMatrix[2].z)/(iw*iw);transformed.y=position.y;
       float rn=fract(sin(ip.x*12.9+ip.z*78.2)*43758.5);vB=mix(.84,1.12,rn);`);
-    s.fragmentShader=(key==='imp2'?'#define VT 1.35':'#define VT 1.')+'\nvarying float vB;\n'+s.fragmentShader.replace('#include <map_fragment>',MAP+'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.8)*vB*VT;')});
+    s.fragmentShader=(key==='imp2'?'#define VT 1.35':'#define VT 1.')+'\nvarying float vB;varying vec4 vR;\n'+s.fragmentShader.replace('#include <map_fragment>',CARD+'diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.8)*vB*VT;')});
   // atlas quads. aRect as above, aGlow: night glow (0 = none; <0 = LED flicker)
   const quad=(name,key)=>hook(new THREE.MeshLambertMaterial({map:tex(name),transparent:true,alphaTest:.06,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),key,s=>{
     s.vertexShader='attribute vec4 aRect;attribute float aGlow;varying float vG;varying vec2 vQ;\n'+s.vertexShader.replace('#include <uv_vertex>','vMapUv=aRect.xy+vec2(uv.x,1.-uv.y)*aRect.zw;vG=aGlow;vQ=uv;');

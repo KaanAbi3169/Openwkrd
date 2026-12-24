@@ -1,7 +1,7 @@
 // Local reflection probe: the street around the player is drawn into a small cube map, one face per frame, so paint and glass mirror the real surroundings.
 // Two cubes take turns and are cross-faded, which hides the change. People and vehicles are left out: they would smear, and vehicles read this very texture.
 import * as THREE from 'three';
-const KEEP=new Set(['sky','skyline','terrain','water','props','buildings','bridgeLights']);
+const KEEP=new Set(['sky','skyline','terrain','water','props','buildings','bridgeLights','world']);
 /** GLSL: vec3 streetEnv(world direction, world position, lod). Needs samplerCube uLocA,uLocB; vec3 uLocPA,uLocPB; float uLocMix */
 export const PROBE_GLSL=/*glsl*/`
 uniform samplerCube uLocA;uniform samplerCube uLocB;uniform vec3 uLocPA;uniform vec3 uLocPB;uniform float uLocMix;uniform float uLocOn;

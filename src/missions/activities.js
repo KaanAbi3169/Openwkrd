@@ -4,7 +4,7 @@
 // Events: activityStart {id} activityEnd {id,ok,pay} collectible {n} stuntJump {i,dist,first} raceEnd {route,rank,time}
 import {kit} from './heist-kit.js';
 import taxi from './act-taxi.js';import race from './act-race.js';import cars from './act-cartheft.js';import bounty from './act-bounty.js';import turf from './act-turf.js';
-import stunt from './act-stunt.js';import collect from './act-collect.js';import atm from './act-atm.js';import events from './act-events.js';import gym from './act-gym.js';
+import stunt from './act-stunt.js';import collect from './act-collect.js';import atm from './act-atm.js';import events from './act-events.js';import gym from './act-gym.js';import view from './act-view.js';
 export default function create(G){
  const K=kit(G),A={active:null,K,starters:{}};let job=null;
  A.pathLen=(a,b)=>{const p=G.city.path(a.x,a.z,b.x,b.z);let l=0;for(let i=1;i<p.length;i++)l+=Math.hypot(p[i].x-p[i-1].x,p[i].z-p[i-1].z);return l};
@@ -25,7 +25,7 @@ export default function create(G){
  A.offer=(id,fn,info)=>{A.starters[id]=fn;if(info)A.list.push({id,...info})};
  A.list=[];const parts=[];A.parts=parts;
  A.init=()=>{A.list.push({id:'abort',name:'Nebenjob abbrechen',desc:'Schicht oder Rennen sofort beenden',icon:'x',anywhere:true});A.starters.abort=()=>false;
-  for(const [n,f] of Object.entries({taxi,race,cars,bounty,turf,stunt,collect,atm,events,gym})){try{const m=f(G,A,K)||{};A[n]=m;parts.push([n,m])}catch(e){console.error('[activity '+n+']',e)}}};
+  for(const [n,f] of Object.entries({taxi,race,cars,bounty,turf,stunt,collect,atm,events,gym,view})){try{const m=f(G,A,K)||{};A[n]=m;parts.push([n,m])}catch(e){console.error('[activity '+n+']',e)}}};
  const st=A.start;A.start=(id,o)=>id==='abort'?(A.abort(),true):st(id,o);
  A.onStart=()=>{if(job)job.end(false,{title:null});for(const [,m] of parts)m.onStart?.()};
  const bad={};

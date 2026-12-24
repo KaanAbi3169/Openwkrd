@@ -1,7 +1,7 @@
 // Plants, lamps, traffic lights and small things of the streamed tiles. The same prop types and instance buffers as in the old city (props.js):
 // `coarse` = everything that is seen from afar, `fine` = grass, ferns and flowers right around the camera. Deterministic: position decides.
 import {TX,TZ,OX,OZ,SEA,waterLevel,vn} from './land.js';
-import {clearance,latticeHeight,along} from './ground.js';
+import {clearance,latticeHeight,along} from './ground.js';import {RAMPS,VIEWS} from './regions/play.js';
 import {key,tileOf} from './tile-ground.js';
 import {zoneAt,woods,FIELDS,fieldAt} from './cover.js';
 import {HEADS} from './props-geo.js';
@@ -24,6 +24,8 @@ export function createPlants(G,index){
       for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const dx=t.x0+i*2+1-x,dz=t.z0+j*2+1-z;if(Math.abs(dx*c-dz*s)<=hx+.7&&Math.abs(dx*s+dz*c)<=hz+.7&&a[j*RI+i]!==1)a[j*RI+i]=v}};
     for(let di=-1;di<2;di++)for(let dj=-1;dj<2;dj++){const q=index.get(key(t.i+di,t.j+dj));if(q)for(const b of q.houses){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),L=b.set||0;rect(b.x+s*(L-10)/2,b.z+c*(L-10)/2,b.w/2+7,b.d/2+(L+10)/2,b.yaw,2);rect(b.x,b.z,b.w/2+.8,b.d/2+.8,b.yaw,1)}
       for(const m of marks.get(key(t.i+di,t.j+dj))||[])for(const f of footprint(m))rect(f.x,f.z,f.hx,f.hz,f.yaw||0,1)}
+    for(const[x,z,yaw]of RAMPS)if(Math.abs(x-t.x0-TX/2)<TX&&Math.abs(z-t.z0-TZ/2)<TZ)rect(x+Math.sin(yaw)*7,z+Math.cos(yaw)*7,3.4,43,yaw,1);
+    for(const v of VIEWS)if(v.clear&&Math.abs(v.x-t.x0-TX/2)<TX+v.clear&&Math.abs(v.z-t.z0-TZ/2)<TZ+v.clear){const y=Math.atan2(v.at[0]-v.x,v.at[1]-v.z);for(let d=0;d<v.clear;d+=16)rect(v.x+Math.sin(y)*d,v.z+Math.cos(y)*d,9+d*.32,9,y,2)}   // open view: no trees
     return a}
   let marks=new Map();
   const cell=(t,x,z)=>{const i=Math.floor((x-t.x0)/2),j=Math.floor((z-t.z0)/2);return i<0||j<0||i>=RI||j>=RJ?3:t.occ[j*RI+i]};

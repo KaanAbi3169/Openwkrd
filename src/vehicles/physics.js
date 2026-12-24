@@ -30,7 +30,7 @@ export function createPhysics(G,hooks){
     let px=0,pz=0,n=0;for(let i=0;i<4;i++){const u=i&1?1:-1,w=i&2?1:-1;let x=ax+u*a.hx*ac+w*a.hz*as,z=az-u*a.hx*as+w*a.hz*ac,ex=x-bx,ez=z-bz;if(Math.abs(ex*bc-ez*bs)<b.hx+.06&&Math.abs(ex*bs+ez*bc)<b.hz+.06){px+=x;pz+=z;n++}x=bx+u*b.hx*bc+w*b.hz*bs;z=bz-u*b.hx*bs+w*b.hz*bc;ex=x-ax;ez=z-az;if(Math.abs(ex*ac-ez*as)<a.hx+.06&&Math.abs(ex*as+ez*ac)<a.hz+.06){px+=x;pz+=z;n++}}
     if(n){K.px=px/n;K.pz=pz/n}else{K.px=(ax+bx)/2;K.pz=(az+bz)/2}K.d=best;return true}
   function pair(a,b){const dx=a.pos.x-b.pos.x,dz=a.pos.z-b.pos.z,R=a.rad+b.rad;if(dx*dx+dz*dz>R*R)return;if(a.pos.y>b.pos.y+b.height*.85||b.pos.y>a.pos.y+a.height*.85)return;if(!sat(a,b))return;const {nx,nz,px,pz,d}=K,ma=a.mass,mb=b.mass,T=ma+mb,sa=mb/T,sb=ma/T,pd=Math.max(0,d-.01);
-    if(a.M.crush&&!b.M.crush&&mb<3500&&Math.abs(a.speed)>3){a.pos.y=Math.max(a.pos.y,b.pos.y+.35);a.vel.y=Math.max(a.vel.y,2.6);b.damage(260*G.dt*4,{type:'crash',by:a.driver,pos:{x:px,y:b.pos.y+b.height*.8,z:pz}});b.sleep=0;return}
+    if(a.M.crush&&!b.M.crush&&mb<3500&&Math.abs(a.speed)>3){a.pos.y=Math.max(a.pos.y,b.pos.y+.35);a.vel.y=Math.max(a.vel.y,2.6);b.damage(260*G.dt*4,{type:'crash',by:a.driver,pos:{x:px,y:b.pos.y+b.height*.8,z:pz}});b.sleep=0;if(!(b.squashT>G.time)){b.squashT=G.time+.22;hooks.roof(b,3.2)}return}
     a.pos.x+=nx*pd*sa;a.pos.z+=nz*pd*sa;b.pos.x-=nx*pd*sb;b.pos.z-=nz*pd*sb;
     const ra=pz-a.pos.z,rb=pz-b.pos.z,qa=px-a.pos.x,qb=px-b.pos.x,wa=a.kinematic?0:a.w0,wb=b.kinematic?0:b.w0,vx=a.vel.x+ra*wa-b.vel.x-rb*wb,vz=a.vel.z-qa*wa-b.vel.z+qb*wb,vn=vx*nx+vz*nz;if(vn>=0)return;
     const la=ra*nx-qa*nz,lb=rb*nx-qb*nz,j=-1.2*vn/(1/ma+1/mb+la*la/(a.I*ma)+lb*lb/(b.I*mb)),tx=-nz,tz=nx,vt=vx*tx+vz*tz,jt=-clamp(vt*ma*mb/T,-.3*j,.3*j);const ja=j/ma,jb=j/mb;
@@ -38,18 +38,18 @@ export function createPhysics(G,hooks){
     for(const [v,q,l,s] of [[a,ja,la,1],[b,jb,lb,-1]]){v.sleep=0;if(v.kinematic&&q>1.2){v.pos.x+=s*nx*Math.min(.45,q*.07);v.pos.z+=s*nz*Math.min(.45,q*.07);v.yaw+=clamp(s*l*q/v.I*.05,-.2,.2)}}
     const px0=px,pz0=pz,nx0=nx,nz0=nz;if(ja>.4)hooks.impact(a,ja,px0,pz0,nx0,nz0,b,null);if(jb>.4)hooks.impact(b,jb,px0,pz0,-nx0,-nz0,a,null)}
   /* ---- cars and bikes ---- */
-  function car(v,dt){const M=v.M,P=v.P,c=v.controls,p=v.pos,bike=M.kind==='bike',s=Math.sin(v.yaw),k=Math.cos(v.yaw);let vf=v.vel.x*s+v.vel.z*k,vl=v.vel.x*k-v.vel.z*s;const L=v.m.wz1-v.m.wz0,a=v.m.wz1,b=-v.m.wz0,av=Math.abs(vf);
+  function car(v,dt){const M=v.M,P=v.P,H=v.hurt,c=v.controls,p=v.pos,bike=M.kind==='bike',s=Math.sin(v.yaw),k=Math.cos(v.yaw);let vf=v.vel.x*s+v.vel.z*k,vl=v.vel.x*k-v.vel.z*s;const L=v.m.wz1-v.m.wz0,a=v.m.wz1,b=-v.m.wz0,av=Math.abs(vf);
     const on=v.engineOn&&!v.wrecked&&!v.flipped;let thr=on?clamp(+c.throttle||0,-1,1):0,br=clamp(+c.brake||0),hb=c.handbrake?1:0;if(v.wrecked){br=.6;hb=1}else if(!v.driver&&!v.remote){thr=0;hb=1}
     let rev=0;if(thr<0){if(vf>.6){br=Math.max(br,-thr);thr=0}else{rev=-thr;thr=0}}else if(br>0&&vf<.6&&!hb&&thr<=0&&on&&!v.noReverse){rev=br;br=0}else if(thr>0&&vf<-.6){br=thr;thr=0}
-    const sg=vf<0?-1:1,flat=(v.tyres[0]+v.tyres[1])*.25+(v.tyres[2]+v.tyres[3])*.25,mu=P.mu*v.gripS*(.55+.45*flat),load=1+P.df*vf*vf*100;
+    const sg=vf<0?-1:1,flat=(v.tyres[0]+v.tyres[1])*.25+(v.tyres[2]+v.tyres[3])*.25,mu=P.mu*H.mu*v.gripS*(.55+.45*flat),load=1+P.df*vf*vf*100;
     // steering: speed dependent lock, smoothed, with counter-steer help while sliding
-    const lim=Math.min(M.steer*(P.lock||1),Math.atan(L*mu*g*1.18/Math.max(vf*vf,1))+.045),st=clamp(+c.steer||0,-1,1),rate=(Math.abs(st)<Math.abs(v.steerS)||st*v.steerS<0)?9:5.5;v.steerS+=clamp(st-v.steerS,-rate*dt,rate*dt);
-    const beta=av>4?Math.atan2(vl,av):0;let de=-v.steerS*lim+(av>5&&vf>0?clamp(beta*.62-v.w0*.035,-.45,.45)*(Math.abs(beta)>.07?1:Math.abs(beta)/.07):0);de+=(v.tyres[0]-v.tyres[1])*.03;de=clamp(de,-.75,.75);v.steerA=de;
+    const lim=Math.min(M.steer*(P.lock||1)*H.lock,Math.atan(L*mu*g*1.18/Math.max(vf*vf,1))+.045),st=clamp(+c.steer||0,-1,1),rate=(Math.abs(st)<Math.abs(v.steerS)||st*v.steerS<0)?9:5.5;v.steerS+=clamp(st-v.steerS,-rate*dt,rate*dt);
+    const beta=av>4?Math.atan2(vl,av):0;let de=-v.steerS*lim+(av>5&&vf>0?clamp(beta*.62-v.w0*.035,-.45,.45)*(Math.abs(beta)>.07?1:Math.abs(beta)/.07):0);de+=(v.tyres[0]-v.tyres[1])*.03+(av>2?H.pull:0);de=clamp(de,-.75,.75);v.steerA=de;
     let ax=0,ay=0;
     if(v.grounded){const cut=gearbox(v,P,dt,thr),nit=v.nitroActive?1:0,N0=1-clamp(v.ax/g*M.cg/L,-.35,.35),Wf=.5*N0,Wr=1-Wf,cap=mu*g*load;
-      let drive=0;if(thr>0)drive=thr*Math.min(P.a0*(nit?1.35:1),P.p*(1+nit*.75)/Math.max(av,1))*(cut<1?cut:1)+nit*2.4;if(rev>0)drive=-rev*Math.min(P.a0*.62,vf<-11?0:9);if(vf>P.v*(nit?1.16:1.04)+1)drive=Math.min(drive,0);
+      let drive=0;if(thr>0)drive=thr*Math.min(P.a0*(nit?1.35:1)*(.4+.6*H.p),P.p*H.p*(1+nit*.75)/Math.max(av,1))*(cut<1?cut:1)+nit*2.4;if(rev>0)drive=-rev*Math.min(P.a0*.62,vf<-11?0:9);if(vf>P.v*H.v*(nit?1.16:1.04)+1)drive=Math.min(drive,0);
       const dr=M.drive==='awd'?1:M.drive==='rwd'?Wr:Wf,tl=cap*dr*(bike?1.75:1.12);v.wheelspin=clamp((Math.abs(drive)-tl*.92)/tl,0,1);drive=clamp(drive,-tl,tl);
-      const bk=br*Math.min(P.brake*g*v.gripS*load,cap*1.06),hbk=hb*cap*Wr*.85;let stop=(bk+hbk)*dt;
+      const bk=br*Math.min(P.brake*H.br*g*v.gripS*load,cap*1.06),hbk=hb*cap*Wr*.85;let stop=(bk+hbk)*dt;
       // tyres
       const cf=Math.max(av,2.2),af=Math.atan2(vl+v.w0*a,cf)-de*sg,ar=Math.atan2(vl-v.w0*b,cf),rwdUse=M.drive==='fwd'?0:Math.abs(drive)/(cap*(M.drive==='awd'?1:Wr)+.01),fUse=M.drive==='rwd'?0:Math.abs(drive)/(cap*(M.drive==='awd'?1:Wf)+.01),bu=bk/(cap+.01);
       const fz=Math.sqrt(Math.max(.2,1-Math.min(1,fUse*fUse*.5+bu*bu*.55))),rz=Math.sqrt(Math.max(.22,1-Math.min(1,rwdUse*rwdUse*.62+bu*bu*.5)))*(hb&&av>3?.42:1);
@@ -74,7 +74,7 @@ export function createPhysics(G,hooks){
     v.yo=damp(v.yo,0,14,dt);v.heaveV+=(-v.heave*170*st-v.heaveV*13)*dt;v.heave=clamp(v.heave+v.heaveV*dt,-.12,.1);const soft=(v.M.cg/.5)/st;
     if(bike){const lean=clamp(-Math.atan2(v.ay,g)*1.05,-.85,.85),stand=!v.driver&&Math.abs(v.speed)<.5?-.095:0;v.standA=damp(v.standA||0,v.driver||Math.abs(v.speed)>.5?1:0,8,dt);v.br=damp(v.br,v.wreckT||v.fallen?1.35:Math.abs(v.speed)<1?stand:lean,7,dt);v.bp=damp(v.bp,clamp(v.ax*.012,-.07,.1),9,dt)}else{// heavy body on soft springs: it dives, squats, leans and swings back once
       const h=Math.min(dt,.033),W=74*st,Z=6.6*Math.sqrt(st);v.bpV=(v.bpV||0)+((clamp(v.ax*.0082*soft,-.1,.085)-v.bp)*W-(v.bpV||0)*Z)*h;v.brV=(v.brV||0)+((clamp(v.ay*.0095*soft,-.13,.13)-v.br)*W-(v.brV||0)*Z)*h;v.bp=clamp(v.bp+v.bpV*h,-.12,.1);v.br=clamp(v.br+v.brV*h,-.155,.155)}
-    if(v.tipV||v.tip){const at=Math.abs(v.tip),lim=.95;if(at<lim)v.tipV-=Math.sign(v.tip)*8*(1-at/lim)*dt;else v.tipV+=Math.sign(v.tip)*7*Math.sin(Math.min(at,Math.PI-.05))*dt;v.tip+=v.tipV*dt;if(Math.abs(v.tip)>=Math.PI-.06){v.tip=Math.sign(v.tip)*(Math.PI-.06);v.tipV*=-.2;if(Math.abs(v.tipV)<.3)v.tipV=0}if(at<.02&&Math.abs(v.tipV)<.25){v.tip=0;v.tipV=0}v.flipped=at>lim;
+    if(v.tipV||v.tip){const at=Math.abs(v.tip),lim=.95;if(at<lim)v.tipV-=Math.sign(v.tip)*8*(1-at/lim)*dt;else v.tipV+=Math.sign(v.tip)*7*Math.sin(Math.min(at,Math.PI-.05))*dt;v.tip+=v.tipV*dt;if(at<1.35&&Math.abs(v.tip)>=1.35)hooks.side(v,Math.sign(v.tip),Math.abs(v.tipV));if(Math.abs(v.tip)>=Math.PI-.06){if(Math.abs(v.tipV)>1)hooks.roof(v,Math.abs(v.tipV));v.tip=Math.sign(v.tip)*(Math.PI-.06);v.tipV*=-.2;if(Math.abs(v.tipV)<.3)v.tipV=0}if(at<.02&&Math.abs(v.tipV)<.25){v.tip=0;v.tipV=0}v.flipped=at>lim;
       if(v.flipped){v.flipT+=dt;const q=1-dt*1.6;if(v.grounded){v.vel.x*=q;v.vel.z*=q;v.w0*=1-dt}if(v.flipT>2.2&&!v.wrecked&&v.driver){v.tipV=-Math.sign(v.tip)*3.4;v.tip-=Math.sign(v.tip)*dt*3.4;if(Math.abs(v.tip)<1.05){v.tipV=0;v.tip*=.98;v.tip=Math.sign(v.tip)*.9;v.flipT=0}}}else v.flipT=0}}
   /* ---- boat ---- */
   function boat(v,dt){const c=v.controls,p=v.pos,P=v.P,s=Math.sin(v.yaw),k=Math.cos(v.yaw);let vf=v.vel.x*s+v.vel.z*k,vl=v.vel.x*k-v.vel.z*s;const wy=water(p.x,p.z),bed=baseHeight(p.x,p.z),afloat=bed<wy-.35||v.pos.x>2500;const on=v.engineOn&&!v.wrecked&&(v.driver||v.remote);let thr=on?clamp((+c.throttle||0)-(c.brake||0)*(vf>1?1.2:.45),-1,1):0;

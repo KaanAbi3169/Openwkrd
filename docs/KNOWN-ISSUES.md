@@ -15,5 +15,7 @@
 - Edges at the lower quality tiers: thin window frames, railings and leaves shimmer while the camera moves (0.19 to 1.87 % of all pixels per frame at tier 1, measured with `qa/flicker.mjs`). FXAA alone does not hide them; not fixed.
 - Balconies in the Neonmeile look like pale boxes. Shop windows farther than 15 to 30 m away (by quality level) are still flat pictures.
 - The map is small compared with large open-world games. Enlarging it is the next big stage and not started.
-- Wagon: a few red slivers at the top front corner of the open door; its cabin is very dark.
+- Wagon: a few red slivers at the top front corner of the open door; its cabin is very dark. (Not rechecked since the cabin shell was moved inwards.)
 - The camera can end up inside a dumpster or behind a parked car when the player stands next to one.
+- `test-gangs`, check "armed stranger is warned": failed once in a full run on an overloaded machine, passed four times alone. Probably depends on where the gang member happens to walk; not proven.
+- Vehicle damage: rear doors, bike and boat parts do not come off, see `DAMAGE-SYSTEM.md`.

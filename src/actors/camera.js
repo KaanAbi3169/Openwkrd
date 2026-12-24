@@ -13,7 +13,7 @@ export default function create(G){
   const bP=new THREE.Vector3(),bQ=new THREE.Quaternion();
   const cut={on:false,t:0,dur:0,p0:new THREE.Vector3(),l0:new THREE.Vector3(),p1:new THREE.Vector3(),l1:new THREE.Vector3(),f0:60,f1:60,ease:EASE.inout,done:null};
   // thin poles, signs and bins must not make the camera jump
-  const solid=b=>!(b.hx<.35&&b.hz<.35)&&b.tag!=='nocam'&&b.tag!=='glass'&&b.y1-b.y0>.5&&b.y1>tallY;let tallY=-1e9;   // tallY: only things that reach above this height count
+  const solid=b=>!(b.hx<.35&&b.hz<.35)&&b.tag!=='nocam'&&b.tag!=='glass'&&(b.y1-b.y0>.5||b.tag==='interior'&&b.y0>piv.y)&&b.y1>tallY;let tallY=-1e9;   // flat things do not count, except the ceiling of a room; tallY: only things that reach above this height count
   const ray=(o,dx,dy,dz,max)=>{const r=G.collision.raycast(o.x,o.y,o.z,dx,dy,dz,max,solid);let d=r?r.t:max;if(nCar)d=carRay(o,dx,dy,dz,d);return d};
   // Vehicles are not part of the static world. Those that stand near the figure are collected once per frame as two boxes: body up to the windows, cabin up to the roof.
   const CARS=[];let nCar=0;
@@ -63,7 +63,10 @@ export default function create(G){
     const d=Math.min(occl,free+.05,dist);
     pos.set(want.x+dx*d,want.y+dy*d,want.z+dz*d);
     let lift=0;if(over){let need=0;for(const k of LEADS)if(inside(pos.x+mvx*k,pos.y+need,pos.z+mvz*k,.08)&&(k||ready))need=Math.max(need,Math.min(1.6,top+.16-pos.y));if(ready){const w=need>hop?9:4,h=Math.min(dt,.034);hopV+=((need-hop)*w*w-2*w*hopV)*h;hop=Math.max(0,hop+hopV*h)}else{hop=need;hopV=0}
-      if(inside(pos.x,pos.y+hop,pos.z,.04))hop=top+.06-pos.y;if(hop>.004){pos.y+=hop;lift=hop}}else hop=0;
+      if(inside(pos.x,pos.y+hop,pos.z,.04))hop=top+.06-pos.y;
+      if(hop>.004&&G.interiors?.current){ // no room above the shelf: stay below the ceiling and come closer instead
+        const m=Math.max(0,ray(pos,0,1,0,hop+.22)-.22);if(m<hop){hop=m;hopV=0;if(inside(pos.x,pos.y+hop,pos.z,.04)){const ex=pos.x-piv.x,ey=pos.y+hop-piv.y,ez=pos.z-piv.z,l=Math.hypot(ex,ey,ez)||1,k=Math.max(.15,ray(piv,ex/l,ey/l,ez/l,l)-.2)/l;if(k<1)pos.set(piv.x+ex*k,piv.y+ey*k-hop,piv.z+ez*k)}}}
+      if(hop>.004){pos.y+=hop;lift=hop}}else hop=0;
     const g=under(pos)+.28;if(pos.y<g){lift+=g-pos.y;pos.y=g}
     if(pos.x<2900){const w=(G.terrain?.waterHeight?.(pos.x,pos.z)??G.city.SEA)+.3;if(pos.y<w){lift+=w-pos.y;pos.y=w}}
     cam.position.copy(pos);cam.rotation.set(-p-rise*.8-Math.atan2(lift*.6,Math.max(1,d)),wrap(y+Math.PI),0);

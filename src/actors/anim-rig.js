@@ -13,8 +13,8 @@ export function qmul(o,k,a,i,b,j){const ax=a[i],ay=a[i+1],az=a[i+2],aw=a[i+3],bx
 export function qmulc(o,k,a,i,b,j){const ax=-a[i],ay=-a[i+1],az=-a[i+2],aw=a[i+3],bx=b[j],by=b[j+1],bz=b[j+2],bw=b[j+3];o[k]=ax*bw+aw*bx+ay*bz-az*by;o[k+1]=ay*bw+aw*by+az*bx-ax*bz;o[k+2]=az*bw+aw*bz+ax*by-ay*bx;o[k+3]=aw*bw-ax*bx-ay*by-az*bz} // conj(a)*b
 export function qlerp(o,k,a,i,b,j,t){const s=a[i]*b[j]+a[i+1]*b[j+1]+a[i+2]*b[j+2]+a[i+3]*b[j+3]<0?-t:t,u=1-t;let x=a[i]*u+b[j]*s,y=a[i+1]*u+b[j+1]*s,z=a[i+2]*u+b[j+2]*s,w=a[i+3]*u+b[j+3]*s;const l=1/Math.sqrt(x*x+y*y+z*z+w*w||1);o[k]=x*l;o[k+1]=y*l;o[k+2]=z*l;o[k+3]=w*l}
 export function qrot(o,k,q,i,x,y,z){const a=q[i],b=q[i+1],c=q[i+2],w=q[i+3],tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x);o[k]=x+w*tx+b*tz-c*ty;o[k+1]=y+w*ty+c*tx-a*tz;o[k+2]=z+w*tz+a*ty-b*tx}
-export function qeuler(o,k,rx,ry,rz){ // Ry*Rx*Rz
-  const cx=Math.cos(rx/2),sx=Math.sin(rx/2),cy=Math.cos(ry/2),sy=Math.sin(ry/2),cz=Math.cos(rz/2),sz=Math.sin(rz/2);
+export function qeuler(o,k,rx,ry,rz){ // Ry*Rx*Rz. Most calls are small corrections: series instead of sin and cos (error below 1e-7 up to .5)
+  let cx,sx,cy,sy,cz,sz,a=rx*.5,b=ry*.5,c=rz*.5,q=a*a;if(q<.25){sx=a*(1-q*(1/6-q*(1/120-q/5040)));cx=1-q*(.5-q*(1/24-q*(1/720-q/40320)))}else{sx=Math.sin(a);cx=Math.cos(a)}q=b*b;if(q<.25){sy=b*(1-q*(1/6-q*(1/120-q/5040)));cy=1-q*(.5-q*(1/24-q*(1/720-q/40320)))}else{sy=Math.sin(b);cy=Math.cos(b)}q=c*c;if(q<.25){sz=c*(1-q*(1/6-q*(1/120-q/5040)));cz=1-q*(.5-q*(1/24-q*(1/720-q/40320)))}else{sz=Math.sin(c);cz=Math.cos(c)}
   o[k]=sx*cy*cz+cx*sy*sz;o[k+1]=cx*sy*cz-sx*cy*sz;o[k+2]=cx*cy*sz-sx*sy*cz;o[k+3]=cx*cy*cz+sx*sy*sz}
 /** rotation taking basis A=(dir,pole) to world; used as frame(new)*conj(frame(bind)) */
 export function qframe(o,k,dx,dy,dz,px,py,pz){let l=1/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1);dx*=l;dy*=l;dz*=l;let d=dx*px+dy*py+dz*pz;px-=dx*d;py-=dy*d;pz-=dz*d;l=Math.sqrt(px*px+py*py+pz*pz);
@@ -73,7 +73,7 @@ export class Rig{
     this.fing=[[id,rel[0],mir(fist[1])],[id,mir(rel[0]),fist[1]]].map((x,h)=>x.map(q=>fitH(q,h)));
   }
   /** Clip frames: {n,fps,dur,data}. src = raw clip name or authored def (anim-poses.js) */
-  clip(name){let c=this.clips[name];if(c!==undefined)return c;const def=Rig.defs[name];c=null;if(def)c=def(this);else{const raw=this.gltf.animations.find(a=>a.name===name);if(raw)c=this._bake(raw)}
+  clip(name){let c=this.clips[name];if(c!==undefined)return c;const def=Rig.defs[name];c=null;if(def)c=def(this);else if(name.endsWith('_r')&&Rig.defs[name.slice(0,-2)])c=mirror(this.clip(name.slice(0,-2)));else{const raw=this.gltf.animations.find(a=>a.name===name);if(raw)c=this._bake(raw)}
     if(c)c.name=name;return this.clips[name]=c}
   _bake(raw){const fps=24,n=Math.max(2,Math.round(raw.duration*fps)+1),d=new Float32Array(n*FS),A=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),s=new THREE.Vector3(),D=new Float32Array(NJ*4),v=new THREE.Vector3(),h=/^(Walk|Run|Idle)/.test(raw.name)?.085:0,near=h?[0,0,-Math.sin(h),Math.cos(h),0,0,Math.sin(h),Math.cos(h)]:null; // everyday clips were made for broad shoulders: arms closer to the body
    
@@ -85,15 +85,24 @@ export class Rig{
 }
 Rig.defs={};
 /** interpolated sample of clip c at time t into frame o */
+/** the same movement for the other side: left and right swapped, mirrored about the middle of the body */
+function mirror(c){const d=new Float32Array(c.data.length),sw=[...Array(21).keys()];for(let i=7;i<11;i++){sw[i]=i+4;sw[i+4]=i}for(let i=15;i<18;i++){sw[i]=i+3;sw[i+3]=i}
+  for(let f=0;f<c.n;f++){const o=f*FS,a=c.data;for(let j=0;j<21;j++){const k=o+sw[j]*4,q=o+j*4;d[q]=a[k];d[q+1]=-a[k+1];d[q+2]=-a[k+2];d[q+3]=a[k+3]}for(const [p,q] of [[PB,PB],[PL,PR],[PR,PL]]){d[o+p]=-a[o+q];d[o+p+1]=a[o+q+1];d[o+p+2]=a[o+q+2]}d[o+GL]=a[o+GR];d[o+GR]=a[o+GL]}
+  return{...c,data:d}}
 export function sample(o,c,t,loop){let f=t/c.dur*(c.n-1);if(loop){f%=c.n-1;if(f<0)f+=c.n-1}else f=clampN(f,0,c.n-1);let i=f|0;if(i>=c.n-1)i=c.n-2;const a=f-i,A=i*FS,B=A+FS,d=c.data;for(let j=0;j<84;j+=4)qlerp(o,j,d,A+j,d,B+j,a);for(let j=84;j<FS;j++)o[j]=d[A+j]+(d[B+j]-d[A+j])*a}
 /** o = mix(a,b,t) for joints whose mask bit is set */
 export const M_ALL=(1<<NJ)-1,M_UP=0b000000111111111111000,M_ARMS=0b000000111111110000000,M_RARM=0b111100000000000,M_LARM=0b11110000000,M_LEGS=M_ALL&~M_UP&~0b110,M_HEAD=0b1100000;
-export function mix(o,a,b,t,mask=M_ALL){for(let j=0;j<NJ;j++)if(mask>>j&1)qlerp(o,j*4,a,j*4,b,j*4,t);else if(o!==a){o[j*4]=a[j*4];o[j*4+1]=a[j*4+1];o[j*4+2]=a[j*4+2];o[j*4+3]=a[j*4+3]}
+export function mix(o,a,b,t,mask=M_ALL){if(o===a&&!(mask&1)){for(let j=1,m=mask>>1;m;j++,m>>=1)if(m&1)qlerp(o,j*4,a,j*4,b,j*4,t);if(mask&1024)o[GL]+=(b[GL]-o[GL])*t;if(mask&16384)o[GR]+=(b[GR]-o[GR])*t;return}
+  for(let j=0;j<NJ;j++)if(mask>>j&1)qlerp(o,j*4,a,j*4,b,j*4,t);else if(o!==a){o[j*4]=a[j*4];o[j*4+1]=a[j*4+1];o[j*4+2]=a[j*4+2];o[j*4+3]=a[j*4+3]}
   const leg=mask&1;for(let j=84;j<93;j++)o[j]=leg?a[j]+(b[j]-a[j])*t:a[j];o[GL]=mask&1024?a[GL]+(b[GL]-a[GL])*t:a[GL];o[GR]=mask&16384?a[GR]+(b[GR]-a[GR])*t:a[GR]}
+
+/** bend directions turn around the limb axis C, they do not jump: q[k..] is the last one shown, F the wanted one (changed in place), side the way round if both are opposite */
+export function swivel(q,k,C,F,side,rate=.21){const x=C[0],y=C[1],z=C[2],cc=x*x+y*y+z*z||1;let g=(F[0]*x+F[1]*y+F[2]*z)/cc,u=F[0]-x*g,v=F[1]-y*g,w=F[2]-z*g,m=1/(Math.sqrt(u*u+v*v+w*w)||1);u*=m;v*=m;w*=m;let a=q[k],b=q[k+1],c=q[k+2];g=(a*x+b*y+c*z)/cc;a-=x*g;b-=y*g;c-=z*g;m=Math.sqrt(a*a+b*b+c*c);
+  if(m>.15){a/=m;b/=m;c/=m;const d=a*u+b*v+c*w;if(d<1-rate*rate*.5){const l=1/Math.sqrt(cc),X=(y*c-z*b)*l,Y=(z*a-x*c)*l,Z=(x*b-y*a)*l,o=d<-.9?side:X*u+Y*v+Z*w<0?-1:1,n=rate*o,e=Math.sqrt(1-rate*rate);u=a*e+X*n;v=b*e+Y*n;w=c*e+Z*n}}q[k]=F[0]=u;q[k+1]=F[1]=v;q[k+2]=F[2]=w}
 
 /** Working pose: global rotations D and joint positions P in model space. */
 export class Solver{
-  constructor(rig){this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6)}
+  constructor(rig){this.soft=[0,0];this.kn=[0,0];this.rig=rig;this.D=new Float32Array(NJ*4);this.P=new Float32Array(NJ*3);this.ft=new Float32Array(6);this.pk=null;this.fl=[new Float32Array(228),new Float32Array(228)];this.fk=[NaN,NaN,NaN,NaN];this.fq=.045}
   one(F,i){const p=PAR[i],D=this.D,P=this.P,o=this.rig.off;if(p<0)return;qmul(D,i*4,D,p*4,F,i*4);qrot(P,i*3,D,p*4,o[i*3],o[i*3+1],o[i*3+2]);P[i*3]+=P[p*3];P[i*3+1]+=P[p*3+1];P[i*3+2]+=P[p*3+2]}
   torso(F){const D=this.D,P=this.P;for(let k=0;k<4;k++)D[k]=F[k];P[0]=F[PB];P[1]=F[PB+1];P[2]=F[PB+2];for(let i=1;i<=4;i++)this.one(F,i)}
   neck(F){this.one(F,5);this.one(F,6)}
@@ -101,8 +110,13 @@ export class Solver{
   /** legs: FK for the knee hint then two-bone IK to the foot target */
   legs(F){const D=this.D,P=this.P;for(let s=0;s<2;s++){const u=s?18:15,l=u+1,f=u+2,q=s?PR:PL;this.one(F,u);this.one(F,l);
       for(let k=0;k<4;k++)D[f*4+k]=F[f*4+k];const ax=P[u*3],ay=P[u*3+1],az=P[u*3+2],kx=P[l*3],ky=P[l*3+1],kz=P[l*3+2];
-      const tx=F[q],ty=F[q+1],tz=F[q+2];const dx=tx-ax,dy=ty-ay,dz=tz-az,dd=dx*dx+dy*dy+dz*dz||1;const t=((kx-ax)*dx+(ky-ay)*dy+(kz-az)*dz)/dd;
-      let px=kx-ax-dx*t,py=ky-ay-dy*t,pz=kz-az-dz*t;const pl=px*px+py*py+pz*pz;if(pl<.004){const w=1-pl/.004;qrot(T,28,D,0,0,0,.05*w);px+=T[28];py+=T[29];pz+=T[30]}
+      let tx=F[q],ty=F[q+1],tz=F[q+2],dx=tx-ax,dy=ty-ay,dz=tz-az,dd=dx*dx+dy*dy+dz*dz||1;
+      {const L=this.rig.leg[0]+this.rig.leg[1],d=Math.sqrt(dd),w=2*Math.acos(Math.min(1,d/L)),so=this.soft[s];let a=w; // knee flexion; a stepping leg bends and stretches no faster than a knee can (near full length the knee would snap otherwise)
+        if(so>0){const o=this.kn[s];a=w>o+so?o+so:w<o-so?o-so:w;if(a!==w){const k=L*Math.cos(a/2)/d;dx*=k;dy*=k;dz*=k;dd*=k*k;tx=ax+dx;ty=ay+dy;tz=az+dz}}this.kn[s]=a}
+      // bend direction of the pose itself, carried over to where the foot really goes (shortest turn), so a foot far away from the pose never turns the knee round
+      const b=this.rig.b;qrot(T,28,D,l*4,b[f*3]-b[l*3],b[f*3+1]-b[l*3+1],b[f*3+2]-b[l*3+2]);const gx=kx+T[28]-ax,gy=ky+T[29]-ay,gz=kz+T[30]-az,gg=gx*gx+gy*gy+gz*gz||1,t=((kx-ax)*gx+(ky-ay)*gy+(kz-az)*gz)/gg;
+      let px=kx-ax-gx*t,py=ky-ay-gy*t,pz=kz-az-gz*t;{const m=1/Math.sqrt(gg*dd),c=(gx*dx+gy*dy+gz*dz)*m;if(c<.9999&&c>-.9){const vx=(gy*dz-gz*dy)*m,vy=(gz*dx-gx*dz)*m,vz=(gx*dy-gy*dx)*m,ux=vy*pz-vz*py,uy=vz*px-vx*pz,uz=vx*py-vy*px,h=1/(1+c);px+=ux+(vy*uz-vz*uy)*h;py+=uy+(vz*ux-vx*uz)*h;pz+=uz+(vx*uy-vy*ux)*h}}const pl=px*px+py*py+pz*pz;if(pl<.004){const w=1-pl/.004;qrot(T,28,D,0,0,0,.05*w);px+=T[28];py+=T[29];pz+=T[30]}
+      if(this.pk){SC[0]=dx;SC[1]=dy;SC[2]=dz;SF[0]=px;SF[1]=py;SF[2]=pz;swivel(this.pk,s*3,SC,SF,s?-1:1,.12);px=SF[0];py=SF[1];pz=SF[2]}
       this.limb(u,tx,ty,tz,px,py,pz,this.rig.leg)}}
   /** two-bone IK: joints i,i+1 reach for (tx,ty,tz); writes end position P[i+2] (clamped) */
   limb(i,tx,ty,tz,px,py,pz,L){const P=this.P,D=this.D,F=this.rig.F,a=L[0],b=L[1],l=i+1,e=i+2;const ax=P[i*3],ay=P[i*3+1],az=P[i*3+2];let dx=tx-ax,dy=ty-ay,dz=tz-az,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-4;dx/=d;dy/=d;dz/=d;d=clampN(d,Math.abs(a-b)+.02,(a+b)*.9985);
@@ -127,9 +141,11 @@ export class Solver{
   write(M,gl,gr,trig){const D=this.D,P=this.P,b=this.rig.b;for(let j=0;j<NJ;j++){const i=j*4,x=D[i],y=D[i+1],z=D[i+2],w=D[i+3],x2=x+x,y2=y+y,z2=z+z,xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,wx=w*x2,wy=w*y2,wz=w*z2,o=RIG[j]*16,bx=b[j*3],by=b[j*3+1],bz=b[j*3+2];
       const a=M[o]=1-yy-zz,c=M[o+1]=xy+wz,e=M[o+2]=xz-wy,f=M[o+4]=xy-wz,g=M[o+5]=1-xx-zz,h=M[o+6]=yz+wx,k=M[o+8]=xz+wy,l=M[o+9]=yz-wx,m=M[o+10]=1-xx-yy;
       M[o+12]=P[j*3]-a*bx-f*by-k*bz;M[o+13]=P[j*3+1]-c*bx-g*by-l*bz;M[o+14]=P[j*3+2]-e*bx-h*by-m*bz}
-    this.hand(M,11,this.rig.fing[0],gl,0);this.hand(M,34,this.rig.fing[1],gr,trig)}
-  hand(M,w,K,g,trig){const o=w*16,a=M[o],b=M[o+1],c=M[o+2],d=M[o+4],e=M[o+5],f=M[o+6],h=M[o+8],i=M[o+9],j=M[o+10],x=M[o+12],y=M[o+13],z=M[o+14];
-    for(let n=0;n<19;n++){let t=n<4&&trig?g-trig:g;const A=t<0?K[1]:K[1],B=t<0?K[0]:K[2],s=t<0?-t:t,u=1-s,k=n*12,q=o+16+n*16;
-      for(let r=0;r<4;r++){const p=k+r*3,vx=A[p]*u+B[p]*s,vy=A[p+1]*u+B[p+1]*s,vz=A[p+2]*u+B[p+2]*s,v=q+r*4;M[v]=a*vx+d*vy+h*vz;M[v+1]=b*vx+e*vy+i*vz;M[v+2]=c*vx+f*vy+j*vz;if(r===3){M[v]+=x;M[v+1]+=y;M[v+2]+=z}}}}
+    this.hand(M,11,this.rig.fing[0],gl,0,0);this.hand(M,34,this.rig.fing[1],gr,trig,1)}
+  /** fingers: the blend between open and closed hand is kept until the grip changes by more than fq (finer for the player), only the wrist is applied every frame */
+  hand(M,w,K,g,trig,h){const A=this.fl[h],fk=this.fk;if(!(Math.abs(fk[h]-g)<this.fq)||fk[h+2]!==trig){fk[h]=g;fk[h+2]=trig;for(let n=0;n<19;n++){const t=n<4&&trig?g-trig:g,X=K[1],Y=t<0?K[0]:K[2],s=t<0?-t:t,u=1-s;for(let k=n*12,e=k+12;k<e;k++)A[k]=X[k]*u+Y[k]*s}}
+    const o=w*16,a=M[o],b=M[o+1],c=M[o+2],d=M[o+4],e=M[o+5],f=M[o+6],p=M[o+8],i=M[o+9],j=M[o+10],x=M[o+12],y=M[o+13],z=M[o+14];
+    for(let k=0,v=o+16;k<228;k+=12,v+=16){let X=A[k],Y=A[k+1],Z=A[k+2];M[v]=a*X+d*Y+p*Z;M[v+1]=b*X+e*Y+i*Z;M[v+2]=c*X+f*Y+j*Z;X=A[k+3];Y=A[k+4];Z=A[k+5];M[v+4]=a*X+d*Y+p*Z;M[v+5]=b*X+e*Y+i*Z;M[v+6]=c*X+f*Y+j*Z;
+      X=A[k+6];Y=A[k+7];Z=A[k+8];M[v+8]=a*X+d*Y+p*Z;M[v+9]=b*X+e*Y+i*Z;M[v+10]=c*X+f*Y+j*Z;X=A[k+9];Y=A[k+10];Z=A[k+11];M[v+12]=a*X+d*Y+p*Z+x;M[v+13]=b*X+e*Y+i*Z+y;M[v+14]=c*X+f*Y+j*Z+z}}
 }
-const SAVE=new Float32Array(12),LA=[9,10],RA=[13,14];
+const SC=[0,0,0],SF=[0,0,0],SAVE=new Float32Array(12),LA=[9,10],RA=[13,14];

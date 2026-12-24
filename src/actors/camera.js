@@ -13,8 +13,22 @@ export default function create(G){
   const bP=new THREE.Vector3(),bQ=new THREE.Quaternion();
   const cut={on:false,t:0,dur:0,p0:new THREE.Vector3(),l0:new THREE.Vector3(),p1:new THREE.Vector3(),l1:new THREE.Vector3(),f0:60,f1:60,ease:EASE.inout,done:null};
   // thin poles, signs and bins must not make the camera jump
-  const solid=b=>!(b.hx<.35&&b.hz<.35)&&b.tag!=='nocam'&&b.tag!=='glass'&&b.y1-b.y0>.5;
-  const ray=(o,dx,dy,dz,max)=>{const r=G.collision.raycast(o.x,o.y,o.z,dx,dy,dz,max,solid);return r?r.t:max};
+  const solid=b=>!(b.hx<.35&&b.hz<.35)&&b.tag!=='nocam'&&b.tag!=='glass'&&(b.y1-b.y0>.5||b.tag==='interior'&&b.y0>piv.y)&&b.y1>tallY;let tallY=-1e9;   // flat things do not count, except the ceiling of a room; tallY: only things that reach above this height count
+  const ray=(o,dx,dy,dz,max)=>{const r=G.collision.raycast(o.x,o.y,o.z,dx,dy,dz,max,solid);let d=r?r.t:max;if(nCar)d=carRay(o,dx,dy,dz,d);return d};
+  // Vehicles are not part of the static world. Those that stand near the figure are collected once per frame as two boxes: body up to the windows, cabin up to the roof.
+  const CARS=[];let nCar=0;
+  const carBox=(v,c,s,z0,z1,h)=>{const b=CARS[nCar]||(CARS[nCar]={});nCar++;const m=v.cz+(z0+z1)/2;b.c=c;b.s=s;b.x=v.pos.x+s*m;b.z=v.pos.z+c*m;b.hx=v.hx+.04;b.hz=(z1-z0)/2+.04;b.y0=v.pos.y-.3;b.y1=v.pos.y+h+.04};
+  function cars(x,z,R,skip){nCar=0;const l=G.vehicles?.list;if(!l)return;for(const v of l){if(v===skip||v.removed||v.bike||v.sunk||v.kind==='boat'&&!v.pos)continue;const dx=v.pos.x-x,dz=v.pos.z-z,q=R+(v.rad||3);
+      if(dx*dx+dz*dz>q*q||nCar>22)continue;const sp=Math.abs(v.speed||0);v._cam=sp<(v._cam?4:1.5);if(!v._cam||Math.abs(v.tip||0)>.6)continue;   // traffic that drives past must not push the view around
+      const c=Math.cos(v.yaw),s=Math.sin(v.yaw),h=v.height||1.45,hz=v.hz;if(h>1.9)carBox(v,c,s,-hz,hz,h);else{carBox(v,c,s,-hz,hz,h*.68);carBox(v,c,s,-hz*.74,hz*.36,h)}}}
+  function carRay(o,dx,dy,dz,best){for(let i=0;i<nCar;i++){const b=CARS[i];if(b.y1<=tallY)continue;const rx=o.x-b.x,rz=o.z-b.z,lx=rx*b.c-rz*b.s,lz=rx*b.s+rz*b.c,mx=dx*b.c-dz*b.s,mz=dx*b.s+dz*b.c;let t0=-1e9,t1=best;
+      if(Math.abs(mx)<1e-9){if(Math.abs(lx)>b.hx)continue}else{const u=(-b.hx-lx)/mx,w=(b.hx-lx)/mx;t0=Math.max(t0,Math.min(u,w));t1=Math.min(t1,Math.max(u,w))}
+      if(Math.abs(mz)<1e-9){if(Math.abs(lz)>b.hz)continue}else{const u=(-b.hz-lz)/mz,w=(b.hz-lz)/mz;t0=Math.max(t0,Math.min(u,w));t1=Math.min(t1,Math.max(u,w))}
+      if(Math.abs(dy)<1e-9){if(o.y<b.y0||o.y>b.y1)continue}else{const u=(b.y0-o.y)/dy,w=(b.y1-o.y)/dy;t0=Math.max(t0,Math.min(u,w));t1=Math.min(t1,Math.max(u,w))}
+      if(t0<=t1&&t1>0&&t0<best)best=Math.max(0,t0)}return best}
+  /** top of the solid boxes and cars that hold this point, or -1e9 (a ray that starts inside a box does not see it) */
+  let top=-1e9,IX=0,IY=0,IZ=0,IM=0;const IN=b=>{if(b.y1>top&&IY>b.y0&&IY<b.y1+IM&&solid(b)){const x=IX-b.x,z=IZ-b.z;if(Math.abs(x*b.c-z*b.s)<b.hx+IM&&Math.abs(x*b.s+z*b.c)<b.hz+IM)top=b.y1}};
+  function inside(x,y,z,m=0){top=-1e9;IX=x;IY=y;IZ=z;IM=m;G.collision.query(x,z,.02+m,IN);for(let i=0;i<nCar;i++){const b=CARS[i],dx=x-b.x,dz=z-b.z;if(b.y1>top&&y>b.y0&&y<b.y1+m&&Math.abs(dx*b.c-dz*b.s)<b.hx+m&&Math.abs(dx*b.s+dz*b.c)<b.hz+m)top=b.y1}return top>-1e8}
   /** free distance from o along d (unit) for a small lens sphere: centre ray plus four feelers */
   function freeDist(o,dx,dy,dz,max){let d=ray(o,dx,dy,dz,max+.25)-.25;const l=Math.hypot(dx,dz)||1,rx=-dz/l,rz=dx/l,w=.24;
     for(let i=0;i<4;i++){const a=i<2?(i?w:-w):0,b=i>1?(i>2?w:-w):0;const tx=dx*max+rx*a,ty=dy*max+b,tz=dz*max+rz*a,n=Math.hypot(tx,ty,tz);d=Math.min(d,ray(o,tx/n,ty/n,tz/n,max+.12)-.12)}return Math.max(.12,d)}
@@ -30,18 +44,32 @@ export default function create(G){
 
   // ground below the lens; under a bridge the deck is not the ground
   const under=p=>{const y=G.collision.groundAt(p.x,p.z);if(y>p.y+3&&p.x<2900&&G.city.baseHeight){const b=G.city.baseHeight(p.x,p.z);if(b<y-3)return b}return y};
+  // Over the shoulder there is often something low between lens and figure: a dumpster, a parked car. The boom then swings up and looks over it, a little ahead of time, instead of jumping forward.
+  const LEADS=[0,.15,.3,.45],V2=new THREE.Vector3(),OVER=[.1,.2,.32,.45,.58,.72,.86,1,1.15,1.3];let shX=0,rise=0,riseV=0,hop=0,hopV=0,mid=1,over=false,mvx=0,mvz=0,clearUp=false;
+  const boom=(o,q,sy,cy)=>{const c=Math.cos(q);return ray(o,-sy*c,Math.sin(q),-cy*c,dist+.2)};
+  /** smallest extra pitch that frees the boom; without one, the pitch that gains most when the figure stands close to a wall */
+  function lookOver(o,p,sy,cy){const f0=boom(o,p,sy,cy),full=dist*.94;clearUp=true;if(f0>=full)return 0;let bf=f0,be=0;for(const e of OVER){if(p+e>1.32)break;const f=boom(o,p+e,sy,cy);if(f>=full)return e;if(f>bf){bf=f;be=e}}clearUp=false;return f0<1.9&&bf>f0+.3?be:0}
   function place(dt){ // apply cam from pivot + yaw/pitch/dist/side
     const y=C.yaw+(back?Math.PI:0),p=C.pitch,sy=Math.sin(y),cy=Math.cos(y),cp=Math.cos(p),sp=Math.sin(p);
     // shoulder shift, itself blocked by walls
-    let sx=side*shoulder;if(Math.abs(sx)>.02){const sg=Math.sign(sx),f=ray(piv,-cy*sg,0,sy*sg,Math.abs(sx)+.22)-.22;sx=sg*clamp(f,0,Math.abs(sx))}
+    let sx=side*shoulder;if(Math.abs(sx)>.02){const sg=Math.sign(sx),f=ray(piv,-cy*sg,0,sy*sg,Math.abs(sx)+.22)-.22;const m=clamp(f,0,Math.abs(sx));shX=ready&&over?damp(shX,m,m<shX?(m<.1?40:16):7,dt):m;sx=sg*shX
+      // the shoulder view must not look past the corner that hides the figure
+      if(over){const q=p,c=Math.cos(q),w=Math.min(dist,boom(want.set(piv.x-cy*sx,piv.y,piv.z+sy*sx),q,sy,cy)-.25),ex=-cy*sx-sy*c*w,ey=Math.sin(q)*w,ez=sy*sx-cy*c*w,l=Math.hypot(ex,ey,ez),e=l>.3&&ray(piv,ex/l,ey/l,ez/l,l)<l-.05?0:1;mid=ready?damp(mid,e,e?3:12,dt):e;sx*=mid}}
     want.set(piv.x-cy*sx,piv.y,piv.z+sy*sx);
-    const dx=-sy*cp,dy=sp,dz=-cy*cp,free=freeDist(want,dx,dy,dz,dist);
+    let up=0,ok=false;if(over){up=lookOver(want,p,sy,cy);ok=clearUp;if(Math.abs(mvx)+Math.abs(mvz)>1){V2.set(want.x+mvx*.42,want.y,want.z+mvz*.42);const u=lookOver(V2,p,sy,cy);if(clearUp&&u>up)up=u}}
+    if(ready){const w=up>rise?7.5:3.2,h=Math.min(dt,.034);riseV+=((up-rise)*w*w-2*w*riseV)*h;rise+=riseV*h}else{rise=up;riseV=0}if(rise<.002&&up===0)rise=riseV=0;const q=p+rise,cq=Math.cos(q),dx=-sy*cq,dy=Math.sin(q),dz=-cy*cq;
+    if(ok)tallY=piv.y+1.2;let free=freeDist(want,dx,dy,dz,dist);tallY=-1e9;
     if(!ready||free<occl)occl=ready?damp(occl,free,occl-free>.5?45:28,dt):free;else occl=damp(occl,free,4.5,dt);
     const d=Math.min(occl,free+.05,dist);
     pos.set(want.x+dx*d,want.y+dy*d,want.z+dz*d);
-    const g=under(pos)+.28;let lift=0;if(pos.y<g){lift=g-pos.y;pos.y=g}
+    let lift=0;if(over){let need=0;for(const k of LEADS)if(inside(pos.x+mvx*k,pos.y+need,pos.z+mvz*k,.08)&&(k||ready))need=Math.max(need,Math.min(1.6,top+.16-pos.y));if(ready){const w=need>hop?9:4,h=Math.min(dt,.034);hopV+=((need-hop)*w*w-2*w*hopV)*h;hop=Math.max(0,hop+hopV*h)}else{hop=need;hopV=0}
+      if(inside(pos.x,pos.y+hop,pos.z,.04))hop=top+.06-pos.y;
+      if(hop>.004&&G.interiors?.current){ // no room above the shelf: stay below the ceiling and come closer instead
+        const m=Math.max(0,ray(pos,0,1,0,hop+.22)-.22);if(m<hop){hop=m;hopV=0;if(inside(pos.x,pos.y+hop,pos.z,.04)){const ex=pos.x-piv.x,ey=pos.y+hop-piv.y,ez=pos.z-piv.z,l=Math.hypot(ex,ey,ez)||1,k=Math.max(.15,ray(piv,ex/l,ey/l,ez/l,l)-.2)/l;if(k<1)pos.set(piv.x+ex*k,piv.y+ey*k-hop,piv.z+ez*k)}}}
+      if(hop>.004){pos.y+=hop;lift=hop}}else hop=0;
+    const g=under(pos)+.28;if(pos.y<g){lift+=g-pos.y;pos.y=g}
     if(pos.x<2900){const w=(G.terrain?.waterHeight?.(pos.x,pos.z)??G.city.SEA)+.3;if(pos.y<w){lift+=w-pos.y;pos.y=w}}
-    cam.position.copy(pos);cam.rotation.set(-p-Math.atan2(lift*.6,Math.max(1,d)),wrap(y+Math.PI),0);
+    cam.position.copy(pos);cam.rotation.set(-p-rise*.8-Math.atan2(lift*.6,Math.max(1,d)),wrap(y+Math.PI),0);
     C.free=d;ready=true}
   function finish(dt,f,k=8){fov=damp(fov,f,k,dt);
     if(blend>0){blend=Math.max(0,blend-dt/.45);const e=EASE.inout(blend);cam.position.lerp(bP,e);cam.quaternion.slerp(bQ,e)}
@@ -50,6 +78,8 @@ export default function create(G){
     const ff=fitFov(fov);if(Math.abs(cam.fov-ff)>.02){cam.fov=ff;cam.updateProjectionMatrix()}}
   const startBlend=()=>{if(ready&&!cut.on){blend=1;bP.copy(cam.position);bQ.copy(cam.quaternion)}};
 
+  /** is the way from the figure to the trailing pivot blocked? */
+  const inside_=(x,y,z)=>{const dx=piv.x-x,dy=piv.y-y,dz=piv.z-z,l=Math.hypot(dx,dy,dz);if(l<.03)return false;if(inside(piv.x,piv.y,piv.z))return true;V.set(x,y,z);return ray(V,dx/l,dy/l,dz/l,l)<l-.01};
   function foot(dt,a){const s=G.state.d.settings,inside=!!G.interiors?.current,aim=!!a.aiming,scoped=!!a.scoped,sprint=a.sprinting&&a.speed>5;
     const m=scoped?'scope':aim?'aim':'foot';if(m!==C.mode){if(C.mode==='vehicle'){occl=1.5;startBlend()}C.mode=m;if(m!=='foot'){lastAim=null}}
     shoulder=(s.shoulder??(s.lefty?'l':'r'))==='l'?-1:1;const moved=readLook(dt);
@@ -63,11 +93,14 @@ export default function create(G){
     if(scoped){piv.set(a.pos.x+Math.sin(C.yaw)*.25,a.pos.y+(a.crouch?1.1:1.62),a.pos.z+Math.cos(C.yaw)*.25);cam.position.copy(piv);const sw=.0022;cam.rotation.set(-C.pitch+Math.sin(t*1.1)*sw,wrap(C.yaw+Math.PI+Math.sin(t*.7)*sw),0);a.object.visible=false;occl=.4;setScope(true);finish(dt,C.scopeFov,14);return}
     setScope(false);
     const hd=a.swimming?1.75:a.isDown?.8:a.crouch?1.12:inside?1.5:1.58;height=damp(height,hd,9,dt);dipV=damp(dipV,0,7,dt);
-    let rise=0;if(a.camRise&&a.motion&&G.time<a.camRise.t+a.camRise.dur+.3){const r=a.camRise;rise=EASE.inout(clamp((G.time-r.t)/r.dur))*r.h}const tx=a.pos.x,ty=a.pos.y+a.stepOff+rise+height-dipV,tz=a.pos.z;
-    if(!ready||Math.abs(piv.x-tx)+Math.abs(piv.z-tz)>7)piv.set(tx,ty,tz);else{piv.x=damp(piv.x,tx,24,dt);piv.z=damp(piv.z,tz,24,dt);piv.y=damp(piv.y,ty,a.grounded?13:22,dt)}
+    let climb=0;if(a.camRise&&a.motion&&G.time<a.camRise.t+a.camRise.dur+.3){const r=a.camRise;climb=EASE.inout(clamp((G.time-r.t)/r.dur))*r.h}const tx=a.pos.x,ty=a.pos.y+a.stepOff+climb+height-dipV,tz=a.pos.z;
+    if(!ready||Math.abs(piv.x-tx)+Math.abs(piv.z-tz)>7)piv.set(tx,ty,tz);else{const fk=aim?26:17;piv.x=damp(piv.x,tx,fk,dt);piv.z=damp(piv.z,tz,fk,dt);piv.y=damp(piv.y,ty,a.grounded?13:22,dt)}
     const K=s.camDist==='near'?.74:s.camDist==='far'?1.22:1;   // over the shoulder: the figure stands left or right of the middle
     dist=damp(dist,aim?(inside?1.5:1.85):inside?2.5*Math.min(1,K):a.swimming?4.8:(sprint?5.0:4.25)*K,aim?13:6,dt);side=damp(side,aim?.58:inside?.34:sprint?.42:.55,aim?13:5,dt);
-    place(dt);if(C.free<.75)a.object.visible=false;
+    cars(tx,tz,dist+1,a.vehicle);
+    // the pivot trails behind; around a corner it may not end up in what the figure has just passed
+    if(inside_(tx,ty,tz))piv.set(tx,ty,tz);
+    over=!aim;mvx=a.vel.x;mvz=a.vel.z;place(dt);over=false;nCar=0;if(C.free<.75)a.object.visible=false;
     finish(dt,aim?(G.combat?.weapons?.[a.weapon]?.zoom||44):(inside?62:sprint?55:50)+(s.fov||0),aim?13:6)}
 
   const near=n=>{if(cam.near!==n){cam.near=n;cam.updateProjectionMatrix()}};let near0=.2;

@@ -103,7 +103,7 @@ export class Anim{
       if(py){Q[0]=0;Q[1]=Math.sin(py/2);Q[2]=0;Q[3]=Math.cos(py/2);qmul(M,0,Q,0,M,0);const h=Math.sin(-py/6),hc=Math.cos(py/6);Q[4]=0;Q[5]=h;Q[6]=0;Q[7]=hc;for(const j of [2,3,4])qmul(M,j*4,Q,4,M,j*4)}
       const inj=L.injured||0;if(inj>0){const d=Math.max(0,Math.sin(g.ph*TAU+PI*.6));M[PB+1]-=.07*inj*d;qeuler(Q,0,.05*inj,0,-.12*inj*d);qmul(M,0,M,0,Q,0)}
       if(mv<1)mix(B,B,M,mv)}
-    if(L.root&&!g.on&&!this.first&&this.out[PL+1]<.5)g.seize(this.out,L.root,this.yaw);
+    if(L.root&&!g.on&&!this.first&&this.out[PL+1]<.5)g.seize(this.out,L.root,this.yaw,L);
     g.run(B,L,dt,this.yaw,v,th,py,mv,this.af,this.yr,this.onStep)}
   /** everything that rides on top of the pose: inertia of trunk, arms and head, landing, hits, breathing, posture, look-at */
   additive(B,dt,kd,key){const L=this.loco,X=this.sp,g=this.g;

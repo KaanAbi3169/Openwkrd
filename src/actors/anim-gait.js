@@ -27,7 +27,7 @@ export class Gait{
   readHome(F){const h=this.home;for(let s=0;s<2;s++){const q=s?80:68,p=s?PR:PL,x=F[q],y=F[q+1],z=F[q+2],w=F[q+3],fx=2*(x*z+w*y),fy=2*(y*z-w*x),fz=1-2*(x*x+y*y),i=s*4;h[i+2]=Math.atan2(fx,fz);h[i+3]=Math.asin(clamp(-fy,-1,1));Gait.off(h[i+3],O);h[i]=F[p]-Math.sin(h[i+2])*O[0];h[i+1]=F[p+2]-Math.cos(h[i+2])*O[0]}}
   reset(){this.on=false;this.go=false}
   /** put both feet where frame F shows them (world lock starts here) */
-  seize(F,R,yaw){this.readHome(F);const c=Math.cos(yaw),n=Math.sin(yaw),k=R[3],h=this.home;for(let s=0;s<2;s++){const i=s*4,x=h[i]*k,z=h[i+1]*k;this.X[s*3]=R[0]+x*c+z*n;this.X[s*3+2]=R[2]-x*n+z*c;Gait.off(h[i+3],O);this.X[s*3+1]=R[1]+(F[(s?PR:PL)+1]-O[1])*k;this.Y[s]=yaw+h[i+2];this.pi[s]=h[i+3];this.sl[s]=0;this.st[s]=0;this.E.fill(0)}this.on=true}
+  seize(F,R,yaw,L){this.readHome(F);const c=Math.cos(yaw),n=Math.sin(yaw),k=R[3],h=this.home;for(let s=0;s<2;s++){const i=s*4,x=h[i]*k,z=h[i+1]*k;this.X[s*3]=R[0]+x*c+z*n;this.X[s*3+2]=R[2]-x*n+z*c;Gait.off(h[i+3],O);this.Y[s]=yaw+h[i+2];this.slope=0;const gy=L?this.floor(s,L,R,this.X[s*3],this.X[s*3+2],0,this.Y[s]):R[1];Gait.off(h[i+3],O);this.X[s*3+1]=gy+(F[(s?PR:PL)+1]-O[1])*k;this.pi[s]=h[i+3];this.sl[s]=this.slope;this.st[s]=0;this.E.fill(0)}this.on=true}
   /** target of foot s in world space for the current mode -> G4[x,z,yaw] */
   target(s,R,yaw,fy,v,th,py,mv,f){const k=R[3],h=this.home,i=s*4;let x,z,y;const w=(s?-1:1)*this.hw;
     if(this.go){const a=this.path(f,v)[0];const c=Math.cos(py),n=Math.sin(py);x=w*c+a*Math.sin(th);z=CZ-w*n+a*Math.cos(th);y=py+(s?-1:1)*this.toe*(1-.5*this.r);const q=1-clamp(v/.7);if(q>0){x+=(h[i]-x)*q;z+=(h[i+1]-z)*q;y+=ang(h[i+2]-y)*q}}
@@ -46,7 +46,7 @@ export class Gait{
       this.ph+=dt*hz;if(this.ph>=1000)this.ph-=1000}
     if(!world){this.on=false;for(let s=0;s<2;s++){const f=frac(this.ph+s*.5);if(this.go){if(onStep&&v>.4&&frac(p0+s*.5)>f)onStep(s,v);this.path(f,v);this.contact[s]=f<this.D?1:0}this.local(B,s,v,th,py,mv)}return}
     // jumped (teleport, seat, cut)?
-    const far=(R[0]-this.px)**2+(R[2]-this.pz)**2>(1.2+v*R[3]*dt*2)**2;this.px=R[0];this.pz=R[2];if(!this.on||far)this.seize(B,R,yaw);
+    const far=(R[0]-this.px)**2+(R[2]-this.pz)**2>(1.2+v*R[3]*dt*2)**2;this.px=R[0];this.pz=R[2];if(!this.on||far)this.seize(B,R,yaw,L);
     const kp=1-Math.exp(-34*dt);
     for(let s=0;s<2;s++){const i=s*3,f=frac(this.ph+s*.5),X=this.X;let tp=0,g=0;const bal=L.bal;
       if(bal&&bal.on){ // recovery step: the balance controller says where to put which foot

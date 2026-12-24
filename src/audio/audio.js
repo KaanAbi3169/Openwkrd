@@ -12,7 +12,7 @@ const NOP={set(){},stop(){}},clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const RELOAD={pistol:[[.12,'w_magout'],[.6,'w_magin'],[.86,'w_rack']],smg:[[.12,'w_magout'],[.6,'w_magin'],[.86,'w_rack']],rifle:[[.14,'w_magout'],[.58,'w_magin'],[.84,'w_bolt']],revolver:[[.08,'w_cyl'],[.3,'casing'],[.36,'casing'],[.55,'w_shell'],[.66,'w_shell'],[.9,'w_cyl']],shotgun:[[.14,'w_shell'],[.32,'w_shell'],[.5,'w_shell'],[.68,'w_shell'],[.9,'pump']],sawed:[[.08,'w_cyl'],[.28,'shell'],[.5,'w_shell'],[.64,'w_shell'],[.9,'w_cyl']],sniper:[[.12,'w_magout'],[.55,'w_magin'],[.82,'w_bolt']],rocket:[[.2,'w_tube'],[.7,'w_tube']],grenade:[[.1,'w_pin']]};
 const LIKE={pistol2:'pistol',smg2:'smg',rifle2:'rifle'},MELEE={fists:'swing',knife:'swing',bat:'swing_heavy'};
 export default function create(G){
-  const E=createEngine(G),M=createMotors(G,E),H=createHorns(G,E),X=createCrash(G,E),P=createPeople(G,E,M),A=createAmbience(G,E,M,H),radio=createRadio(G,E);let acc=0,unlocked=false,stars=0,heart=null,tMoney=-9,worldOn=true,cost=0;
+  const E=createEngine(G),M=createMotors(G,E),H=createHorns(G,E),X=createCrash(G,E),P=createPeople(G,E,M),A=createAmbience(G,E,M,H),radio=createRadio(G,E);let acc=0,unlocked=false,stars=0,beat=0,tMoney=-9,worldOn=true,cost=0;
   if(G.sky&&typeof G.sky==='object')G.sky.noRainSound=true;
   const safe=f=>{try{return f()}catch(e){console.warn('[audio]',e)}};
   const volumes=s=>({sfx:s?.sfx,music:s?.music,voice:s?.voice??1,mute:!!s?.mute}),apply=()=>{const s=G.state.d.settings||{};E.setVolume(volumes(s));P.mode=s.voices||'synth'};
@@ -29,13 +29,14 @@ export default function create(G){
   const cry=(kind,o)=>{const a=o.pos?who(o.pos):G.player;if(a)P.vocal(a,kind,{vol:o.vol===undefined?1:clamp(o.vol*1.3)})},hit=(n,s)=>o=>o.pos?X.crash({pos:o.pos,impulse:s*(.55+.45*(o.vol??1)),mass:o.rate>1.1?500:o.rate<.8?3000:1400,vol:Math.min(1,.5+(o.vol??1)*.5)}):E.play(n,o);
   const step=s=>o=>{const pl=G.player,a=!o.pos||near(pl?.pos,o.pos,.8)?pl:who(o.pos);P.step(a,{surface:s,vol:o.vol===undefined?1:clamp(.45+o.vol*1.1,.2,1.1)})};
   const SPECIAL={horn:o=>{if(!o.pos||!H.at(o.pos,.5,o.vol===undefined?1:clamp(o.vol*1.33)))H.far(o.pos||E.L,o.vol??1)},taxi_horn:o=>H.far(o.pos||E.L,o.vol??1),horn_truck:o=>{if(!o.pos||!H.at(o.pos,.6))E.play('horn_truck',{...o,dur:.6})},
-    step:step(),step_grass:step('grass'),step_sand:step('sand'),step_wood:step('wood'),step_metal:step('metal'),step_wet:step('water'),hurt_m:o=>cry('pain',o),hurt_f:o=>cry('pain',o),scream:o=>cry('scream',o),crash_s:hit('cr_dent',2.6),crash_m:hit('cr_crunch',6.5),crash_l:hit('cr_heavy',12.5),
+    step:step(),step_grass:step('grass'),step_sand:step('sand'),step_wood:step('wood'),step_metal:step('metal'),step_wet:step('water'),hurt_m(){},hurt_f(){},scream:o=>cry('scream',o),crash_s:hit('cr_dent',2.6),crash_m:hit('cr_crunch',6.5),crash_l:hit('cr_heavy',12.5),
     punch:o=>E.play(o.rate>1.4?'hit_body':Math.random()<.3?'punch_body':'punch',{...o,rate:o.rate>1.4?1:o.rate}),land:o=>{E.play('land',o);const p=o.pos||G.player?.pos;if(p)E.play('st_'+P.ground(p),{pos:near(p,G.player?.pos,.8)?null:p,vol:(o.vol??1)*1.3,rate:.85})},
     door_open:o=>E.play('door_open',o),explosion:o=>{E.play('explosion',o);const p=o.pos;if(!p)return;const d=Math.hypot(p.x-E.L.x,p.z-E.L.z);if(d<60)E.play('cr_debris',{pos:p,vol:1,delay:.35,rate:.8});if(d<13){E.stun(clamp(1.1-d/13));E.play('tinnitus',{vol:clamp(1.2-d/13)})}}};
   const api={radio,E,handlesRadio:false,materialOf,
     play(name,o){return safe(()=>{const s=SPECIAL[name];if(!s)return E.play(name,o);if(!E.ready||E.ctx.state!=='running')return NOP;return s(o||{})})||NOP},
     loop(name,o){if(o&&o.vehicle)return NOP;return safe(()=>radio.kit(name,o?.vol??.5)||E.loop(name,o))||NOP},
-    horn(v,secs=.3,vol=1){safe(()=>E.ready&&H.press(v,secs,vol))},honk(v,mood){return safe(()=>E.ready?H.honk(v,mood):0)||0},
+    /** the player's own press is read from the controls, so the horn sounds exactly as long as the button is held */
+    horn(v,secs=.3,vol=1){safe(()=>{if(!E.ready||v&&v===G.player?.vehicle&&v.controls?.horn)return;H.press(v,secs,vol)})},honk(v,mood){return safe(()=>E.ready?H.honk(v,mood):0)||0},
     crash(o){safe(()=>X.crash(o))},scrape(v,o){safe(()=>E.ready&&X.scrape(v,o))},part(n,p,vol){safe(()=>X.part(n,p,vol))},impact(m,p,vol){safe(()=>X.impact(m,p,vol))},
     say(a,t,secs,o){return safe(()=>P.say(a,t,secs,o))},speak(t,o){return safe(()=>P.speak(t,o))},line(q,o){return safe(()=>P.line(q,o))},vocal(a,k,o){safe(()=>P.vocal(a,k,o))},hurt(a,k){safe(()=>P.hurt(a,k))},step(a,o){safe(()=>P.step(a,o))},
     /** gunshot, reload handling or dry trigger of a weapon id */
@@ -52,12 +53,10 @@ export default function create(G){
       // listener: the player (camera when far away, e.g. cut scenes and title fly-over), orientation from the camera
       const L=E.L,c=G.camera3,m=c.matrixWorld.elements,p=G.started&&G.player?.pos,cp=c.position,use=p&&Math.hypot(p.x-cp.x,p.z-cp.z)<16?p:cp;L.x=use.x;L.y=use.y+(use===p?1.5:0);L.z=use.z;L.rx=m[0];L.rz=m[2];const l=Math.hypot(L.rx,L.rz)||1;L.rx/=l;L.rz/=l;
       L.in=!!G.interiors?.current;E.slow=G.timeScale<.95?Math.max(.45,Math.sqrt(G.timeScale)):1;
-      const on=G.started&&!G.paused;if(on!==worldOn){worldOn=on;E.world.gain.setTargetAtTime(on?1:0,E.ctx.currentTime,.06)}
+      const on=G.started&&!G.paused;if(on!==worldOn){worldOn=on;if(!on&&!P.dialog)P.hush();E.world.gain.setTargetAtTime(on?1:0,E.ctx.currentTime,.06)}
       if(on){safe(()=>M.update(h));safe(()=>A.update(h));safe(()=>H.update(h));safe(X.update);safe(()=>P.update(h));
-        const a=G.player,low=a&&!a.dead&&a.health>0&&a.health<(a.maxHealth||100)*.25;if(low&&!heart)heart=setBeat();else if(!low&&heart){heart.dead=true;heart=null}}
+        const a=G.player,low=a&&!a.dead&&a.health>0&&a.health<(a.maxHealth||100)*.25;if(low&&E.now()>beat){const k=clamp(a.health/((a.maxHealth||100)*.25));beat=E.now()+.62+.33*k;E.play('heartbeat',{vol:.9-.4*k})}}
       E.updateLoops();E.musicBytes=radio.bytes?.()||0;safe(()=>radio.update(h));cost+=(performance.now()-t0-cost)*.02}};
-  /** heart: faster the worse it gets */
-  const setBeat=()=>{const q={dead:false},go=()=>{if(q.dead)return;const a=G.player,k=clamp((a?.health||0)/((a?.maxHealth||100)*.25));if(!G.paused)E.play('heartbeat',{vol:.9-.4*k});setTimeout(go,620+330*k)};go();return q};
   /* ---- self-driven one-shots ---- */
   const on=(e,f)=>G.bus.on(e,d=>safe(()=>f(d||{})));
   on('wanted',({stars:n=0})=>{if(n>stars)E.play('wanted',{vol:.7+.06*n,rate:1+.02*n,cd:1});stars=n});

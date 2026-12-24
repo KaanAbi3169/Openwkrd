@@ -1,6 +1,6 @@
 // Vehicle sound. Player: full engine (pulling and overrun layers by rpm), start, gears, limiter, turbo, pops, tyres by ground, wind, brakes, suspension, damage.
 // The nearest other vehicles: engine + tyre noise with Doppler from the mixer. Sirens by type of vehicle. Reads vehicle fields only, never writes.
-import {CLASSES,classOf,engineMix} from './engines.js';
+import {CLASSES,classOf,engineMix} from './engines.js';import {hornOf} from './horns.js';
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,NONE={},R=Math.random;
 const START={i3:'petrol',i4s:'petrol',i4:'petrol',i6:'petrol',v6t:'big',f6:'big',v8:'big',v8m:'big',v8b:'big',tdi:'diesel',hd:'hd',single:'bike',twin:'bike',four:'bike',boat:'boat'};
 const SOFT={grass:1,sand:1,dirt:1,gravel:1,mud:1,forest:1,field:1};
@@ -22,19 +22,22 @@ export function createMotors(G,E){
     for(const b of best){if(slots.some(s=>s.v===b.v))continue;const s=slots.find(x=>!x.v);if(!s)break;s.v=b.v;s.cls=classOf(b.v);s.rpm=0;s.stop=0;s.kind=b.v.M?.kind||G.vehicles?.models?.[b.v.model]?.kind||'car'}
     const on=list.filter(v=>v&&v.pos&&!v.wrecked&&v.controls?.siren&&(v.M?v.M.siren!==false:true)&&(v.pos.x-P.x)**2+(v.pos.z-P.z)**2<240*240).sort((a,b)=>Math.hypot(a.pos.x-P.x,a.pos.z-P.z)-Math.hypot(b.pos.x-P.x,b.pos.z-P.z)).slice(0,3);
     for(const s of sir)if(s.v&&!on.includes(s.v)){s.l.stop(.25);s.l=null;s.v=null}for(const v of on){if(sir.some(s=>s.v===v))continue;const s=sir.find(x=>!x.v);if(!s)break;s.v=v;s.l=E.loop(sirenOf(v),{vol:0,pos:v.pos,rate:.985+R()*.03},'siren')}
+    // the car next to the player: build its sounds before somebody gets in
+    if(!cur){let q=null,m=64;for(const v of list)if(v?.pos&&!v.wrecked){const d=(v.pos.x-P.x)**2+(v.pos.z-P.z)**2;if(d<m){m=d;q=v}}if(q&&q!==near0){near0=q;ahead(q)}}
     // loops asked for by other modules for a vehicle that is voiced here stay silent
     for(const l of E.loops){if(l.own)continue;const n=l.name;if(!/^(eng_|heli|siren|skid)/.test(n)||n==='siren_far')continue;const near=v=>v&&(!l.has||Math.hypot(v.pos.x-l.p.x,v.pos.z-l.p.z)<7);l.mute=near(cur)||slots.some(s=>s.v&&l.has&&near(s.v))||sir.some(s=>s.v&&near(s.v))}}
+  let near0=null;const ahead=v=>{const n=classOf(v);if(CLASSES[n])E.want([hornOf(v),START[n]?'start_'+START[n]:'','eng_'+n+'_l0','eng_'+n+'_l1','door_car'],1,2)};
   const revs=(v,C,sp)=>{const n=typeof v.rpm==='number'&&v.rpm<=1.6&&v.rpm>0?v.rpm:.16+.55*((sp%13)/13)*(sp>1?1:0)+sp/110;return C.idle+(C.red-C.idle)*clamp((n-.1)/.9)};
   function others(dt){for(const s of slots){const v=s.v;if(!v)continue;if(v.removed||v.wrecked){rel(s);continue}const sp=Math.abs(v.speed||0),c=v.controls||NONE,thr=clamp(c.throttle||0),C=CLASSES[s.cls],e=bad(v);
       if(!C){setMix(s.eng,[['heli',1,.55+.45*clamp(v.rpm??1)]],1,v.pos,18000);continue}
       const want=revs(v,C,sp);s.rpm+=(want-(s.rpm||want))*Math.min(1,dt*10);if(!s.rpm)s.rpm=want;engineMix(s.cls,s.rpm,sp>1&&thr<.08?0:1,mix);if(mix.length>2){mix.sort((a,b)=>b[1]-a[1]);mix.length=2}const mis=e>.35&&R()<dt*3*e;if(mis)E.play('misfire',{pos:v.pos,vol:.35+.4*e});
-      setMix(s.eng,mix,(.5+.35*thr+.15*clamp(sp/20))*(mis?.3:1),v.pos,1500+s.rpm*(1+thr));
-      if(s.kind==='car'||s.kind==='bike'){if(!s.roll)s.roll=E.loop((G.sky?.wet||0)>.4?'roll_wet':'roll_asphalt',{vol:0},'eng');s.roll.set({pos:v.pos,vol:Math.pow(clamp(sp/24,0,1.3),1.4)*(v.M?.mass>4000?1.6:1)*1.5,rate:.62+.55*clamp(sp/28,0,1.4)});
+      setMix(s.eng,mix,(.17+.5*thr+.14*clamp(sp/20))*(C.air||s.cls==='v8b'?1.35:1)*(mis?.3:1),v.pos,1500+s.rpm*(1+thr));
+      if(s.kind==='car'||s.kind==='bike'){if(!s.roll)s.roll=E.loop((G.sky?.wet||0)>.4?'roll_wet':'roll_asphalt',{vol:0},'eng');s.roll.set({pos:v.pos,vol:Math.pow(clamp(sp/24,0,1.3),1.4)*(v.M?.mass>4000?1.5:1),rate:.62+.55*clamp(sp/28,0,1.4)});
         if(sp>4)s.stop=1;else if(sp<.6&&s.stop){s.stop=0;if(C.air)E.play('air_brake',{pos:v.pos,vol:.7});else if((v.id||0)%4===0)E.play('squeak_brake',{pos:v.pos,vol:.5})}
         const sk=v.skid||0;if(sk>.35&&s.old<=.35)E.play('skid',{pos:v.pos,vol:clamp(sk)*.8,dur:.45+.5*sk,cd:.5});s.old=sk}}
     for(const s of sir)if(s.v)s.l.set({pos:s.v===cur?null:s.v.pos,vol:s.v===cur?.4:.85})}
   /* ---------- the player's vehicle ---------- */
-  function enter(v){for(const s of slots)if(s.v===v)rel(s);drop(M.layers);cur=v;gear=v&&v.gear||1;boost=0;wasOn=false;M.cls=v?classOf(v):null;tScan=0;pops=0;miss=0;stopped=true;quiet();if(v&&CLASSES[M.cls]){M.rpm=0;const n=M.cls;E.want([0,1,2,3].map(i=>`eng_${n}_l${i}`).concat(CLASSES[n].cyl?[`eng_${n}_o0`,`eng_${n}_o1`]:[],[START[n]?'start_'+START[n]:'','engine_off','gearshift','skid','wind','roll_asphalt']))}}
+  function enter(v){for(const s of slots)if(s.v===v)rel(s);drop(M.layers);cur=v;gear=v&&v.gear||1;boost=0;wasOn=false;M.cls=v?classOf(v):null;tScan=0;pops=0;miss=0;stopped=true;quiet();if(v&&CLASSES[M.cls]){M.rpm=0;const n=M.cls;ahead(v);E.want([0,1,2,3].map(i=>`eng_${n}_l${i}`).concat(CLASSES[n].cyl?[`eng_${n}_o0`,`eng_${n}_o1`]:[],[START[n]?'start_'+START[n]:'','engine_off','gearshift','skid','wind','roll_asphalt']))}}
   function drive(v,dt){const C=CLASSES[M.cls],sp=Math.abs(v.speed||0),c=v.controls||NONE,mod=v.mods||NONE,D=dmgOf(v),loose=v.loose||NONE,e=bad(v),kind=v.M?.kind||G.vehicles?.models?.[v.model]?.kind||'car',on=v.engineOn!==false&&!v.wrecked,thr=on?clamp(Math.max(c.throttle||0,sp<.5&&c.brake>0&&v.speed<0?c.brake:0)):0,P=(n,vol,o)=>E.play(n,{pos:v.pos,vol,...o}),pos=v.pos,wheels=kind==='car'||kind==='bike',air=v.grounded===false||v.wheelsOnGround===0;
     if(on&&!wasOn&&C&&sp<2&&START[M.cls]){if(e>.55)P('start_fail',.9);P('start_'+START[M.cls],.9,{delay:e>.55?.9:0,wait:.6});M.rpm=0}if(!on&&wasOn&&C)P('engine_off',.8);wasOn=on;
     M.load+=(thr-M.load)*Math.min(1,dt*9);const wet=(G.sky?.wet||0)>.4;

@@ -6,7 +6,7 @@ const FAMILY={compact:'compact',sedan:'sedan',v8:'pickup',sport:'sport',diesel:'
 const MOOD={tap:()=>[.1+.08*Math.random()],double:()=>[.11,.1,.16+.08*Math.random()],greet:()=>[.09,.09,.09,.16,.2],annoyed:()=>[.45+.35*Math.random()],angry:()=>[.35,.12,1.1+.9*Math.random()],furious:()=>[.3,.1,.3,.1,1.9+1.2*Math.random()],panic:()=>[1.6+1.4*Math.random()]};
 export const hornOf=v=>{const M=v&&v.M||v||{},id=v&&v.model||M.id;if(M.horn)return'horn_'+M.horn;if(M.kind==='heli')return null;return'horn_'+(MODEL[id]||(M.mass>7000?'truck':M.mass>3500?'bus':FAMILY[M.engine]||'sedan'))};
 export function createHorns(G,E){
-  const on=new Map(),seq=[];const H={on};
+  const on=new Map(),seq=[],far=[];const H={on};
   const tune=v=>v._hornT??(v._hornT=1+(((v.id||0)*37%17)/8-1)*.013);
   H.press=(v,secs=.3,vol=1)=>{if(!v||!v.pos||v.wrecked)return;const t=E.now();let q=on.get(v);if(!q){const n=hornOf(v);if(!n||E.gainAt(v.pos,9)<=0&&!v.isPlayer)return;q={l:E.loop(n,{pos:v.pos,vol:0},'horn'),until:0,vol};on.set(v,q)}q.vol=vol;q.until=Math.max(q.until,t+Math.max(.09,secs));place(v,q)};
   const place=(v,q)=>{const d=v.dmg?.front||0,mine=v===G.player?.vehicle;q.l.set({pos:v.pos,vol:q.vol*(mine?.62:1)*(1-.45*d),rate:tune(v)*(1-.07*Math.max(0,d-.3))*(d>.6?1+.02*Math.sin(E.now()*31):1)})};
@@ -16,10 +16,11 @@ export function createHorns(G,E){
   H.at=(pos,secs=.5,vol=1)=>{let b=null,m=16;for(const v of G.vehicles?.list||[]){const d=(v.pos.x-pos.x)**2+(v.pos.z-pos.z)**2;if(d<m){m=d;b=v}}if(b){H.press(b,secs,vol);return true}return false};
   /** traffic somewhere behind the next corner: a random type of car, one or two short presses */
   const TYPES=['compact','hatch','sedan','taxi','taxi','wagon','van','coupe','bus','suv'];
-  H.far=(pos,vol=1)=>{const n='horn_'+TYPES[Math.random()*TYPES.length|0],p={x:pos.x,y:pos.y,z:pos.z},hit=(t,d)=>setTimeout(()=>{const l=E.loop(n,{pos:p,vol,rate:.96+.08*Math.random()},'horn');setTimeout(()=>l.stop(.06),d)},t);const d=120+300*Math.random();hit(0,d);if(Math.random()<.4)hit(d+110,140+200*Math.random())};
+H.far=(pos,vol=1)=>{const n='horn_'+TYPES[Math.random()*TYPES.length|0],p={x:pos.x,y:pos.y,z:pos.z},t=E.now(),d=.12+.3*Math.random(),rate=.96+.08*Math.random();far.push({n,p,vol,rate,t0:t,t1:t+d,l:null});if(Math.random()<.4)far.push({n,p,vol,rate,t0:t+d+.11,t1:t+d+.25+.2*Math.random(),l:null})};
   H.stop=v=>{const q=on.get(v);if(q){q.l.stop(.06);on.delete(v)}};
   H.update=()=>{const t=E.now();
     for(let i=seq.length-1;i>=0;i--){const s=seq[i];while(s.i<s.p.length&&t>=s.t){if(s.i%2===0&&!s.v.wrecked&&!s.v.removed)H.press(s.v,s.p[s.i]);s.t+=s.p[s.i++]}if(s.i>=s.p.length)seq.splice(i,1)}
+    for(let i=far.length-1;i>=0;i--){const q=far[i];if(!q.l&&t>=q.t0)q.l=E.loop(q.n,{pos:q.p,vol:q.vol,rate:q.rate},'horn');if(t>=q.t1){q.l?.stop(.06);far.splice(i,1)}}
     const me=G.player?.vehicle;if(me&&me.controls?.horn)H.press(me,.12);
     for(const [v,q] of on)if(t>=q.until||v.wrecked||v.removed)H.stop(v);else place(v,q)};
   return H}

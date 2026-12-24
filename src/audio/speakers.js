@@ -49,4 +49,4 @@ export function personal(id,sex='m',scale=1,old=false){const h=hash(id),L=(sex==
 export function castVoice(id){const c=CAST_VOICES[id];return c?{oq:.6,tilt:6,breath:.05,rough:.25,creak:.1,rate:1,range:1,...c,id,seed:hash(id)%97+1}:null}
 const cache=new WeakMap();
 /** voice of an actor: story id first, then the look */
-export function speaker(a){if(!a)return castVoice('mika');let p=cache.get(a);if(p)return p;const id=a.cast||a.castId||a.storyId;p=castVoice(id);if(!p){const l=a.look||{};if(a.isPlayer)p=castVoice('mika');else p=personal(a.id??a.uid??a.name??Math.random(),l.sex==='f'?'f':'m',l.scale||1,!!(l.old||l.age>60))}cache.set(a,p);return p}
+export function speaker(a){if(!a)return castVoice('mika');let p=cache.get(a);if(p)return p;const id=a.cast||a.castId||a._cast||a.storyId;p=castVoice(id);if(!p){const l=a.look||{};if(a.isPlayer||a.kind==='player')p=castVoice('mika');else p=personal(a.id??a.uid??a.name??Math.random(),l.sex==='f'?'f':'m',l.scale||1,!!(l.old||l.age>60))}cache.set(a,p);return p}

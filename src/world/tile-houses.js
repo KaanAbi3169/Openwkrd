@@ -12,7 +12,7 @@ export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.materi
   /** walls and signs of a whole tile */
   function*walls(t){t.houses=index.get(t.k)?.houses||[];if(!t.houses.length){t.hbuilt=true;return}const g=bg,sg=new Signs(A.signMeta);g.reset();g.rec=null;const sp=specs(t);t.boxes=[];
     for(const b of t.houses){const s=sp.get(b.id),lo=lowest(b);b._lo=lo;b._front=b.set??6;base(g,sg,b,s,lo);const D=DOORS[s.door];g.seed=b.seed%251;g.frame(b.door.x,b.door.y,b.door.z,b.yaw);g.mat(D.lay,W.plain,0,D.lay===60?0:9).col(D.lay===60?[0,0,0]:D.lay===61?'#8e979c':s.doorC).ao(.8,1);const w=D.w/D.n;for(let i=0;i<D.n;i++){if(D.lay===60)g.col([doorPicture(b)*20+10,i*255,0]);g.face(-D.w/2+i*w,-D.w/2+(i+1)*w,.02,D.h,-.3,i?1:0,0,i?0:1,1)}g.ao(1,1);yield}
-    if(g.nv){yield;t.house=mesh(g.build(),true);t.house.castShadow=t.d<90}
+    if(g.nv){yield;const q=g.build(undefined,false);yield;q.computeBoundingSphere();yield;t.house=mesh(q,true);t.house.castShadow=t.d<90}
     if(sg.nv){t.signs=sg.mesh(A.signMaterial);t.signs.frustumCulled=true;t.signs.geometry.computeBoundingSphere();t.signs.matrixAutoUpdate=false;group.add(t.signs)}
     if(sg.missing.size)api.missing.push(...sg.missing);t.hbuilt=true}
   /** collision and doors */
@@ -25,7 +25,7 @@ export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.materi
         acts.push(G.interact.add({x:b.door.x+sn*.8,y:b.door.y,z:b.door.z+cs*.8,r:1.9,building:b,label:`${b.name||LABEL[b.kind]||'Gebäude'} betreten`,fn:()=>{A.openDoor(b.id);G.interiors?.enter?.(b)},when:()=>!(G.interiors&&G.interiors.current)}))}}
     else if(!on&&t.hids){for(const i of t.hids)G.collision.remove(i);for(const a of t.acts)G.interact.remove(a);t.hids=t.acts=null}}
   function*porches(t){const sp=specs(t);scratch.reset();for(const b of t.houses){scratch.gnd=(x,z)=>ht(scratch.ox+x*scratch.c+z*scratch.s,scratch.oz-x*scratch.s+z*scratch.c)-b.y;const s=sp.get(b.id);s.lite=(G.render?.quality?.tier??1)<2;yield*detailSteps(scratch,b,s);yield}
-    if(!tilesHas(t)){return}if(scratch.nv){t.porch=mesh(scratch.build(),t.d<30)}t.pbuilt=true}
+    const q=scratch.nv?scratch.build(undefined,false):null;yield;q?.computeBoundingSphere();yield;if(!tilesHas(t)){q?.dispose();return}if(q)t.porch=mesh(q,t.d<30);t.pbuilt=true}
   let tilesHas=()=>true;
   const api={missing:[],marks,solid,bind(f){tilesHas=f},
     /** next piece of work: walls of the nearest tile, then its details */

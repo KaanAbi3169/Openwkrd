@@ -56,7 +56,7 @@ function elev(id,x,z){
   const notch=Math.exp(-(((x-46)/95)**2))*ss(-1130,-900,z);h=lerp(h,17,notch);                  // gap where the north bridge lands
   const peak=Math.exp(-(((x-420)/150)**2+((z+1850)/140)**2));h=lerp(h,172,peak*.92);            // summit of the observatory
   // reservoir basin and the gorge below the dam
-  if(x>-1000&&x<60&&z<-600&&z>-2350){const li=lakeIn(x,z);if(li>-170){const rim=LAKE+9+7*fine;h=lerp(h,Math.max(h,rim),ss(-170,-20,li));if(li>-26)h=li>0?LAKE-1-Math.min(17,li*.42):Math.min(h,LAKE-1+(-li)*.5)}
+  if(x>-1000&&x<60&&z<-600&&z>-2350){const li=lakeIn(x,z);if(li>-170){const rim=LAKE+9+7*fine;h=lerp(h,Math.max(h,rim),ss(-170,-20,li));if(li>-26)h=li>0?LAKE-1-Math.min(17,li*.42):Math.min(h,LAKE-1+(-li)*.5);else h=smin(h,LAKE+12+(-li-26)*(1.25+.5*fine),6)}
     const[d,q]=lineD(x,z,RIVER),bed=13+q*q*26,side=lerp(1.15,.32,ss(.15,.8,q));const g=SEA-2.4+Math.max(0,d-bed)*side;if(g<h)h=smin(g,h,6)}
   const qd=Math.hypot(x-QUARRY.x,z-QUARRY.z)+(vn(x/33,z/33)-.5)*34;                             // terraced pit
   if(qd<QUARRY.r+30){const dep=Math.max(0,Math.min(1,(QUARRY.r-qd)/92))*32,st=8,f=dep/st,t=Math.floor(f)+ss(.7,1,f%1);h=lerp(h,Math.max(h,30),ss(QUARRY.r+30,QUARRY.r,qd))-t*st}

@@ -67,7 +67,7 @@ export function*buildGround(tile,ti,tj){const B=buf;B.reset();const x0=OX+ti*TX,
   const W=lattice(ti-1,tj),E=lattice(ti+1,tj),U=lattice(ti,tj-1),D=lattice(ti,tj+1),h=(i,j)=>i<0?lat(W,ti-1,tj,N-1,j):i>N?lat(E,ti+1,tj,1,j):j<0?lat(U,ti,tj-1,i,N-1):j>N?lat(D,ti,tj+1,i,1):a[j*N1+i];
   let hmin=1e9;
   const point=(i,j,dy)=>{const y=h(i,j),gx=(h(i+1,j)-h(i-1,j))/(2*SX),gz=(h(i,j+1)-h(i,j-1))/(2*SZ),l=1/Math.sqrt(1+gx*gx+gz*gz),x=x0+i*SX,z=z0+j*SZ;cover(x,z,y,Math.hypot(gx,gz),cov);if(y<hmin)hmin=y;
-    B.nx=-gx*l*127;B.ny=l*127;B.nz=-gz*l*127;const t=cov.t;B.r=Math.min(255,t[0]*200);B.g=Math.min(255,t[1]*200);B.b=Math.min(255,t[2]*200);B.w=0;B.put(x,y-dy,z,cov.r,cov.s,cov.d,cov.c)};
+    B.nx=-gx*l*127;B.ny=l*127;B.nz=-gz*l*127;const t=cov.t;B.r=Math.min(255,t[0]*200);B.g=Math.min(255,t[1]*200);B.b=Math.min(255,t[2]*200);B.w=Math.min(255,cov.f*255);B.put(x,y-dy,z,cov.r,cov.s,cov.d,cov.c)};
   B.A=B.B=L.grass;B.kind=LAND;B.mx=0;
   for(let j=0;j<=N;j++){for(let i=0;i<=N;i++)point(i,j,0);yield}
   const SKIRT=9;for(let i=0;i<=N;i++)point(i,0,SKIRT);for(let i=0;i<=N;i++)point(i,N,SKIRT);yield;for(let j=0;j<=N;j++)point(0,j,SKIRT);for(let j=0;j<=N;j++)point(N,j,SKIRT);yield;

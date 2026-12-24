@@ -68,6 +68,11 @@ export function createPlants(G,index){
       for(const p of d.pads)if(p.id&&inTile(t,p.x,p.z)){pad(p,put,sign,RC);yield}
       yield*hedgerows(t,plant)}
     else yield*hedgerows(t,plant);
+    /* rock faces: beds of rock set into every steep slope that is no embankment of a road */
+    {const G5=5.6;let w=0;for(let j=Math.ceil(t.z0/G5);j<(t.z0+TZ)/G5;j++){for(let i=Math.ceil(t.x0/G5);i<(t.x0+TX)/G5;i++){const x=(i+(hash(i,j,51)-.5)*.7)*G5,z=(j+(hash(i,j,52)-.5)*.7)*G5;if(!inTile(t,x,z)||cell(t,x,z))continue;
+        const gx=(latticeHeight(x+3,z)-latticeHeight(x-3,z))/6,gz=(latticeHeight(x,z+3)-latticeHeight(x,z-3))/6,s=Math.hypot(gx,gz);if(s<.72||hash(i,j,53)>.2+s*.5*(.35+1.3*vn(x/31,z/31)))continue;if(tier()<2&&hash(i,j,58)<.3)continue;const sc=.8+hash(i,j,54)**2*1.2;if(clearance(x,z)<3.6*sc+2.4)continue;
+        const dx=-gx/s,dz=-gz/s,X=x+dx*1.5*sc,Z=z+dz*1.5*sc,y=latticeHeight(X,Z);if(y<waterLevel(x,z)-2.5)continue;const up=(latticeHeight(x-dx*4.4*sc,z-dz*4.4*sc)-y+1)/(5.6*sc);if(up<.42||Math.min(latticeHeight(X-dz*3.6*sc,Z+dx*3.6*sc),latticeHeight(X+dz*3.6*sc,Z-dx*3.6*sc))<y-1.8*sc*Math.min(1,up))continue;   // no higher than the slope behind it, no end hanging in the air
+        st.use(b,()=>st.plant('crag'+(1+(hash(i,j,55)*3|0)),x,y-.35*sc,z,Math.atan2(dx,dz)+(hash(i,j,56)-.5)*.5,sc,Math.min(up,.85+hash(i,j,57)*.4)));spot.push([x,z,2.6*sc])}if(++w%2===0)yield}}
     /* wild land: a jittered grid of 6.4 m over the whole map */
     const i0=Math.ceil(t.x0/STEP),i1=Math.ceil((t.x0+TX)/STEP),j0=Math.ceil(t.z0/STEP),j1=Math.ceil((t.z0+TZ)/STEP);let w=0;
     for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=(i+hash(i,j,1)*.84)*STEP,z=(j+hash(i,j,2)*.84)*STEP,h=hash(i,j,3);if(!inTile(t,x,z)||cell(t,x,z))continue;const set=zoneAt(x,z);if(set==='airfield'&&h>.01)continue;

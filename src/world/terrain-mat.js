@@ -68,7 +68,7 @@ vec2 land(vec3 q,float n1,float n2,out float t){vec4 a=vec4(.42+(n1-.5)*.25,q.x+
 const FRAG=`
 {
  vec2 w=vWP.xz;vec3 an=abs(vWN);vec2 uv=an.y>(vM.w>11.5?.76:.55)?w:(an.x>an.z?vWP.zy:vWP.xy);if(vM.w<3.5&&vP.x>.5&&vM.w<.5)uv=uv.yx;
- vec2 gx=dFdx(uv),gy=dFdy(uv);float kind=vM.w;float wear=vTi.a;
+ vec2 gx=dFdx(uv),gy=dFdy(uv);float kind=vM.w;float wear=kind>11.5?0.:vTi.a;
  vec4 n1=texture2D(uNoi,w*.0117);vec4 n2=texture2D(uNoi,w*.093+.3);
  vec3 c;float t=vMix,LA=vM.x,LB=vM.y;if(kind>11.5){vec2 q=land(vP.xyz,n1.r,n2.r,t);LA=q.x;LB=q.y;}else if(LB!=LA)t=clamp((vMix+(n2.r*.65+n1.g*.35-.5)*.9-.5)*4.+.5,0.,1.);else t=0.;
  gDet=vec4(.5,.8,.5,.5);float hard=0.;
@@ -115,7 +115,15 @@ const FRAG=`
   c*=1.-.32*smoothstep(.45,.0,abs(d))*(1.-on*.5)*step(0.,pz);c*=1.-.35*smoothstep(1.6,0.,e);
   float lawn=1.-on;c*=mix(vec3(1.),mix(vec3(.72,.76,.66),vec3(1.18,1.1,1.),n1.r),lawn);}
  if(kind>11.5){float a=abs(vP.w);if(a>.45){float r=abs(fract((vP.w>0.?w.x:w.y)/1.15)-.5)*2.,f=clamp(fwidth(r)*1.3,0.,1.);c*=mix(1.,mix(.62+.62*smoothstep(.25,.75,r),.95,f),smoothstep(.45,.6,a));}   // crop rows
-  c*=mix(vec3(.86,.9,.8),vec3(1.14,1.08,1.),n1.r)*mix(1.,.8+.4*texture2D(uNoi,w*.0031+.2).r,.8);}
+  c*=mix(vec3(.86,.9,.8),vec3(1.14,1.08,1.),n1.r)*mix(1.,.8+.4*texture2D(uNoi,w*.0031+.2).r,.8);
+  float st=smoothstep(.86,.7,an.y);if(st>0.){ // bare rock: beds of different hardness, joints down the face, damp streaks, moss on every small ledge
+   vec4 wr=texture2D(uNoi,uv*.013),wf=texture2D(uNoi,uv*.071+.4);float y=vWP.y+(wr.r-.5)*9.+(wf.g-.5)*1.4,px=fwidth(y)+.02;
+   float b1=y/2.3,b2=y/.62,h1=h21(vec2(floor(b1),5.)),h2=h21(vec2(floor(b2),9.)),l1=1.-smoothstep(.0,.05+px*.44,abs(fract(b1)-.5)*-2.+1.),l2=(1.-smoothstep(.0,.1+px*1.6,abs(fract(b2)-.5)*-2.+1.))*min(1.,.25/px);
+   float jx=(an.x>an.z?vWP.z:vWP.x)+(wf.r-.5)*2.6+h1*7.,jc=jx/3.1,jl=(1.-smoothstep(0.,.03+fwidth(jx)*.35,abs(fract(jc)-.5)*-2.+1.));
+   vec3 k=c*(.62+.5*h1)*(.86+.28*h2)*mix(vec3(.9,.93,1.),vec3(1.06,1.,.9),h21(vec2(floor(b1),floor(jc))));k*=(1.-.62*l1)*(1.-.3*l2)*(1.-.5*jl);
+   k*=1.-.3*smoothstep(.52,.75,texture2D(uNoi,vec2(uv.x*.09,uv.y*.006)).r);k=mix(k,vec3(.085,.105,.04),smoothstep(.56,.72,wr.g*.6+wf.b*.4)*smoothstep(.35,.0,fract(b1))*.75);c=mix(c,k,st);}
+  float fo=vTi.a*smoothstep(300.,620.,length(cameraPosition-vWP))*(1.-st*.6);if(fo>0.){float cr=texture2D(uNoi,w*.031).r*.55+texture2D(uNoi,w*.083+.6).g*.45;c=mix(c,mix(vec3(.018,.034,.014),vec3(.062,.092,.03),smoothstep(.3,.72,cr)),fo*smoothstep(.22,.42,cr+vTi.a*.25));}   // where the trees are no longer drawn: the canopy
+ }
  // large scale variation
  float org=ORG[int(LA+.5)];c*=mix(.93,1.,org*.2+.6)+(n1.r-.5)*mix(.22,.5,org)+(n2.r-.5)*.16;
  float lf0=fwidth(w.x)+fwidth(w.y);

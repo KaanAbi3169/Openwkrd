@@ -30,7 +30,20 @@ export const MIXED={
     for(const x of[-.46,.46])for(const z of[-.45,.45])k.box(.055,2.08,.055,[x,1.12,z],F);for(const y of[.32,.78,1.24,1.7,2.08])for(const x of[-.46,.46])k.box(.03,.035,.86,[x,y,0],D);for(const y of[.32,.78,2.08])k.box(.88,.035,.03,[0,y,-.45],D);
     k.box(.62,1.25,.035,[0,1.42,-.43],'#8b9094').box(.5,.03,.26,[0,.98,-.3],'#9aa0a4').box(.05,.9,.05,[0,.5,-.43],F).box(.3,.24,.07,[0,.82,-.35],'#26282b').box(.26,.2,.02,[0,.82,-.305],'#c8b465');return scanGeo(pack('payphone'),k.done(.3),new THREE.Matrix4().makeTranslation(.02,1.06,-.33))},
 };
+/** Rock face to be set into a steep slope, front = +Z (downhill), about 8 m wide and 6.4 m high. The surface is the outermost of many tilted planes
+ *  (joint faces), cut by a few ledges, so it breaks into flat facets with sharp edges; the rim runs back into the hill. */
+function crag(seed){const r=(i,j=0)=>{const v=Math.sin(i*127.1+j*311.7+seed*74.7)*43758.5453;return v-Math.floor(v)},NX=8,NY=7,P=[],k=new Kit();
+  for(let c=0;c<15;c++)P.push([(r(c,1)-.5)*7.4,r(c,2)*6.2-.4,1.1+r(c,3)*1.5,(r(c,4)-.5)*.95,-.12-r(c,5)*.55]);      // anchor x,y, depth, tilt across, tilt up
+  const led=[1.5+r(1,7)*.9,3.5+r(2,7)*.9],V=[];
+  for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){const u=i/NX*2-1,v=j/NY,e=(r(i,j+20)-.5)*(i%NX?1:1.8),f=(j%NY?r(j,i+40)-.5:0),x=u*4+e*.55,y=-1.2+v*7.6+f*.5+(j===NY?(r(i,60)-.6)*1.5:0);let best=1e9,d=0;
+    for(const q of P){const dx=x-q[0],dy=y-q[1],w=dx*dx+dy*dy*1.3;if(w<best){best=w;d=q[2]+dx*q[3]+dy*q[4]}}
+    d+=(y<led[0]?.75:0)+(y<led[1]?.55:0)-Math.max(0,y)*.2;const rim=Math.min(1,(1-Math.abs(u))*2.6)*Math.min(1,(1-v)*4+.12);V.push([x,j?y:y-4.5,-3.4+(d+3.4)*rim])}
+  const at=(i,j)=>V[j*(NX+1)+i],tone=['#b3a690','#a89c88','#bcae96','#9f9482'];
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=at(i,j),b=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1),h=tone[(r(i,j+80)*4)|0];if(r(i,j+90)<.5)k.tri([a,b,c],h).tri([a,c,d],h);else k.tri([a,b,d],h).tri([b,c,d],h)}
+  const g=k.done(.01),p=g.attributes.position,c=g.attributes.color,n=g.attributes.normal;
+  for(let i=0;i<p.count;i+=3){const up=n.getY(i),y=(p.getY(i)+p.getY(i+1)+p.getY(i+2))/3,moss=up>.62&&r(i,11)<.7,f=(.92+.2*r(i,12))*(.72+.4*Math.max(0,Math.min(1,up+.55)))*(.86+.03*Math.max(0,Math.min(5,y)));for(let j=i;j<i+3;j++){if(moss)c.setXYZ(j,.2*f,.235*f,.09*f);else c.setXYZ(j,c.getX(j)*f,c.getY(j)*f,c.getZ(j)*f)}}g.attributes.aE.array.fill(-1);return g}
 export const GEO={
+  crag1:()=>crag(1),crag2:()=>crag(4.3),crag3:()=>crag(9.1),
   // sidewalk shed (3 m module, 2.9 m deep) and pipe scaffold (3 m wide, 2 m high, 1.1 m deep), stacked along facades under repair
   shed(){const k=new Kit(),P='#3f6b55',S='#7d8286',W='#8a7350';for(const z of[-1.42,1.42]){k.beam([-1.5,2.62,z],[1.5,2.62,z],.05,S).beam([-1.5,2.35,z],[-.7,2.62,z],.025,S).beam([1.5,2.35,z],[.7,2.62,z],.025,S);k.box(3,.12,.1,[0,2.72,z],'#5a5046')}
     for(let i=0;i<5;i++)k.box(.08,.14,2.9,[-1.3+i*.65,2.84,0],'#6b5a41');k.box(3,.05,2.95,[0,2.935,0],W);k.box(3,1.05,.03,[0,3.46,1.46],P);for(const x of[-1.49,-.5,.5,1.49])k.box(.07,1.1,.05,[x,3.47,1.42],'#2f5442');k.box(3,.06,.09,[0,4,1.45],'#2f5442');for(const x of[-.75,.75])k.box(.3,.05,.12,[x,2.7,.4],'#fff0d0',{e:1});return k.done(0.01)},

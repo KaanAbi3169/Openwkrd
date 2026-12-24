@@ -20,7 +20,7 @@ export class Gait{
   /** flat frame along the travel direction, height, pitch at phase f (0 = touchdown) -> T[0..2]; T[3]=swing progress or -1 */
   path(f,v){const D=this.D,S=this.S,T=this.T,A=this.a*S,B=(1-this.a)*S;if(f<D){const q=f/D;T[0]=A-S*q;T[1]=0;const w=.16,qr=.56-.12*this.r;T[2]=q<w?this.P1*(1-ease(q/w)):q>qr?this.P0*Math.pow((q-qr)/(1-qr),1.7):0;T[3]=-1;return T}
     const u=(f-D)/(1-D),u2=u*u,u3=u2*u,vt=v*(1-D)/this.hz,m0=-vt*.45,m1=-vt*.4;T[0]=(2*u3-3*u2+1)*-B+(u3-2*u2+u)*m0+(-2*u3+3*u2)*A+(u3-u2)*m1;T[1]=this.H*Math.sin(PI*Math.pow(u,.78));T[2]=this.swingPitch(u);T[3]=u;return T}
-  swingPitch(u){const uk=this.uk,ue=.8+.13*this.r;return u<uk?this.P0+(this.Pk-this.P0)*Math.sin(PI/2*u/uk):u<ue?this.P1+(this.Pk-this.P1)*(1-ease((u-uk)/(ue-uk))):this.P1}
+  swingPitch(u){const uk=this.uk,ue=.8-.03*this.r;return u<uk?this.P0+(this.Pk-this.P0)*Math.sin(PI/2*u/uk):u<ue?this.P1+(this.Pk-this.P1)*(1-ease((u-uk)/(ue-uk))):this.P1}
   /** ankle offset (forward, up) of a foot rolled by pitch p */
   static off(p,o){if(p>0){const c=Math.cos(p),s=Math.sin(p),b=p>.21?TIP:BALL,a=p>.21?.01:ANK;o[0]=b-b*c+a*s;o[1]=b*s+a*c}else{const c=Math.cos(p),s=Math.sin(-p);o[0]=HEEL*c-HEEL-ANK*s;o[1]=HEEL*s+ANK*c}return o}
   /** feet of a standing pose frame -> home[x,z,yaw,pitch]x2 (flat frames in model space) */

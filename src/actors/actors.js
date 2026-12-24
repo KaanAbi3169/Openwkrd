@@ -19,7 +19,7 @@ export default function create(G){
   const list=[];let nid=1,t=0,frame=0;
   const V=new THREE.Vector3(),V2=new THREE.Vector3(),camF=new THREE.Vector3(),camP=new THREE.Vector3();
   const FLOOR0=(x,z,y)=>G.collision.floorAt(x,z,y);
-  const LOCO={speed:0,strafe:0,aiming:false,aimYaw:0,aimPitch:0,crouch:false,air:false,swim:false,drive:false,sit:false,seatY:null,grips:null,seat:null,pose:null,combat:false,panic:false,injured:0,look:null,idle:null,steer:0,root:null,floor:FLOOR0,bal:null};
+  const LOCO={speed:0,strafe:0,aiming:false,aimYaw:0,aimPitch:0,crouch:false,air:false,swim:false,drive:false,sit:false,seatY:null,grips:null,seat:null,pose:null,combat:false,panic:false,injured:0,look:null,idle:null,steer:0,root:null,at:null,floor:FLOOR0,bal:null};
   const IDLES=['idle','idle_look','idle','idle_hips','idle','idle_cross'];   // someone who waits shifts their weight now and then
   // where the model stands in the world (x, height, z, scale) and what the ground is: lets near feet stay where they were put down
   const ROOT=new Float64Array(4);
@@ -46,6 +46,21 @@ export default function create(G){
   const floor=(x,z,maxY)=>{const y=G.collision.floorAt(x,z,maxY);if(y>maxY+1.5&&x<2900&&G.city.baseHeight&&G.city.bridges){const b=G.city.baseHeight(x,z);if(b<y-1.5)return b}return y};
   const water=(x,z)=>x>2900?-1e9:(G.terrain?.waterHeight?.(x,z)??G.city.SEA);
 
+  /** everybody walks a little differently: tempo, track width, toes, foot lift, arm swing, posture. Same person, same walk. */
+  function traits(a){const A=a.model.anim;if(!A||!A.g||a.kind==='player')return;const l=a.look||{},f=l.sex==='f',h=parseInt(String(l.colors?.[1]||'#000').slice(1),16)||0,R=h>>16,B=h&255;let n=(a.id*2654435761)>>>0;const r=(lo,hi)=>{n=(Math.imul(n^(n>>>15),2246822519)+0x9e3779b9)>>>0;return lo+(hi-lo)*n/4294967296};
+    const old=R>0x78&&Math.abs(R-B)<0x26||r(0,1)<.07,big=r(0,1)<.16,mood=r(-1,1),g=A.g;a.elder=old;   // grey hair: shorter, careful steps
+    g.tempo=r(.94,1.07)*(old?1.05:big?.95:1)*(f?1.02:1);g.width=r(.8,1.12)*(f?.82:1)*(old?1.3:big?1.3:1);g.toe=r(.05,.17)+(big?.09:0)+(old?.06:0);g.liftK=r(.9,1.12)*(old?.82:1);
+    A.armK=clamp(r(.6,1.12)*(old?.7:1)+mood*.08,.4,1.2);A.posture=r(-.03,.05)+(old?.13:0)-mood*.045;A.shrug=Math.max(0,-mood)*.05}
+  /** where the eyes go: an event that was reported, fast cars, somebody close, the player; otherwise a glance around now and then */
+  function gaze(a){a.gazeT=t+.35+Math.random()*.4;let x=0,y=1.6,z=0,on=false;const px=a.pos.x,pz=a.pos.z,g=a.gz;if(g&&g.t>t){x=g.x;y=g.y;z=g.z;on=true}
+    else{a.gz=null;let bs=1e9;const c=Math.sin(a.yaw),d=Math.cos(a.yaw),see=(X,Y,Z,w)=>{const dx=X-px,dz=Z-pz,q=Math.hypot(dx,dz)||.01,fr=(dx*c+dz*d)/q;if(fr<-.25)return;const s=q*w-fr;if(s<bs){bs=s;x=X;y=Y;z=Z;on=true}};
+      const tg=a.brain?.target||a.target;if(tg?.pos&&!tg.dead)see(tg.pos.x,tg.pos.y+1.5,tg.pos.z,.02);const p=G.player;if(p&&p!==a&&!p.dead&&!p.hidden){const q=Math.hypot(p.pos.x-px,p.pos.z-pz);if(q<(p.speed>3.2||p.aiming||p.vehicle&&Math.abs(p.vehicle.speed||0)>9?13:3.6))see(p.pos.x,p.pos.y+1.6,p.pos.z,.25)}
+      for(const v of G.vehicles?.list||[]){if(Math.abs(v.speed||0)<7||v===a.vehicle)continue;const q=Math.abs(v.pos.x-px)+Math.abs(v.pos.z-pz);if(q<17)see(v.pos.x,v.pos.y+1,v.pos.z,.5)}
+      if(!on&&a.speed>.4){for(const o of near(px+c*1.8,pz+d*1.8,1.9,null,GZ))if(o!==a&&!o.dead&&!o.hidden)see(o.pos.x,o.pos.y+(o.isDown?.3:1.6),o.pos.z,.6)}}
+    if(on){a.gzx=x;a.gzy=y;a.gzz=z;a.gzOn=1}else if(a.gzOn===2&&Math.random()<.6)return;else if(a.speed<.3||Math.random()<.35){const w=a.yaw+(Math.random()*2-1)*.8;a.gzx=px+Math.sin(w)*9;a.gzz=pz+Math.cos(w)*9;a.gzy=a.pos.y+1.2+Math.random();a.gzOn=2;a.gazeT=t+.8+Math.random()*1.8}else a.gzOn=0}
+  function lookOf(a){if(a.lookDir)return a.lookDir;if(a.kind==='player'){if(a.aiming||a.isDown||a.dead||a.vehicle||a.motion||G.input?.locked||!G.camera)return null;const L=a.look2,y=wrap(G.camera.yaw-a.yaw);L.yaw=Math.abs(y)>2?0:clamp(y*.7,-1,1);L.pitch=0;return L}   // the player looks where the camera looks
+    if(!a.gzOn||a.aiming||a.isDown||a.dead)return null;const L=a.look2,dx=a.gzx-a.pos.x,dz=a.gzz-a.pos.z;L.yaw=wrap(Math.atan2(dx,dz)-a.yaw);L.pitch=clamp(Math.atan2(a.gzy-a.pos.y-1.6,Math.max(.5,Math.hypot(dx,dz))),-.5,.5);return L}
+  const GZ=[];
   class Actor{
     constructor(o){
       this.id=nid++;this.kind=o.kind||'ped';this.role=o.role||'civ';this.faction=o.faction||(this.kind==='cop'?'police':this.kind==='gang'?'gang':this.kind==='player'?'player':'civ');
@@ -61,11 +76,14 @@ export default function create(G){
       this.pos.y=G.collision.floorAt(this.pos.x,this.pos.z,o.y!=null?o.y+.6:1e9);if(o.y==null&&this.pos.y>G.collision.groundAt(this.pos.x,this.pos.z)+3)this.pos.y=G.collision.groundAt(this.pos.x,this.pos.z);
       this.model=G.characters.create(this.look);this.object=this.model.object;this.object.position.copy(this.pos);this.object.rotation.order='YXZ';this.object.rotation.y=this.yaw;G.scene.add(this.object);
       if(this.weapon!=='fists')this.showWeapon();
+      traits(this);this.gazeT=Math.random();this.gz=null;this.look2={yaw:0,pitch:0};this.talkT=0;
     }
     /** desired ground velocity in world m/s; stays until changed */
     move(vx,vz){this.wx=vx;this.wz=vz}
     stop(){this.wx=this.wz=0}
     face(yaw){this.targetYaw=yaw}
+    /** turn the eyes and the head to a place for a while, without turning the body */
+    glance(x,y,z,secs=1.6){this.gz={x,y,z,t:t+secs};this.gazeT=0}
     lookAt(x,z){this.targetYaw=Math.atan2(x-this.pos.x,z-this.pos.z)}
     forward(out=new THREE.Vector3()){return out.set(Math.sin(this.yaw),0,Math.cos(this.yaw))}
     get busy(){return this.dead||this.isDown||!!this.motion||t<this.stunUntil||!!(this.bal&&this.bal.on)}
@@ -74,7 +92,7 @@ export default function create(G){
     /** drop every clip and ragdoll state, back to locomotion */
     resetPose(){if(this.bal)this.bal.on=false;say(()=>{const m=this.model;m.stop?.();if(m.anim){m.anim.rag=null;m.anim.down=null;m.force=true}});this.object.rotation.x=this.object.rotation.z=0}
     showWeapon(id=this.weapon){const w=G.combat?.weapons?.[id];say(()=>this.model.hold?.(id==='fists'?null:(w?(w.geo||null):id)))}
-    say(text,secs=2.6){this.model.face?.say(text,secs*.75);bubble(this,text,secs)}
+    say(text,secs=2.6){this.model.face?.say(text,secs*.75);this.talkT=t+secs*.75;bubble(this,text,secs)}
     hurt(n,o){return hurt(this,n,o)}
     jump(v=6.8){if(!this.grounded||this.busy)return false;this.vel.y=v;this.grounded=false;this.airT=.02;this.jumpT=t;this.standOn=null;return true}
     /** scripted move through [x,y,z] points (vault, climb, door slide) – collision and gravity are off meanwhile */
@@ -166,7 +184,7 @@ export default function create(G){
     if(a.motion){const m=a.motion;m.t+=dt/m.dur;const n=m.p.length,u=clamp(m.t)*n,i=Math.min(n-1,u|0),f=u-i,A=i?m.p[i-1]:m.from,B=m.p[i];const e=f*f*(3-2*f);a.pos.lerpVectors(A,B,m.linear?f:n>1?f*.4+e*.6:e);if(m.arc)a.pos.y+=Math.sin(clamp(m.t)*Math.PI)*m.arc;a.stepOff=0;if(m.t>=1){a.motion=null;a.grounded=true;a.airT=0;a.fallV=0;m.onEnd&&say(m.onEnd)}turn(a,dt);return}
     const rg=ragOf(a);if(rg&&!rg.free&&!a.getUpUntil){ragPhysics(a,rg,dt);return}
     const down=a.dead||a.isDown,stun=t<a.stunUntil;let B=a.bal&&a.bal.on?a.bal:null,wx=0,wz=0;if(!down&&!stun){wx=a.wx;wz=a.wz}
-    if(stun&&!B&&!down&&a.grounded&&a.dist<26&&a.kind!=='player'){const q=Math.hypot(a.vel.x,a.vel.z);if(q>.9){const k=Math.min(q,2.3)/q;V2.set(a.vel.x*k,0,a.vel.z*k);a.vel.set(0,0,0);shove(a,V2,{soft:true});B=a.bal&&a.bal.on?a.bal:null;if(a.isDown)return}}
+    if(stun&&!B&&!down&&a.grounded&&a.dist<26&&a.kind!=='player'){const q=Math.hypot(a.vel.x,a.vel.z);if(q>1.9){const k=Math.min(q,2.3)/q;V2.set(a.vel.x*k,0,a.vel.z*k);a.vel.set(0,0,0);shove(a,V2,{soft:true});B=a.bal&&a.bal.on?a.bal:null;if(a.isDown)return}}
     // horizontal acceleration
     if(B)balance(a,B,dt);else{let dx=wx-a.vel.x,dz=wz-a.vel.z;const dl=Math.hypot(dx,dz);if(dl>1e-4){let acc=a.swimming?5:!a.grounded?(down?.4:5):down?9:stun?8:0;
       // on foot: push off hard, reach the speed softly, run out over a step or two. Strollers take it easy.
@@ -289,7 +307,7 @@ export default function create(G){
       let rz=0,rx=0;if((a.isDown||a.dead)&&!a.grounded&&a.airT>.08&&a.model.down!=='rag')rx=clamp(-a.vel.y*.12,-.9,.9);o.z=damp(o.z,rz,8,dt);o.x=damp(o.x,rx,8,dt)}
     a.acc+=dt;const every=pl||d<22?1:d<50?2:vis?3:8;if((frame+a.id)%every)return;const adt=a.acc;a.acc=0;if(!vis&&d>far)return;
     const s=Math.sin(a.yaw),c=Math.cos(a.yaw);LOCO.speed=a.vel.x*s+a.vel.z*c;LOCO.strafe=-a.vel.x*c+a.vel.z*s;LOCO.aiming=a.aiming;LOCO.crouch=a.crouch;LOCO.air=!a.grounded&&!a.swimming&&(a.airT>.12||a.jumpT>t-.2)&&!a.isDown&&!a.dead&&!a.motion||!!a.motion?.air;LOCO.swim=a.swimming&&!a.dead;
-    const v=a.vehicle,bk=!!v&&isBike(v);LOCO.drive=!!v&&!a.dead?(a.seat===0?(bk?'bike':'drive'):(bk?'bike_passenger':'passenger')):false;LOCO.sit=v?false:a.sitting||false;LOCO.seatY=v?(v.seatY??0):(a.seatY??null);LOCO.grips=bk&&a.seat===0?turnGrips(v):null;LOCO.seat=v?.M?.seat||null;LOCO.upright=v?.M?.upright||0;LOCO.steer=v?.controls?.steer||0;LOCO.pose=a.pose||null;LOCO.combat=!!a.combatStance;LOCO.panic=!!a.panic;LOCO.injured=!a.dead&&a.health<a.maxHealth*.3&&a.speed<4?.8:0;LOCO.look=a.lookDir||null;a.stillT=!v&&a.speed<.2&&!a.aiming&&!a.crouch&&!a.combatStance&&(a.weapon||'fists')==='fists'?(a.stillT||0)+adt:0;LOCO.idle=a.idleClip||(a.stillT>5?IDLES[Math.floor(a.stillT/9+a.id*.7)%IDLES.length]:null);const wr=(pl||d<17)&&!v&&!a.dead&&!a.isDown&&a.grounded&&!a.swimming&&!a.sitting&&!(a.vehStand&&Math.abs(a.vehStand.speed||0)>.2);if(wr){const o=a.object.position;ROOT[0]=o.x;ROOT[1]=o.y;ROOT[2]=o.z;ROOT[3]=a.object.scale.x}LOCO.root=wr?ROOT:null;LOCO.bal=a.bal&&a.bal.on?a.bal:null;if(a.motion&&!a.motion.air&&adt>0){const m=a.motion,o=m.lx===undefined;const vx=o?0:(a.pos.x-m.lx)/adt,vz=o?0:(a.pos.z-m.lz)/adt;m.lx=a.pos.x;m.lz=a.pos.z;if(m.walk){LOCO.speed=vx*s+vz*c;LOCO.strafe=-vx*c+vz*s}}
+    const v=a.vehicle,bk=!!v&&isBike(v);LOCO.drive=!!v&&!a.dead?(a.seat===0?(bk?'bike':'drive'):(bk?'bike_passenger':'passenger')):false;LOCO.sit=v?false:a.sitting||false;LOCO.seatY=v?(v.seatY??0):(a.seatY??null);LOCO.grips=bk&&a.seat===0?turnGrips(v):null;LOCO.seat=v?.M?.seat||null;LOCO.upright=v?.M?.upright||0;LOCO.steer=v?.controls?.steer||0;LOCO.pose=a.pose||null;LOCO.combat=!!a.combatStance;LOCO.panic=!!a.panic;LOCO.injured=!a.dead&&a.health<a.maxHealth*.3&&a.speed<4?.8:0;if(!pl&&d<20&&t>a.gazeT)gaze(a);LOCO.look=pl||d<24?lookOf(a):null;LOCO.talk=a.talkT>t?1:0;a.stillT=!v&&a.speed<.2&&!a.aiming&&!a.crouch&&!a.combatStance&&(a.weapon||'fists')==='fists'?(a.stillT||0)+adt:0;LOCO.idle=a.idleClip||(a.stillT>5?IDLES[Math.floor(a.stillT/9+a.id*.7)%IDLES.length]:null);const wr=(pl||d<17)&&!v&&!a.dead&&!a.isDown&&a.grounded&&!a.swimming&&!a.sitting&&!(a.vehStand&&Math.abs(a.vehStand.speed||0)>.2);if(wr){const o=a.object.position;ROOT[0]=o.x;ROOT[1]=o.y;ROOT[2]=o.z;ROOT[3]=a.object.scale.x}LOCO.root=wr?ROOT:null;if(pl){if(!wr){const o=a.object.position;ROOT[0]=o.x;ROOT[1]=o.y;ROOT[2]=o.z;ROOT[3]=a.object.scale.x}LOCO.at=ROOT}else LOCO.at=LOCO.root;LOCO.bal=a.bal&&a.bal.on?a.bal:null;if(a.motion&&!a.motion.air&&adt>0){const m=a.motion,o=m.lx===undefined;const vx=o?0:(a.pos.x-m.lx)/adt,vz=o?0:(a.pos.z-m.lz)/adt;m.lx=a.pos.x;m.lz=a.pos.z;if(m.walk){LOCO.speed=vx*s+vz*c;LOCO.strafe=-vx*c+vz*s}}
     if(a.aiming){let ty=a.yaw,tp=0;const tg=a.aimAt;if(a.kind==='player'){const p=a.aimPoint;ty=Math.atan2(p.x-a.pos.x,p.z-a.pos.z);tp=Math.atan2(p.y-(a.pos.y+(a.crouch?1:1.42)),Math.max(.6,Math.hypot(p.x-a.pos.x,p.z-a.pos.z)))}else if(tg){const p=tg.pos||tg;ty=Math.atan2(p.x-a.pos.x,p.z-a.pos.z);tp=Math.atan2(p.y-a.pos.y,Math.max(1,Math.hypot(p.x-a.pos.x,p.z-a.pos.z)))}LOCO.aimYaw=clamp(wrap(ty-a.yaw),-1.2,1.2);LOCO.aimPitch=clamp(tp,-1.1,1.1)}else LOCO.aimYaw=LOCO.aimPitch=0;
     if(v){LOCO.speed=bk?v.speed||0:0;LOCO.strafe=0}
     say(()=>{a.model.setLoco?.(LOCO);a.model.update?.(adt)})}

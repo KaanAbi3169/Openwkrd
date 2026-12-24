@@ -99,6 +99,7 @@ export default function create(G){
     setLoco(o){this.anim.setLoco(o)}
     play(n,o){return this.anim.play(n,o)}
     stop(w){this.anim.stop(w)}
+    reach(side,x,y,z,up){this.anim.reach(side,x,y,z,up)}
     playing(n){return this.anim.playing(n)}
     reload(d){return this.anim.reload(d)}
     fire(k){this.anim.fire(k)}

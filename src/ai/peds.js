@@ -39,6 +39,7 @@ export default function create(G){
 
   /* ---------- records ---------- */
   function rec(a,st){const p={a,st,t:0,tk:Math.random()*.15,acc:0,dt:.1,to:null,prev:-1,from:null,cross:null,ce:null,jx:rnd(-.85,.85),jz:rnd(-.85,.85),spd:rnd(1.15,1.65),temper:Math.random(),gun:null,sayCd:G.time+rnd(2,12),anim:null,src:null,srcA:null,fear:0,mate:null,wit:null,callT:0,aimT:0,relT:0,aimNow:false,robbed:false,cash:0,ox:a.pos.x,oz:a.pos.z,stall:0,side:chance(.5)?1:-1,sideT:0,dodge:0,dx:0,dz:0,job:null,car:null,frame:-1,miss:0,shotT:0,burst:0,acts:0,jam:0,act:null,hy:null,area:null,repath:0,fast:rnd(4.6,5.9)};
+    if(a.elder){p.spd*=.74;p.fast*=.72}
     const c=CASH[a.district]||CASH.altstadt;p.cash=Math.round(rnd(c[0],c[1]));a.loot=chance(.8)?Math.round(p.cash*.6):0;a.ped=p;
     a.brain={ped:p,update(q,dt){p.frame=G.frame;step(p,dt)}};all.push(p);return p}
   function make({x,z,y,yaw=rnd(-3.1,3.1),role='civ',sex,st='walk',weapon}){const d=city.districtAt(x,z);sex=sex||(role==='worker'?(chance(.86)?'m':'f'):chance(.5)?'m':'f');let look;try{look=G.characters.randomLook(d,sex,role)}catch{}
@@ -110,7 +111,7 @@ export default function create(G){
   // intimidated: drops to the ground, which also ends the call for the police module
   function hangUp(p){relax(p);bark(p,'callstop',true);p.a.knockDown?.(1);p.st='cower';p.t=4;p.src={x:G.player.pos.x,z:G.player.pos.z};p.srcA=G.player}
   /** Something conspicuous (alarm, crash): people stop and stare. */
-  P.notice=(pos,r=20)=>{for(const p of all){if(p.a.dead||p.fear>.5||p.jog||p.a.vehicle||p.st!=='walk'&&p.st!=='pause'||p.cross)continue;if((p.a.pos.x-pos.x)**2+(p.a.pos.z-pos.z)**2<r*r&&chance(.6)&&onWalk(p)){relax(p);p.st='pause';p.act='stand';p.t=rnd(2.5,5);still(p);faceTo(p,pos.x,pos.z)}}};
+  P.notice=(pos,r=20)=>{for(const p of all){if(!p.a.dead&&(p.a.pos.x-pos.x)**2+(p.a.pos.z-pos.z)**2<r*r)p.a.glance?.(pos.x,(pos.y||0)+1,pos.z,rnd(1.5,3.5));if(p.a.dead||p.fear>.5||p.jog||p.a.vehicle||p.st!=='walk'&&p.st!=='pause'||p.cross)continue;if((p.a.pos.x-pos.x)**2+(p.a.pos.z-pos.z)**2<r*r&&chance(.6)&&onWalk(p)){relax(p);p.st='pause';p.act='stand';p.t=rnd(2.5,5);still(p);faceTo(p,pos.x,pos.z)}}};
   /** Shots, explosions … everyone within r reacts, drivers too. */
   P.panic=(pos,r=45,source=null)=>{const pl=source===G.player||source==='player';for(let i=0;i<all.length;i++){const p=all[i],a=p.a;if(a.dead||a.vehicle||p.job==='medic'||p.st==='fight'||p.st==='shoot'||p.st==='call')continue;const d=dist2(a.pos.x,a.pos.z,pos.x,pos.z);if(d>r||p.st==='hands'&&d<12)continue;if(p.st==='flee'){p.t=Math.max(p.t,7);p.src.x=pos.x;p.src.z=pos.z;continue}
       if(d<11&&chance(.28)){relax(p);p.st='cower';p.t=rnd(3.5,7);p.src={x:pos.x,z:pos.z};p.srcA=pl?G.player:null;bark(p,'cower',true)}else if(p.gun&&pl&&d<16&&p.temper>.75)attack(p,G.player);else scare(p,pos,rnd(8,14),pl?G.player:null)}
@@ -140,12 +141,18 @@ export default function create(G){
 
   /* ---------- jump out of the way of cars ---------- */
   function dodge(p){const a=p.a,L=G.vehicles.list;for(let i=0;i<L.length;i++){const v=L[i];if(!v.vel)continue;const sp=Math.hypot(v.vel.x,v.vel.z);if(sp<4.5)continue;const dx=a.pos.x-v.pos.x,dz=a.pos.z-v.pos.z;if(dx*dx+dz*dz>900)continue;const ux=v.vel.x/sp,uz=v.vel.z/sp,al=dx*ux+dz*uz;if(al<0||al-v.hz>sp*1.05)continue;const la=dx*uz-dz*ux;if(Math.abs(la)>v.hx+.85)continue;
-      if(v._tr&&v._tr.mode==='rail'&&!v._tr.panic)continue;const s=la>=0?1:-1,mine=v===G.player.vehicle;p.dodge=.6;p.dx=uz*s*5.6;p.dz=-ux*s*5.6;relax(p);if(mine||chance(.4))bark(p,'dodge',true);if(sp>9&&p.temper<.5&&al<sp*.7)a.play?.('Roll',{loop:false,fade:.05,speed:1.6});p.afterD=mine&&sp>12&&p.st!=='flee'&&chance(.3);return true}return false}
+      if(v._tr&&v._tr.mode==='rail'&&!v._tr.panic)continue;const s=la>=0?1:-1,mine=v===G.player.vehicle;p.dodge=.6;p.soft=false;p.dx=uz*s*5.6;p.dz=-ux*s*5.6;relax(p);a.glance?.(v.pos.x,v.pos.y+1,v.pos.z,2.4);if(mine||chance(.4))bark(p,'dodge',true);if(sp>9&&p.temper<.5&&al<sp*.7)a.play?.('Roll',{loop:false,fade:.05,speed:1.6});p.afterD=mine&&sp>12&&p.st!=='flee'&&chance(.3);return true}return false}
+
+  /* somebody runs straight at a pedestrian: a look, a step aside in good time, and on they go */
+  function yieldTo(p){const a=p.a,o=G.player;if(o.vehicle||o.dead||!(o.speed>3)||a.noCollide||a.sitting||a.stunUntil>G.time)return false;const dx=a.pos.x-o.pos.x,dz=a.pos.z-o.pos.z,sp=Math.hypot(o.vel.x,o.vel.z);if(sp<3)return false;const ux=o.vel.x/sp,uz=o.vel.z/sp,al=dx*ux+dz*uz;if(al<.3||al>sp*1.05)return false;const la=dx*uz-dz*ux;if(Math.abs(la)>.8)return false;
+    const c=Math.sin(a.yaw)*-ux+Math.cos(a.yaw)*-uz;if(c<-.3&&p.temper>.35&&al>1.6)return false;            // back turned: most notice late or not at all
+    const s=Math.abs(la)>.15?Math.sign(la):p.side,k=1.7+1.3*clamp(1.2-al/sp);p.dodge=.42;p.dx=uz*s*k;p.dz=-ux*s*k;p.soft=true;p.anim=null;a.glance?.(o.pos.x,o.pos.y+1.6,o.pos.z,1.8);if(chance(.12))bark(p,'dodge',true);return true}
 
   /* ---------- think (staggered, 5–9 Hz) ---------- */
   function step(p,dt){p.acc+=dt;if((p.tk-=dt)>0)return;const a=p.a;p.dt=Math.min(.5,p.acc);p.acc=0;p.tk=near(a,45)?.1+Math.random()*.04:.2+Math.random()*.06;if(a.dead||a.vehicle)return;if(a.isDown||a.motion){p.anim=null;return}
-    if(p.dodge>0){p.dodge-=p.dt;a.move(p.dx,p.dz);if(p.dodge<=0){if(p.afterD){p.afterD=false;scare(p,G.player.pos,rnd(4,7),G.player)}else if(/^(chat|act|pause)$/.test(p.st)){p.st='walk';p.to=null}}return}
+    if(p.dodge>0){p.dodge-=p.dt;a.move(p.dx,p.dz);if(p.dodge<=0){if(p.soft){p.soft=false;still(p);return}if(p.afterD){p.afterD=false;scare(p,G.player.pos,rnd(4,7),G.player)}else if(/^(chat|act|pause)$/.test(p.st)){p.st='walk';p.to=null}}return}
     if(p.st!=='flee'&&near(a,45)&&dodge(p))return;
+    if(/^(walk|pause|chat|act|area|wait)$/.test(p.st)&&near(a,9)&&yieldTo(p))return;
     if(p.job!=='medic'&&near(a,16)){const pl=G.player,was=p.aimNow;p.aimNow=aimed(p);
       if(p.aimNow&&!/^(hands|fight|shoot)$/.test(p.st)){p.aimT+=p.dt;if(p.st==='call'){if(p.aimT>.2)hangUp(p);return}
         if(p.aimT>.22){p.aimT=0;if(p.gun&&p.temper>.55||p.temper>.965&&near(a,3)){attack(p,pl);return}if(p.st==='flee'?!near(a,7):p.temper>.8&&!near(a,6)){if(p.st!=='flee')scare(p,pl.pos,rnd(8,12),pl)}else{relax(p);p.st='hands';p.relT=0;p.area=null;bark(p,'hands',true)}}}
@@ -190,7 +197,7 @@ export default function create(G){
     bus.on('actorDied',e=>{const a=e.actor;if(!a||a.kind==='player')return;if(a.ped)drop(a.ped,false);if(a.pos.x>2500)return;
       for(const q of all)if(!q.a.dead&&/^(walk|wait|pause|chat|act|area)$/.test(q.st)&&dist2(q.a.pos.x,q.a.pos.z,a.pos.x,a.pos.z)<18&&canSee(q.a,a)){scare(q,a.pos,rnd(7,12),e.by===G.player?G.player:null);if(chance(.5))bark(q,'body',true)}
       if((a.kind==='ped'||a.kind==='gang')&&!a.vehicle){bodies.push({a,t:G.time,sent:false});if(bodies.length>6)bodies.shift()}});
-    bus.on('actorBump',e=>{const p=e.b&&e.b.ped;if(!p)return;p.sayCd=G.time+3;if(p.temper>.94&&e.speed>4)attack(p,e.a)});
+    bus.on('actorBump',e=>{const p=e.b&&e.b.ped;if(!p)return;p.sayCd=G.time+3;p.a.glance?.(e.a.pos.x,e.a.pos.y+1.6,e.a.pos.z,2.5);if(p.temper>.94&&e.speed>4)attack(p,e.a)});
     bus.on('vehicleHit',e=>{if(e.vehicle&&(e.impulse||0)>4)P.notice(e.vehicle.pos,22)});
     bus.on('playerRespawn',()=>{for(const p of all)if(p.st==='fight'||p.st==='shoot')endFight(p)})};
   P.clear=(x,z,r=30)=>{for(let i=all.length-1;i>=0;i--){const p=all[i];if(p&&(x===undefined||(p.a.pos.x-x)**2+(p.a.pos.z-z)**2<r*r))drop(p)}};

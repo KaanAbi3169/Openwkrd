@@ -73,7 +73,7 @@ export class Rig{
     this.fing=[[id,rel[0],mir(fist[1])],[id,mir(rel[0]),fist[1]]].map((x,h)=>x.map(q=>fitH(q,h)));
   }
   /** Clip frames: {n,fps,dur,data}. src = raw clip name or authored def (anim-poses.js) */
-  clip(name){let c=this.clips[name];if(c!==undefined)return c;const def=Rig.defs[name];c=null;if(def)c=def(this);else{const raw=this.gltf.animations.find(a=>a.name===name);if(raw)c=this._bake(raw)}
+  clip(name){let c=this.clips[name];if(c!==undefined)return c;const def=Rig.defs[name];c=null;if(def)c=def(this);else if(name.endsWith('_r')&&Rig.defs[name.slice(0,-2)])c=mirror(this.clip(name.slice(0,-2)));else{const raw=this.gltf.animations.find(a=>a.name===name);if(raw)c=this._bake(raw)}
     if(c)c.name=name;return this.clips[name]=c}
   _bake(raw){const fps=24,n=Math.max(2,Math.round(raw.duration*fps)+1),d=new Float32Array(n*FS),A=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),s=new THREE.Vector3(),D=new Float32Array(NJ*4),v=new THREE.Vector3(),h=/^(Walk|Run|Idle)/.test(raw.name)?.085:0,near=h?[0,0,-Math.sin(h),Math.cos(h),0,0,Math.sin(h),Math.cos(h)]:null; // everyday clips were made for broad shoulders: arms closer to the body
    
@@ -85,6 +85,10 @@ export class Rig{
 }
 Rig.defs={};
 /** interpolated sample of clip c at time t into frame o */
+/** the same movement for the other side: left and right swapped, mirrored about the middle of the body */
+function mirror(c){const d=new Float32Array(c.data.length),sw=[...Array(21).keys()];for(let i=7;i<11;i++){sw[i]=i+4;sw[i+4]=i}for(let i=15;i<18;i++){sw[i]=i+3;sw[i+3]=i}
+  for(let f=0;f<c.n;f++){const o=f*FS,a=c.data;for(let j=0;j<21;j++){const k=o+sw[j]*4,q=o+j*4;d[q]=a[k];d[q+1]=-a[k+1];d[q+2]=-a[k+2];d[q+3]=a[k+3]}for(const [p,q] of [[PB,PB],[PL,PR],[PR,PL]]){d[o+p]=-a[o+q];d[o+p+1]=a[o+q+1];d[o+p+2]=a[o+q+2]}d[o+GL]=a[o+GR];d[o+GR]=a[o+GL]}
+  return{...c,data:d}}
 export function sample(o,c,t,loop){let f=t/c.dur*(c.n-1);if(loop){f%=c.n-1;if(f<0)f+=c.n-1}else f=clampN(f,0,c.n-1);let i=f|0;if(i>=c.n-1)i=c.n-2;const a=f-i,A=i*FS,B=A+FS,d=c.data;for(let j=0;j<84;j+=4)qlerp(o,j,d,A+j,d,B+j,a);for(let j=84;j<FS;j++)o[j]=d[A+j]+(d[B+j]-d[A+j])*a}
 /** o = mix(a,b,t) for joints whose mask bit is set */
 export const M_ALL=(1<<NJ)-1,M_UP=0b000000111111111111000,M_ARMS=0b000000111111110000000,M_RARM=0b111100000000000,M_LARM=0b11110000000,M_LEGS=M_ALL&~M_UP&~0b110,M_HEAD=0b1100000;

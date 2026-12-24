@@ -208,7 +208,7 @@ export class Run{
       const gone=a._isVeh?(a.wrecked||a.health<=0||!G.vehicles.list.includes(a)):(a.dead||!G.actors.list.includes(a)||a.pos.y<-25);if(gone){if(ms.has(a)){this.unmark(ms.get(a));ms.delete(a)}continue}left++;const d=this.dist(a.pos);if(d<near)near=d;if(upd)this.move(ms.get(a),a.pos)}
       if(left!==n){n=left;far=0;if(text)this.obj(text+(all.length>1?' ('+(all.length-left)+'/'+all.length+')':''))}
       // nobody reachable for a long time -> bring the rest back into play
-      if(near>95&&!o.noPull){far+=dt;if(far>45){far=0;for(const a of all)if(!a._isVeh&&!a.dead&&!a.vehicle){const s=G.city.sidewalkNear(G.player.pos.x,G.player.pos.z,22,38);if(s&&G.player.pos.x<2000){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.groundAt(s.x,s.z)+.2}}}}else far=0;
+      if(near>95&&!o.noPull){far+=dt;if(far>45){far=0;for(const a of all)if(!a._isVeh&&!a.dead&&!a.vehicle){const s=G.city.sidewalkNear(G.player.pos.x,G.player.pos.z,22,38);if(s&&G.player.pos.x<2400){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.groundAt(s.x,s.z)+.2}}}}else far=0;
       return left<=(o.leave||0)});for(const m of ms.values())this.unmark(m);end()}
   /** Waves around a point. waves:[()=>actor[]] */
   async waves(list,text,gap=3){for(let i=0;i<list.length;i++){const l=list[i]();G_note(this,list.length>1?'Welle '+(i+1)+' von '+list.length:null);await this.eliminate(l,text);if(i<list.length-1)await this.wait(gap)}}

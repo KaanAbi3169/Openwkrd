@@ -15,7 +15,7 @@ export class Kit{
   beam(a,b,t,hex,n=4,t1=t){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),L=A.distanceTo(B);const g=new THREE.CylinderGeometry(t1,t,L,n,1,t<.4);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()));return this.add(g,hex,{p:A.add(B).multiplyScalar(.5).toArray()})}
   done(ao=.4){const g=mergeGeometries(this.g);const p=g.attributes.position,c=g.attributes.color;for(let i=0;i<p.count;i++){const k=.66+.34*Math.min(1,Math.max(0,p.getY(i))/ao);c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k)}g.computeBoundingSphere();g.computeBoundingBox();return g}
 }
-const STEEL='#6d7278',DARK='#1d1f22',IRON='#1c2622',WOOD='#8a5a33',CONC='#a8a49a',GLASS='#8fb3bd',YEL='#e2a40f',GRN='#1d4a35';
+const STEEL='#6d7278',DARK='#1d1f22',IRON='#1c2622',WOOD='#8a5a33',GLASS='#8fb3bd',YEL='#e2a40f',GRN='#1d4a35';
 // yellow US-style signal head, lens plane at z+.13
 const head=(k,x,y,z)=>{k.box(.36,1.04,.24,[x,y,z],YEL);for(let i=0;i<3;i++){const Y=y+.32-i*.32;k.cyl(.125,.125,.02,8,[x,Y,z+.125],['#4a0d0b','#4d3a08','#0c3a1c'][i],{r:[Math.PI/2,0,0]});k.box(.28,.03,.18,[x,Y+.14,z+.2],'#a87608')}};
 export const HEADS={tl:[[-3.6,5.15,.02]],tl_arm:[[-3.4,5.35,.02],[-6.7,5.45,.02]]};   // lens anchors

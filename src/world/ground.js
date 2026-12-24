@@ -1,6 +1,6 @@
 // Ground of the new regions: roads (splines with a height profile), junctions, pads and the terrain lattice carved around them.
 // One truth for physics and pictures: stream.js draws exactly the lattice and strips that groundHeight() interpolates.
-import {natural,ss,SEA,DEEP,CORE,TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1} from './land.js';
+import {natural,ss,SEA,DEEP,TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1} from './land.js';
 import {clamp,lerp} from '../core/util.js';
 export const N=48,SX=TX/N,SZ=TZ/N;                                      // lattice: 48 x 48 cells per tile, 5.25 x 5 m
 const M=7.8,LOW=.35;                                                   // lattice points this close to a road stay LOW below it, so no triangle cuts through the asphalt
@@ -31,7 +31,7 @@ export function shape(e){const p=e.pts,n=p.length/3;e.cum=[0];for(let i=1;i<n;i+
 /** Height profile: follow the smoothed ground, keep the slope limit, meet both end heights. e.nat = ground under every point. */
 export function profile(e,ya,yb,o){const n=e.cum.length,p=e.pts,C=ROAD[e.cls],nat=e.nat=[],Y=new Float64Array(n),L=e.len,s=e.cum;
   for(let i=0;i<n;i++)nat.push(natural(p[i*3],p[i*3+2]));
-  if(o.rise!==undefined){for(let i=0;i<n;i++){const t=s[i]/L,q=ss(e.cut[0],L-e.cut[1],s[i]);Y[i]=lerp(ya,yb,q)+o.rise*Math.sin(Math.PI*clamp((s[i]-e.cut[0])/(L-e.cut[0]-e.cut[1])))**2}}
+  if(o.rise!==undefined){for(let i=0;i<n;i++){const q=ss(e.cut[0],L-e.cut[1],s[i]);Y[i]=lerp(ya,yb,q)+o.rise*Math.sin(Math.PI*clamp((s[i]-e.cut[0])/(L-e.cut[0]-e.cut[1])))**2}}
   else{const min=o.min??SEA+2.8,G=nat.map(h=>Math.max(h,min)+(o.lift||0)),fa=e.cut[0]+3,fb=L-e.cut[1]-3,w=C.ease;
     // over water the profile spans from shore to shore
     for(let i=0;i<n;i++)if(nat[i]<SEA+.4){let a=i,b=i;while(a>0&&nat[a]<SEA+.4)a--;while(b<n-1&&nat[b]<SEA+.4)b++;const u=(s[i]-s[a])/Math.max(1,s[b]-s[a]);G[i]=Math.max(min,lerp(G[a],G[b],u))}
@@ -57,7 +57,6 @@ export function patchGrid(p){if(p.g||p.busy)return p.g;p.busy=true;const g=new F
   for(let i=0;i<=p.nu;i++){const u=-p.hu+2*p.hu*i/p.nu,e=W(u,p.len+.3),q=surfaceAt(e[0],e[1],false,l),ye=q?q.y:latticeHeight(e[0],e[1])+.05;for(let j=0;j<=p.nv;j++){const t=j/p.nv,a=W(u,p.len*t);g[j*(p.nu+1)+i]=j===p.nv?ye-.01:Math.max(latticeHeight(a[0],a[1])+.07,p.y0+(ye-p.y0)*t)}}p.busy=false;return p.g=g}
 function patchY(p,x,z){const dx=x-p.x,dz=z-p.z,u=dx*p.c-dz*p.s,v=dx*p.s+dz*p.c;if(u<-p.hu||u>p.hu||v<0||v>p.len)return null;const g=patchGrid(p);if(!g)return null;const a=(u+p.hu)/(2*p.hu)*p.nu,b=v/p.len*p.nv,i=Math.min(p.nu-1,a|0),j=Math.min(p.nv-1,b|0),f=a-i,h=b-j,k=j*(p.nu+1)+i,m=k+p.nu+1;return f>h?g[k]+(g[k+1]-g[k])*f+(g[m+1]-g[k+1])*h:g[k]+(g[m]-g[k])*h+(g[m+1]-g[m])*f}
 /** distance outside the pad's edge (negative inside) */
-export const polyDist=(q,x,z)=>polyD(q,x,z);
 export const padD=(p,x,z)=>{const dx=x-p.x,dz=z-p.z,a=Math.abs(dx*p.c-dz*p.s)-p.hx,b=Math.abs(dx*p.s+dz*p.c)-p.hz;return a>0&&b>0?Math.hypot(a,b):Math.max(a,b)};
 const polyD=(q,x,z)=>{const P=q.P;let d=1e18,inn=true;for(let i=0,j=P.length-1;i<P.length;j=i++){const ax=P[j][0],az=P[j][1],ex=P[i][0]-ax,ez=P[i][1]-az,wx=x-ax,wz=z-az,t=clamp((wx*ex+wz*ez)/(ex*ex+ez*ez||1)),bx=wx-ex*t,bz=wz-ez*t;d=Math.min(d,bx*bx+bz*bz);if(ex*wz-ez*wx<0)inn=false}return inn?-Math.sqrt(d):Math.sqrt(d)};
 

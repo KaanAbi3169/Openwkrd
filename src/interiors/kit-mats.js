@@ -6,7 +6,7 @@ const N=new Float32Array(S*S);{let a=1234567;for(let i=0;i<N.length;i++){a=Math.
 const nz=(x,y)=>N[((y&(S-1))*S)+(x&(S-1))];
 const sm=(x,y,c)=>{const n=S/c;let i=Math.floor(x/c),j=Math.floor(y/c),f=x/c-i,g=y/c-j;f=f*f*(3-2*f);g=g*g*(3-2*g);const w=(a,b)=>nz(((a%n)+n)%n*7+c,((b%n)+n)%n*13+c);return(w(i,j)*(1-f)+w(i+1,j)*f)*(1-g)+(w(i,j+1)*(1-f)+w(i+1,j+1)*f)*g};
 const fbm=(x,y)=>sm(x,y,64)*.5+sm(x,y,32)*.25+sm(x,y,16)*.15+sm(x,y,8)*.1;
-const mod=(a,b)=>((a%b)+b)%b,gap=(v,p,w)=>{const m=mod(v,p);return m<w||m>=p-w*0?1:0};
+const mod=(a,b)=>((a%b)+b)%b;
 const wood=(along,across,id)=>{const g=sm(along+id*37,across*8+id*91,16)*.5+sm(along*2+id*11,across*16,8)*.5;return .74+.2*g+(nz(id*17,id*5)-.5)*.2};
 const MATS={
  plain:[1,'#cccccc',0,(u,v,x,y)=>1],

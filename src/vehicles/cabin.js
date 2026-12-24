@@ -97,7 +97,6 @@ export function createCabins(G,view){
   function drop(c){flag(c.v,0);if(c.v){c.v.cab=null;c.v.dirty=true}c.v=null;c.o.visible=false}
   function take(v){const c=pool.find(q=>!q.v)||make(),g=geos(v.M.geo);c.v=v;v.cab=c;v.dirty=true;if(c.id!==v.M.geo){c.id=v.M.geo;c.cab.geometry=g.cab;c.shell.geometry=g.shell;c.glass.geometry=g.glass;const u=c.cab.material.userData.u;u.uWc.value.fromArray(g.m.wheel);u.uWa.value.fromArray(g.m.axis);c.glass.material.uniforms.uPv.value=g.pv}flag(v,1);c.o.visible=true;return c}
   const ok=v=>v.w&&v.w.vis&&!v.w.far&&!v.wrecked&&!v.sunk&&meta[v.M.geo];
-  let kmh=0,rpm=0,out=0;
   return{still,meta,has:v=>!!(v&&meta[v.M?.geo]),pool,
     update(list,dt){if(!tex)return;const q=G.render?.quality?.tier??2,lim=LIMIT[q]??2,rg=RANGE[q]??16;cand.length=0;for(const v of list){if(!ok(v)){if(v.cab)drop(v.cab);continue}const d=v.isPlayer||v===G.player?.entering||v===G.player?.leaving?-1:v.camD*(v.cab?.85:1);if(d<rg)cand.push([d,v])}
       cand.sort((a,b)=>a[0]-b[0]);if(cand.length>lim)cand.length=lim;for(const c of pool)if(c.v&&(c.v.removed||!cand.some(e=>e[1]===c.v)))drop(c);

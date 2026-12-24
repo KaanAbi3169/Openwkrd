@@ -1,6 +1,6 @@
 // Pedestrians: sidewalk routes, zebra crossings, street life (chats, phone, smoke, benches, dancing, busker, vendor, joggers, park, square, beach),
 // fear / flight / hands up / witnesses calling the police / fist fights / armed civilians, robbery at gunpoint, medics. Gang groups live in combat/gangs.js.
-import {clamp,wrap,dist2} from '../core/util.js';
+import {clamp,wrap,dist2,tierOf} from '../core/util.js';
 import {SIDEWALK} from '../world/city.js';
 import {makeEye,makeWalk} from './nav.js';
 import {pick,CHATS} from './barks.js';
@@ -15,9 +15,9 @@ const UP=new Set(['phone','text','drink','eat']);
 const rnd=(a,b)=>a+(b-a)*Math.random(),chance=p=>Math.random()<p,one=l=>l[Math.random()*l.length|0];
 
 export default function create(G){
-  const {city}=G,W=makeWalk(G),eye=makeEye(G),all=[],tmp=[],B0=city.bounds;
+  const {city}=G,W=makeWalk(G),eye=makeEye(G),all=[],tmp=[];
   const P={density:1,all,enabled:true,walk:W,ACT,stats:{spawned:0,calls:0,robbed:0,medics:0}};
-  const tier=()=>clamp(G.render?.quality?.tier??1,0,3)|0;
+  const tier=()=>tierOf(G);
   let pathD=null,tSpawn=0,fill=0,burst=0,barkCd=0,lastPX=0,lastPZ=0,bodies=[],medT=0,chatI=0,shooters=0,shotScan=0;
   const wet=()=>G.sky?.wet||0,night=()=>{const h=G.state.d.time;return h>=20||h<5},dayT=()=>{const h=G.state.d.time;return h>6&&h<20};
   // open areas people stroll through: park, square, green + the beach
@@ -184,7 +184,7 @@ export default function create(G){
 
   /* ---------- medics ---------- */
   function sendMedics(b){const c=G.traffic.dispatch({model:'ambulance',x:b.a.pos.x,z:b.a.pos.z,siren:true,onArrive:(c,v)=>{const l=[];for(const s of [-1,1]){const p=make({x:v.pos.x-Math.cos(v.yaw)*s*(v.hx+.7),z:v.pos.z+Math.sin(v.yaw)*s*(v.hx+.7),role:'medic',st:'medic'});if(p){p.job='medic';p.body=b.a;p.amb=c;p.sd=s;p.ph=0;l.push(p)}}c.crew=l;P.stats.medics++;if(!l.length)G.traffic.resume(c)}});b.sent=!!c}
-  function medic(p){const a=p.a,b=p.body,v=p.amb.v;p.t+=p.dt;if(p.ph===0){if(!b||b.removed||p.t>25){p.ph=2;p.t=0;relax(p)}else if(go(p,b.pos.x+p.sd*.8,b.pos.z+.2,3.4)<.7){p.ph=1;p.t=0;still(p)}}
+  function medic(p){const b=p.body,v=p.amb.v;p.t+=p.dt;if(p.ph===0){if(!b||b.removed||p.t>25){p.ph=2;p.t=0;relax(p)}else if(go(p,b.pos.x+p.sd*.8,b.pos.z+.2,3.4)<.7){p.ph=1;p.t=0;still(p)}}
     else if(p.ph===1){still(p);faceTo(p,b.pos.x,b.pos.z);act(p,'kneel');if(p.sd>0&&p.t>1.5&&!p.said){p.said=true;bark(p,'medic',true)}if(p.t>7){relax(p);p.ph=2;p.t=0;if(!b.removed)G.actors.remove(b)}}
     else if(go(p,v.pos.x-Math.cos(v.yaw)*p.sd*(v.hx+.6),v.pos.z+Math.sin(v.yaw)*p.sd*(v.hx+.6),2.6)<1.2||p.t>14||p.amb.gone){const c=p.amb,l=c.crew,i=l.indexOf(p);if(i>=0)l.splice(i,1);drop(p);if(!l.length)G.traffic.resume(c)}}
 

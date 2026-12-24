@@ -25,7 +25,6 @@ export const FOOD={
 };FOOD.club=[['longdrink','Longdrink',16,4,.32],['shot','Neon-Shot',12,2,.4],['bottle','Flaschentisch',900,10,.7],['water','Stilles Wasser',9,6,-.2]];FOOD.casino=FOOD.casino_small=FOOD.bar;FOOD.hotel=FOOD.restaurant;
 export const AMMO={pistol:[24,30],pistol2:[21,45],revolver:[12,40],smg:[60,75],smg2:[60,90],rifle:[60,150],rifle2:[60,180],shotgun:[16,60],sawed:[12,45],sniper:[10,220],grenade:[1,320],rocket:[1,2400]};
 export const WEAPON_PRICE={knife:60,bat:45,pistol:450,pistol2:1200,revolver:1900,smg:3200,smg2:5800,sawed:1500,shotgun:4200,rifle:9500,rifle2:16500,sniper:28000,grenade:320,rocket:95000};
-export const ATTACH={mag:['Großes Magazin','Mehr Munition mit einem Schwung.',.35],silencer:['Schalldämpfer','Schüsse alarmieren weniger Leute.',.45],grip:['Griffstück','Weniger Rückstoß.',.25]};
 export const JEWELS=[['chain_silver','Silberkette',420,2],['ring_signet','Siegelring',1600,4],['watch_steel','Stahluhr «Kontor»',3800,7],['chain_gold','Panzerkette Gold',8900,10],['watch_gold','Golduhr «Varro»',24e3,16],['grillz','Goldzähne',36e3,18],['watch_diamond','Brillantuhr «Kronberg»',145e3,28]];
 
 /* ---- vehicles ---- */

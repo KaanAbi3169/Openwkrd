@@ -1,6 +1,6 @@
 // Collisions composed from layers by strength: tick, dent, crunch, heavy body, then plastic, glass and debris; plus the material that was hit.
 // crash({pos,impulse,a,b,mass}): impulse = speed change in m/s; a,b = 'metal'|'concrete'|'wood'|'glass'|'plastic'|'body'|'foliage' or the vehicle / collision box itself.
-const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
+import {clamp} from '../core/util.js';
 const TREE=/tree|palm|oak|pine|birch|fir|hedge|bush|shrub|plant/i,WOOD=/bench|fence|wood|crate|pallet|table|stall|booth|pier|pole_w|sign/i,PLAST=/cone|bin|barrel|bag|trash|barrier_p/i,METAL=/lamp|light|hydrant|post|mail|box|meter|rail|sign|bollard|container|car|barrier/i;
 export function materialOf(o){if(!o)return'concrete';if(typeof o==='string')return o;if(o.occupants||o.M)return'metal';if(o.look||o.model&&o.health!==undefined)return'body';const t=o.tag||'',n=String(o.data?.prop||o.data?.id||o.data?.type||o.data?.t?.id||o.id||'');if(t==='glass')return'glass';if(t==='rail'||t==='bollard')return'metal';if(TREE.test(n))return'foliage';if(PLAST.test(n))return'plastic';if(METAL.test(n))return'metal';if(WOOD.test(n))return'wood';return'concrete'}
 export function createCrash(G,E){

@@ -1,6 +1,6 @@
 // Police vehicles: spawning, road-graph pursuit, tactics (follow, tyre shots, PIT, ram, box-in), patrol, search, unstuck.
 import {clamp,wrap,dist2} from '../core/util.js';
-import {inView,pick,LINES} from './police-data.js';
+import {inView,pick} from './police-data.js';
 const LP={},T={x:0,z:0};
 // All knowledge about how controls behave lives here (input convention: steer +1 = right, throttle 0..1, brake reverses once stopped).
 const ctl=(v,s,t,b=0,h=false)=>{const c=v.controls;c.steer=clamp(s,-1,1);c.throttle=t;c.brake=b;c.handbrake=h};
@@ -67,7 +67,7 @@ export default function createCars(G,S){
     const p=u.path;let i=Math.min(u.pi,p.length-2);const sp=Math.max(0,v.speed);let A=p[i],B=p[i+1],len=dist2(A.x,A.z,B.x,B.z)||.001,dx=(B.x-A.x)/len,dz=(B.z-A.z)/len,t=(v.pos.x-A.x)*dx+(v.pos.z-A.z)*dz,rem=len-t;
     while(i<p.length-2&&rem<7+sp*.28){i++;u.pi=i;A=p[i];B=p[i+1];len=dist2(A.x,A.z,B.x,B.z)||.001;dx=(B.x-A.x)/len;dz=(B.z-A.z)/len;t=(v.pos.x-A.x)*dx+(v.pos.z-A.z)*dz;rem=len-t}
     const last=i>=p.length-2;const ta=clamp(Math.max(0,t)+6+sp*.6,0,len);const off=u.off;T.x=A.x+dx*ta-dz*off;T.z=A.z+dz*ta+dx*off;
-    if(!last){const N=p[i+2],nl=dist2(B.x,B.z,N.x,N.z)||1,turn=Math.abs(wrap(Math.atan2(N.x-B.x,N.z-B.z)-Math.atan2(dx,dz)));if(turn>.4)vt=Math.min(vt,Math.sqrt(11*11+2*7.5*Math.max(0,rem-9)))}
+    if(!last){const N=p[i+2],turn=Math.abs(wrap(Math.atan2(N.x-B.x,N.z-B.z)-Math.atan2(dx,dz)));if(turn>.4)vt=Math.min(vt,Math.sqrt(11*11+2*7.5*Math.max(0,rem-9)))}
     drive(u,T.x,T.z,vt,dt,o);return !(last&&rem<10)}
 
   /* ---------- behaviours ---------- */

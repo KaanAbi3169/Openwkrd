@@ -7,7 +7,6 @@ export const J={Body:0,Hips:1,Abdomen:2,Torso:3,Chest:4,Neck:5,Head:6,ShL:7,UaL:
 export const NJ=21,PB=84,PL=87,PR=90,GL=93,GR=94,FS=95; // frame layout: 21 quats, body/footL/footR position, grip L/R (-1 flat, 0 relaxed, 1 fist)
 const PAR=[-1,0,1,2,3,4,5,4,7,8,9,4,11,12,13,0,15,-1,0,18,-1];
 const RIG=[1,2,3,4,5,6,7,8,9,10,11,31,32,33,34,54,55,58,56,57,60]; // compact -> rig bone index
-export const RIGPAR=PAR;
 /* ---- quaternion helpers on flat arrays ---- */
 export function qmul(o,k,a,i,b,j){const ax=a[i],ay=a[i+1],az=a[i+2],aw=a[i+3],bx=b[j],by=b[j+1],bz=b[j+2],bw=b[j+3];o[k]=ax*bw+aw*bx+ay*bz-az*by;o[k+1]=ay*bw+aw*by+az*bx-ax*bz;o[k+2]=az*bw+aw*bz+ax*by-ay*bx;o[k+3]=aw*bw-ax*bx-ay*by-az*bz}
 export function qmulc(o,k,a,i,b,j){const ax=-a[i],ay=-a[i+1],az=-a[i+2],aw=a[i+3],bx=b[j],by=b[j+1],bz=b[j+2],bw=b[j+3];o[k]=ax*bw+aw*bx+ay*bz-az*by;o[k+1]=ay*bw+aw*by+az*bx-ax*bz;o[k+2]=az*bw+aw*bz+ax*by-ay*bx;o[k+3]=aw*bw-ax*bx-ay*by-az*bz} // conj(a)*b
@@ -66,7 +65,7 @@ export class Rig{
     const clip=n=>this.gltf.animations.find(a=>a.name===n),A=new THREE.Matrix4(),W=new THREE.Matrix4();
     const grab=(cn,t)=>{this._pose(clip(cn),t);return[11,34].map(w=>{this._mat(w,W).invert();const o=new Float32Array(19*12);for(let i=0;i<19;i++){const e=this._mat(w+1+i,A).premultiply(W).elements;o.set([e[0],e[1],e[2],e[4],e[5],e[6],e[8],e[9],e[10],e[12],e[13],e[14]],i*12)}return o})};
     const id=new Float32Array(19*12);for(let i=0;i<19;i++){id[i*12]=id[i*12+4]=id[i*12+8]=1}
-    const rel=grab('Idle',0),fist=grab('Punch_Right',.4);const same=a=>a; // the left fist of the clips is the mirrored right one if open
+    const rel=grab('Idle',0),fist=grab('Punch_Right',.4); // the left fist of the clips is the mirrored right one if open
     const mir=s=>{const o=new Float32Array(s);for(let i=0;i<19;i++){const k=i*12;o[k+1]*=-1;o[k+2]*=-1;o[k+3]*=-1;o[k+6]*=-1;o[k+9]*=-1}return o};
     // from the original hand to the smaller one at the new wrist
     const f=HUMAN.finger,fitH=(s,h)=>{const o=new Float32Array(s),a=this.wrist0[h],n=this.bindAll[h?34:11],p=new THREE.Vector3();for(let i=0;i<19;i++){const k=i*12;p.set(a.x-n.x/f,a.y-n.y/f,a.z-n.z/f);const x=s[k]*p.x+s[k+3]*p.y+s[k+6]*p.z+s[k+9]-a.x,y=s[k+1]*p.x+s[k+4]*p.y+s[k+7]*p.z+s[k+10]-a.y,z=s[k+2]*p.x+s[k+5]*p.y+s[k+8]*p.z+s[k+11]-a.z;o[k+9]=n.x+f*x;o[k+10]=n.y+f*y;o[k+11]=n.z+f*z}return o};
@@ -76,7 +75,6 @@ export class Rig{
   clip(name){let c=this.clips[name];if(c!==undefined)return c;const def=Rig.defs[name];c=null;if(def)c=def(this);else if(name.endsWith('_r')&&Rig.defs[name.slice(0,-2)])c=mirror(this.clip(name.slice(0,-2)));else{const raw=this.gltf.animations.find(a=>a.name===name);if(raw)c=this._bake(raw)}
     if(c)c.name=name;return this.clips[name]=c}
   _bake(raw){const fps=24,n=Math.max(2,Math.round(raw.duration*fps)+1),d=new Float32Array(n*FS),A=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),s=new THREE.Vector3(),D=new Float32Array(NJ*4),v=new THREE.Vector3(),h=/^(Walk|Run|Idle)/.test(raw.name)?.085:0,near=h?[0,0,-Math.sin(h),Math.cos(h),0,0,Math.sin(h),Math.cos(h)]:null; // everyday clips were made for broad shoulders: arms closer to the body
-   
     for(let f=0;f<n;f++){this._pose(raw,Math.min(raw.duration,f/(n-1)*raw.duration));const o=f*FS;
       for(let i=0;i<NJ;i++){this._mat(RIG[i],A).decompose(p,q,s);q.normalize().toArray(D,i*4);if(near&&(i>7&&i<11||i>11&&i<15))qmul(D,i*4,near,i<11?0:4,D.slice(i*4,i*4+4),0);if(i===0||i===17||i===20){const R=this.raw[RIG[i]],N=this.bindAll[RIG[i]],k=this.clipK;v.copy(R).applyMatrix4(A).sub(R).multiplyScalar(k).add(N);v.toArray(d,o+(i===0?PB:i===17?PL:PR))}
         if(PAR[i]<0)d.set(D.subarray(i*4,i*4+4),o+i*4);else qmulc(d,o+i*4,D,PAR[i]*4,D,i*4)}
@@ -91,7 +89,7 @@ function mirror(c){const d=new Float32Array(c.data.length),sw=[...Array(21).keys
   return{...c,data:d}}
 export function sample(o,c,t,loop){let f=t/c.dur*(c.n-1);if(loop){f%=c.n-1;if(f<0)f+=c.n-1}else f=clampN(f,0,c.n-1);let i=f|0;if(i>=c.n-1)i=c.n-2;const a=f-i,A=i*FS,B=A+FS,d=c.data;for(let j=0;j<84;j+=4)qlerp(o,j,d,A+j,d,B+j,a);for(let j=84;j<FS;j++)o[j]=d[A+j]+(d[B+j]-d[A+j])*a}
 /** o = mix(a,b,t) for joints whose mask bit is set */
-export const M_ALL=(1<<NJ)-1,M_UP=0b000000111111111111000,M_ARMS=0b000000111111110000000,M_RARM=0b111100000000000,M_LARM=0b11110000000,M_LEGS=M_ALL&~M_UP&~0b110,M_HEAD=0b1100000;
+export const M_ALL=(1<<NJ)-1,M_UP=0b000000111111111111000,M_ARMS=0b000000111111110000000,M_RARM=0b111100000000000;
 export function mix(o,a,b,t,mask=M_ALL){if(o===a&&!(mask&1)){for(let j=1,m=mask>>1;m;j++,m>>=1)if(m&1)qlerp(o,j*4,a,j*4,b,j*4,t);if(mask&1024)o[GL]+=(b[GL]-o[GL])*t;if(mask&16384)o[GR]+=(b[GR]-o[GR])*t;return}
   for(let j=0;j<NJ;j++)if(mask>>j&1)qlerp(o,j*4,a,j*4,b,j*4,t);else if(o!==a){o[j*4]=a[j*4];o[j*4+1]=a[j*4+1];o[j*4+2]=a[j*4+2];o[j*4+3]=a[j*4+3]}
   const leg=mask&1;for(let j=84;j<93;j++)o[j]=leg?a[j]+(b[j]-a[j])*t:a[j];o[GL]=mask&1024?a[GL]+(b[GL]-a[GL])*t:a[GL];o[GR]=mask&16384?a[GR]+(b[GR]-a[GR])*t:a[GR]}
@@ -125,7 +123,7 @@ export class Solver{
     // bend plane normal keeps the hinge steady; the pole of each segment is perpendicular to it
     qframe(T,0,kx-ax,ky-ay,kz-az,px,py,pz);qmul(D,i*4,T,0,F,i*4);qframe(T,0,ex-kx,ey-ky,ez-kz,px,py,pz);qmul(D,l*4,T,0,F,l*4)}
   /** arm s(0 left,1 right): palm centre target, finger dir f, palm normal n, elbow pole e. Blend weight w against the current pose. */
-  arm(s,x,y,z,fx,fy,fz,nx,ny,nz,ex,ey,ez,w=1){const D=this.D,P=this.P,i=s?12:8,h=i+2;qframe(T,4,fx,fy,fz,nx,ny,nz);qmul(T,8,T,4,this.rig.F,h*4);this.armQ(s,x,y,z,T[8],T[9],T[10],T[11],ex,ey,ez,w)}
+  arm(s,x,y,z,fx,fy,fz,nx,ny,nz,ex,ey,ez,w=1){const i=s?12:8,h=i+2;qframe(T,4,fx,fy,fz,nx,ny,nz);qmul(T,8,T,4,this.rig.F,h*4);this.armQ(s,x,y,z,T[8],T[9],T[10],T[11],ex,ey,ez,w)}
   armQ(s,x,y,z,qx,qy,qz,qw,ex,ey,ez,w=1){const D=this.D,P=this.P,i=s?12:8,l=i+1,h=i+2;T[12]=qx;T[13]=qy;T[14]=qz;T[15]=qw;if(w<1)for(let k=0;k<12;k++)SAVE[k]=D[i*4+k];
     qrot(T,16,T,12,s?-PALM[0]:PALM[0],PALM[1],PALM[2]);this.limb(i,x-T[16],y-T[17],z-T[18],ex,ey,ez,this.rig.arm);
     // share the forearm twist so the wrist never candy-wraps

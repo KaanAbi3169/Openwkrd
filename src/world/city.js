@@ -2,13 +2,13 @@
 // and tight cross streets (E-W), a big central park, midtown + financial skylines, an East River with two suspension bridges, and a
 // "Brooklyn/Queens" side with docks, row houses, a villa hill and a boardwalk beach. Single source of truth for roads, blocks, lots, POIs, heights.
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
-import {CORE,WORLD} from './land.js';import {groundHeight,deckOver,along} from './ground.js';import {extendCity,outerDistrict,OUTER,SPOTS} from './outland.js';import {dressHouses} from './dress.js';
+import {CORE,WORLD,inCore} from './land.js';import {groundHeight,deckOver,along} from './ground.js';import {extendCity,outerDistrict,OUTER,SPOTS} from './outland.js';import {dressHouses} from './dress.js';import {pondBed} from './terrain-park.js';
 // Column lines 0-5 = island avenues, 6-9 = east side. Row lines 0-19 = streets every 62 m; the east side only uses odd rows 3..17.
 export const XS=[-230,-138,-46,46,138,230,400,495,590,685], ZS=Array.from({length:20},(_,k)=>-620+62*k);
 const WX=[18,16,16,16,16,18,16,12,12,16], WZ=ZS.map((_,k)=>[0,4,9,12,15,19].includes(k)?16:11);   // carriageway widths; >=16 = 4 lanes
 export const SIDEWALK=3.6, CURB=.14, SEA=-1.2;
 export const BOUNDS=WORLD;                                                // playable world incl. water; the old city alone is CORE (land.js)
-export {CORE};export const inCore=(x,z)=>x>CORE.x0&&x<CORE.x1&&z>CORE.z0&&z<CORE.z1;
+export {CORE,inCore};
 export const ISLAND={x0:-243,x1:243,z0:-633,z1:571}, EAST={x0:387,x1:698,z0:-446,z1:446}, STATUE={x:-330,z:610,r:30}; // land rectangles; statue islet in the harbour
 export const BRIDGES=[{name:'Kronenbrücke',row:9},{name:'Varro Bridge',row:15}].map(b=>({...b,z:ZS[b.row],x0:239,x1:392,w:16+2*SIDEWALK,rise:9}));
 // district ids are stable; mood = New York reference for the art direction
@@ -35,7 +35,7 @@ function coreBase(x,z){const n=Math.sin(x*.05)*.5+Math.sin(z*.043+1.3)*.5-.8;
 export function bridgeAt(x,z){for(const b of BRIDGES)if(x>b.x0&&x<b.x1&&Math.abs(z-b.z)<=b.w/2)return b;return null}
 /** Standable ground: terrain, or the arched deck when (x,z) lies on a bridge. */
 export function height(x,z){if(!inCore(x,z))return groundHeight(x,z);const b=bridgeAt(x,z);if(b){const t=(x-b.x0)/(b.x1-b.x0);return b.rise*Math.sin(Math.PI*t)**2}
-  const h=coreBase(x,z);return h<-.05?Math.max(h,deckOver(x,z)):h}                  // decks of the new bridges begin at the quays
+  const h=coreBase(x,z);return h<-.05?Math.max(h,deckOver(x,z)):h===0?pondBed(x,z):h}                  // decks of the new bridges begin at the quays
 export const isWater=(x,z)=>height(x,z)<SEA;
 
 export function buildCity(){
@@ -82,7 +82,7 @@ export function buildCity(){
     b.hx=Math.abs(s)>.5?b.d/2:b.w/2;b.hz=Math.abs(s)>.5?b.w/2:b.d/2;
     b.door={x:b.x+s*(b.d/2),z:b.z+c*(b.d/2),yaw:b.yaw,y:0};b.door.y=height(b.door.x+s*1.5,b.door.z+c*1.5)+CURB;b.y=b.door.y;b.enterable=true}
   // kerbside parking spots, along 2-lane roads
-  for(const e of city.edges){if(e.lanes>1||e.bridge)continue;const A=city.nodes[e.a],B=city.nodes[e.b];for(const sd of [-1,1]){const n=Math.floor((e.len-32)/7.5);for(let k=0;k<n;k++){if(hash(e.id,k,sd+7)>.33)continue;const t=16+k*7.5+3;const x=e.axis==='x'?A.x+t:A.x+sd*(e.w/2-1.15),z=e.axis==='x'?A.z+sd*(e.w/2-1.15):A.z+t;city.parking.push({x,z,yaw:e.axis==='x'?(sd>0?Math.PI/2:-Math.PI/2):(sd>0?Math.PI:0)*1,edge:e.id})}}}
+  for(const e of city.edges){if(e.lanes>1||e.bridge)continue;const A=city.nodes[e.a];for(const sd of [-1,1]){const n=Math.floor((e.len-32)/7.5);for(let k=0;k<n;k++){if(hash(e.id,k,sd+7)>.33)continue;const t=16+k*7.5+3;const x=e.axis==='x'?A.x+t:A.x+sd*(e.w/2-1.15),z=e.axis==='x'?A.z+sd*(e.w/2-1.15):A.z+t;city.parking.push({x,z,yaw:e.axis==='x'?(sd>0?Math.PI/2:-Math.PI/2):(sd>0?Math.PI:0)*1,edge:e.id})}}}
   /* ---- everything outside the old city is appended (outland.js); city.core keeps the old part for code that builds only that ---- */
   city.core={nodes:city.nodes.map(n=>({...n,edges:n.edges.slice()})),edges:city.edges.slice(),blocks:city.blocks,buildings:city.buildings.slice(),parking:city.parking.slice(),rect:CORE};
   extendCity(city);dressHouses(city);

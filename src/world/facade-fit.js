@@ -1,17 +1,17 @@
 // Street wear of the near facades: moulded shop fronts, belt courses, corner strips, drain pipes, conduits, meters, standpipes, air conditioners, ducts.
 // Drawn into the detail chunks only (buildings.js). Everything has its own random stream, so nothing else on the house moves when this file changes.
-import {makeRng} from '../core/util.js';import {W,T} from './building-mat.js';
-const {round,max,min,abs,floor,PI}=Math,H=PI/2,IRON='#3b3a38',ZINC='#8b8e8e',COPPER='#6f8a7c';
+import {makeRng} from '../core/util.js';import {W,T} from './building-mat.js';import {level} from './building-geo.js';
+const {round,max,min,abs,PI}=Math,H=PI/2,IRON='#3b3a38',ZINC='#8b8e8e',COPPER='#6f8a7c';
 /** window opening (left, bottom, right, top as fraction of the cell) of the layers that take an air conditioner */
 const OPEN={24:[.279,.188,.721,.794],28:[.307,.152,.693,.788]};
 function pipe(g,x,z,r,y0,y1,c){g.mat(0,W.plain).col(c).ao(.85,1).cyl(x,z,r,y0,y1,6,r,false);for(let y=y0+1.2;y<y1;y+=2.6)g.box(x-r*1.6,x+r*1.6,y,y+.06,0,z+r*1.15,13)}
 /** moulded sign band over a shop front: bead, panels, cornice, consoles, swan neck lamps. x ranges leave the door sign free */
-export function fascia(g,b,s,l,k,dx){const e=l/2-.05,R=makeRng(b.seed^0x51f3^k),y0=2.68,y1=min(3.3,s.gh-.02),c=s.fasc;
+export function fascia(g,b,s,l,k,dx){const e=l/2-.05,y0=2.68,y1=min(3.3,s.gh-.02),c=s.fasc;
   g.mat(0,W.plain).col(c).ao(1).box(-e,e,y0,y1,0,.13,61);
   g.col(c,1.12).ao(.8,1).box(-e,e,y0,y0+.06,0,.2,61);g.box(-e,e,y1-.1,y1-.045,0,.24,61);g.box(-e-.03,e+.03,y1-.045,y1+.02,0,.33,61);
   g.col(c,1.05).ao(.75,1);for(const x of[-e+.13,e-.13]){g.box(x-.13,x+.13,y0-.12,y1-.1,0,.25,61);g.box(x-.1,x+.1,y0-.24,y0-.12,0,.17,61)}   // consoles
   g.near=true;const from=k?-e+.35:dx+.75;for(const m of k?[1]:[-1,1]){const a=k?-e+.35:from,z=e-.35,w=z-a;if(w<1)continue;const n=max(1,round(w/2.2)),q=w/n;for(let i=0;i<n;i++){let x0=a+q*i+.08,x1=a+q*(i+1)-.08;if(m<0)[x0,x1]=[-x1,-x0];const u=y0+.13,v=y1-.17,t=.03;g.col(c,1.2).ao(1);g.box(x0,x1,v-t,v,.13,.155,s.lite?33:61);g.box(x0,x1,u,u+t,.13,.155,s.lite?17:29);g.box(x0,x0+t,u,v,.13,.155,s.lite?1:13);g.box(x1-t,x1,u,v,.13,.155,s.lite?1:13);
-      if(s.st!=='times'&&b.district!=='neon'&&(b.seed>>3)%5<3&&y1+.3<s.gh+1){const x=(x0+x1)/2;g.mat(0,W.plain).col('#22221f').ao(1);g.beam(x,y1,.12,x,y1+.26,.2,.03);g.beam(x,y1+.26,.2,x,y1+.24,.52,.03);const o=g.sub(x,y1+.02,.54,0);g.lathe(0,0,[[.15,0],[.11,.1],[.03,.2]],s.lite?6:8);g.mat(0,W.plain,T.glow).col('#ffd9a0').lathe(0,0,[[0,.03],[.12,.03]],s.lite?5:8);g.pop(o);g.mat(0,W.plain)}}}g.near=false}
+      if(s.st!=='times'&&b.district!=='neon'&&(b.seed>>3)%5<3&&y1+.3<s.gh+1&&!(s.form&&b.floors<2)){const x=(x0+x1)/2;g.mat(0,W.plain).col('#22221f').ao(1);g.beam(x,y1,.12,x,y1+.26,.2,.03);g.beam(x,y1+.26,.2,x,y1+.24,.52,.03);const o=g.sub(x,y1+.02,.54,0);g.lathe(0,0,[[.15,0],[.11,.1],[.03,.2]],s.lite?6:8);g.mat(0,W.plain,T.glow).col('#ffd9a0').lathe(0,0,[[0,.03],[.12,.03]],s.lite?5:8);g.pop(o);g.mat(0,W.plain)}}}g.near=false}
 /** awning with cheeks, front bar and wall box between a0 and a1 */
 export function awning(g,a0,a1,c){const Y=2.66,y=2.24,z=1.2;g.mat(0,W.awning).col(c).ao(1);g.quad(a0,y,z,a1,y,z,a1,Y,.2,a0,Y,.2);
   const n=max(2,round((a1-a0)/.34)),w=(a1-a0)/n;for(let i=0;i<n;i++){const x=a0+w*i,h=.2;g.ao(.9,1).quad(x,y-h*.72,z+.012,x+w,y-h*.72,z+.012,x+w,y,z,x,y,z);g.tri3(x,y-h*.72,z+.012,x+w*.5,y-h,z+.014,x+w,y-h*.72,z+.012)}   // scalloped valance
@@ -20,7 +20,8 @@ export function awning(g,a0,a1,c){const Y=2.66,y=2.24,z=1.2;g.mat(0,W.awning).co
   g.mat(0,W.plain).col(IRON).ao(.9);g.box(a0,a1,Y-.03,Y+.07,.13,.25,61);for(const x of[a0+.05,a1-.05]){g.beam(x,2.2,.14,x,y-.02,z-.03,.03)}}
 /** distance up to which a detail mesh also draws its small fittings (they stand at the end of the index), per quality tier */
 export const FINE=[24,34,60,1e9];
-export const fine=(mesh,d,tier)=>{const u=mesh.geometry.userData;mesh.geometry.setDrawRange(0,d<FINE[tier]?u.all:u.core)};
+export const THIN=.08,PLAIN=[34,46,100,1e9];   // from PLAIN metres on nothing thinner than THIN is drawn
+export const fine=(mesh,d,tier)=>level(mesh.geometry,d<FINE[tier]?0:d<PLAIN[tier]?1:2);
 const SKIP=new Set(['house','villa','varro','cbank','cars','tanke','club','burger','casino','times']);
 /** wear for side k of the main body; bare = wall pieces without openings at street level */
 export function wear(g,b,s,v,l,k,bare,busy){if(SKIP.has(s.st))return;const R=makeRng(b.seed^0x7e19^(k*977)),e=l/2,top=v.y1,gh=s.gh,tall=top>40,iron=s.wal>=W.corr,lay=OPEN[s.win],street=!k||b._nb[k].g>6,n=max(1,round(l/s.bay)),bw=l/n,F=round(top/s.fh);

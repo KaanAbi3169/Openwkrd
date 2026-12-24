@@ -59,7 +59,7 @@ export const INST={
  sub:{ch:1,sr:16000,tail:.12,drive:1.9,play:(c,o,t,n,d)=>V(c,o,t,hz(n),d,{osc:[['sine',1,0,.9],['triangle',1,0,.35]],cut:900,a:.008,s:.8,d:.3,r:.09,g:.55})},
  reese:{ch:1,sr:16000,tail:.12,drive:1.8,play:(c,o,t,n,d)=>{V(c,o,t,hz(n),d,{osc:[['sawtooth',1,-17,.5,-.4],['sawtooth',1,15,.5,.4],['sawtooth',1,0,.4]],c0:380,cp:950,ca:Math.min(.5,d*.6),cut:420,cd:.4,q:2.4,a:.012,s:.9,d:.4,r:.08,g:.33});V(c,o,t,hz(n),d,{osc:[['sine',1,0,1]],cut:400,a:.01,r:.08,g:.32})}},
  rumble:{ch:1,sr:16000,tail:.05,drive:2.4,play:(c,o,t,n,d)=>V(c,o,t,hz(n),d,{osc:[['sine',1,0,1],['sawtooth',1,6,.25]],c0:120,cp:330,ca:d*.7,cut:260,cd:.1,a:d*.35,d:.2,s:.9,r:.04,g:.5})},
- acid:{ch:1,sr:20000,tail:.06,drive:2.6,play:(c,o,t,n,d)=>{const oct=n>=100,m=n%100,lvl=Math.floor(n/100);V(c,o,t,hz(m),d,{osc:[['sawtooth',1,0,1]],c0:[500,1100,2300,3900][lvl],cut:[180,260,380,600][lvl],cd:.075,q:13,a:.003,d:.3,s:.7,r:.03,g:.3})}},
+ acid:{ch:1,sr:20000,tail:.06,drive:2.6,play:(c,o,t,n,d)=>{const m=n%100,lvl=Math.floor(n/100);V(c,o,t,hz(m),d,{osc:[['sawtooth',1,0,1]],c0:[500,1100,2300,3900][lvl],cut:[180,260,380,600][lvl],cd:.075,q:13,a:.003,d:.3,s:.7,r:.03,g:.3})}},
  stab:{ch:2,sr:20000,tail:.7,wet:.35,vs:1.2,play:(c,o,t,n,d)=>each(n,m=>V(c,o,t,hz(m),d,{osc:[['sawtooth',1,-11,.5,-.6],['sawtooth',1,10,.5,.6],['square',1,0,.2]],c0:3600,cut:600,cd:.07,q:1.6,a:.002,d:.16,s:.1,r:.12,g:.17}))},
  organ:{ch:1,sr:16000,tail:.35,wet:.16,vs:.7,play:(c,o,t,n,d)=>each(n,m=>V(c,o,t,hz(m),d,{osc:[['sine',1,0,.6,-.2],['sine',2,3,.35,.2],['sine',3,-2,.2],['square',1,5,.12]],c0:5200,cut:2600,cd:.05,a:.003,d:.12,s:.7,r:.05,g:.16}))},
  pad:{ch:2,sr:16000,tail:1.5,wet:.4,vs:2,play:pad({c0:500,cp:1700,ca:1.1,cut:1300,cd:1,a:.35,s:.9,d:1,r:.9,g:.34})},

@@ -5,9 +5,9 @@
 import {openPanel,Orbit} from './panel.js';
 import * as E from './economy.js';
 import {buildSet,carShadow,studioLight} from './set.js';
-import {money,clamp} from '../core/util.js';
+import {money,clamp,guarded} from '../core/util.js';
 export default function create(G){
-  const T=G.THREE,B=G.city.buildings,D=()=>E.ensure(G.state.d),safe=(f,v)=>{try{const r=f();return r===undefined?v:r}catch(e){console.warn('[empire]',e);return v}};
+  const T=G.THREE,B=G.city.buildings,D=()=>E.ensure(G.state.d),safe=guarded('empire');
   const toast=(t,kind='info',icon)=>safe(()=>G.ui.toast(t,{kind,icon}));
   /* ---- resolve buildings ---- */
   const used=new Set();
@@ -45,7 +45,7 @@ export default function create(G){
   const cam=new Orbit(G);
   function offer(kind,id){const o=kind==='prop'?pdef(id):biz.find(z=>z.id===id),b=o.b,P=openPanel(G,{title:o.name,sub:kind==='prop'?'Immobilien Sternberg':'Firma zu verkaufen',onClose:()=>cam.stop()});
     const h=Math.min(b.h,16);cam.start({t:{x:b.door.x,y:b.door.y+h*.42,z:b.door.z},yaw:b.door.yaw+.45,pitch:.12,dist:clamp(h*1.7,13,24),min:9,max:30,pMin:-.02,pMax:.8,fov:48,spin:0,floor:b.door.y+.7});cam.bind(P);P.orbit=cam;details(P,kind,o);return P.result}
-  function details(P,kind,o){const d=D();if(kind==='prop'){const x=P.text(o.desc);x.append(P.kv('Garagenplätze',o.slots),P.kv('Bett & Speichern','ja'),P.kv('Kleiderschrank','ja'),P.kv('Respekt','+'+Math.round(Math.log10(1+o.price/5e3)*5)),P.kv('Dein Geld',money(G.state.funds())))}
+  function details(P,kind,o){if(kind==='prop'){const x=P.text(o.desc);x.append(P.kv('Garagenplätze',o.slots),P.kv('Bett & Speichern','ja'),P.kv('Kleiderschrank','ja'),P.kv('Respekt','+'+Math.round(Math.log10(1+o.price/5e3)*5)),P.kv('Dein Geld',money(G.state.funds())))}
     else{const s=E.newBiz(o),x=P.text(o.desc);x.append(P.kv('Gewinn pro Tag (24 Min.)',money(E.perDay(o,s))),P.kv('Löhne',money(o.wage)+' je Kraft'),P.kv('Lager reicht',o.days+' Tage'),P.kv('Risiko',o.risk<.65?'gering':o.risk<1?'mittel':'hoch'));if(o.perk)x.append(P.kv('Vorteil',o.perk))}
     P.actions({label:'Kaufen',price:o.price,pri:true,dis:G.state.funds()<o.price,fn:()=>{if(!P.pay(o.price,o.name))return;if(kind==='prop')ownProp(o.id);else ownBiz(o.id);P.close(true)}});if(G.state.funds()<o.price)P.note(`Dir fehlen ${money(o.price-G.state.funds())}.`)}
   function ownProp(id){const o=pdef(id),d=D();if(own(id))return;d.properties.push({id,price:o.price});d.home=id;refresh();safe(()=>G.ui.banner(o.name,'Gehört jetzt dir.','pass'));G.bus.emit('propertyBought',{id});G.state.save()}

@@ -5,7 +5,7 @@ const LOOK=.7,OFF=STATIONS.length-1;
 const SHOP={club:[2,.95,15000],bar:[0,.34,3600],casino:[3,.34,4200],casino_small:[1,.3,4000],restaurant:[3,.26,3600],cafe:[3,.26,3600],hotel:[3,.22,3200],clothing:[1,.3,4500],barber:[0,.28,3800],gym:[2,.36,5000],burger:[4,.24,3200],kiosk:[4,.2,2600],pawnshop:[0,.22,2600],gunshop:[1,.2,2600],garage:[0,.3,3200],workshop:[4,.26,3000],cardealer:[3,.24,3800],jewelry:[3,.18,3600],home_start:[0,.16,2400],penthouse:[3,.28,5000],villa:[3,.24,4500]};
 const ALIAS={club:2,techno:2,music_club:2,lounge:3,jazz:3,elevator:3,music:3,muzak:3,radio:0,hiphop:0,beats:0,rap:0,neon:1,synth:1,synthwave:1,pop:1,volksfunk:4,polka:4};
 export function createRadio(G,E){
-  const st=()=>G.state.d.settings;let station=0,lastNext=-9,inCar=false,mode='none',alive=false,intro=0,identI=Math.floor(Math.random()*3),told='',kitMusic=null;
+  const st=()=>G.state.d.settings;let station=0,lastNext=-9,inCar=false,mode='none',intro=0,identI=Math.floor(Math.random()*3),told='',kitMusic=null;
   let prog=null;                 // {key, station, idx, deck, next, bornAt, parkedAt}
   let ten=null,tenOn=false,tenPrep=false,level=0,calm=0,out=null,lp=null;const epoch=Math.random()*400;
   const live=()=>E.ready&&E.ctx.state==='running';

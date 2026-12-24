@@ -1,6 +1,6 @@
 // Stunt ramps: placed at load wherever a clear run-up and landing exist, with slow motion in the air.
 import {makeRng} from '../core/util.js';
-import {isWater,XS,ZS} from '../world/city.js';import {RAMPS} from '../world/regions/play.js';
+import {isWater} from '../world/city.js';import {RAMPS} from '../world/regions/play.js';
 const LEN=8.5,HW=2.1,RISE=2.3,RUN=32,LAND=46;
 export default function(G,A,K){const C=G.collision,R=makeRng(4711),ramps=[],B=G.city.core.rect;const st=()=>K.bag('stunts',{done:{},best:0});
  const lane=(x,z,s,c,a,b,w)=>{for(let d=a;d<=b;d+=5){const px=x+s*d,pz=z+c*d;if(isWater(px,pz))return false;const g=C.groundAt(px,pz);let hit=false;C.query(px,pz,w,q=>{if(hit||q.y1<g+.35||q.y0>g+9)return;const dx=px-q.x,dz=pz-q.z,lx=Math.abs(dx*q.c-dz*q.s)-q.hx,lz=Math.abs(dx*q.s+dz*q.c)-q.hz;if(lx<w&&lz<w)hit=true});if(hit)return false}return true};

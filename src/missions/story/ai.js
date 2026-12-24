@@ -1,6 +1,6 @@
 // Mission AI: road driver, fighter/guard, follower and runner brains. Used only for mission-owned entities.
 import * as THREE from 'three';
-import {clamp,wrap,TAU} from '../../core/util.js';
+import {clamp,wrap} from '../../core/util.js';
 const P=new THREE.Vector3(),A3=new THREE.Vector3();
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
@@ -47,7 +47,7 @@ export class Driver{
       T=this.pts[this.i];if(!T){this.done=true;return}
       if(this.i===this.pts.length-1&&flat(v.pos,T)<(this.o.endR||7)){if(this.o.loop){this.i=0}else if(!tg){this.done=true;this.o.onEnd&&this.o.onEnd(this);return}}}
     const want=Math.atan2(T.x-v.pos.x,T.z-v.pos.z),err=wrap(want-v.yaw),dist=flat(v.pos,T);
-    let sp=this.speed*this.mult;if(!close){const n=this.pts[this.i+1];if(T.turn&&dist<34)sp=Math.min(sp,7+dist*.28);if(this.i===this.pts.length-1&&!tg)sp=Math.min(sp,4+dist*.5);if(this.bp!==this.pts){this.bp=this.pts;bends(this.pts)}for(let k=this.i,d=dist;k<this.pts.length&&d<60;k++){const q=this.pts[k];if(q.v<30)sp=Math.min(sp,Math.sqrt(q.v*q.v+9*Math.max(0,d-4)));const e=this.pts[k+1];if(!e)break;d+=flat(q,e)}}else if(this.o.keep)sp=dist<this.o.keep?Math.max(0,Math.abs(this.o.targetSpeed?this.o.targetSpeed():0)*.9):sp;
+    let sp=this.speed*this.mult;if(!close){if(T.turn&&dist<34)sp=Math.min(sp,7+dist*.28);if(this.i===this.pts.length-1&&!tg)sp=Math.min(sp,4+dist*.5);if(this.bp!==this.pts){this.bp=this.pts;bends(this.pts)}for(let k=this.i,d=dist;k<this.pts.length&&d<60;k++){const q=this.pts[k];if(q.v<30)sp=Math.min(sp,Math.sqrt(q.v*q.v+9*Math.max(0,d-4)));const e=this.pts[k+1];if(!e)break;d+=flat(q,e)}}else if(this.o.keep)sp=dist<this.o.keep?Math.max(0,Math.abs(this.o.targetSpeed?this.o.targetSpeed():0)*.9):sp;
     if(Math.abs(err)>.5)sp=Math.min(sp,Math.max(5,sp*(1-Math.abs(err)*.45)));
     // something in the way?
     let dodge=0;const L=G.vehicles.list;if(!this.o.ram)for(let k=0;k<L.length;k++){const q=L[k];if(q===v)continue;const dx=q.pos.x-v.pos.x,dz=q.pos.z-v.pos.z;if(Math.abs(dx)>22||Math.abs(dz)>22)continue;const f=dx*Math.sin(v.yaw)+dz*Math.cos(v.yaw),s=-dx*Math.cos(v.yaw)+dz*Math.sin(v.yaw);const look=5+Math.abs(v.speed)*.8;if(f>0&&f<look&&Math.abs(s)<2.3){if(this.o.dodge||Math.abs(q.speed||0)<2){dodge=(s>0?1:-1)*.35;sp=Math.min(sp,Math.max(5,(q.speed||0)+4))}else sp=Math.min(sp,Math.max(0,(q.speed||0)-1+(f-6)*.4))}}
@@ -55,7 +55,7 @@ export class Driver{
     c.steer=clamp(-err*1.9+dodge,-1,1);const de=sp-v.speed;c.throttle=clamp(de*.35,0,1);c.brake=de<-1.5?clamp(-de*.18,0,1):0;
     // stuck handling
     this.lt+=dt;if(this.lt>1.5){const m=Math.hypot(v.pos.x-this.lx,v.pos.z-this.lz);this.lx=v.pos.x;this.lz=v.pos.z;this.lt=0;if(m<1.2&&sp>3){this.stuck++;if(this.stuck%2===1){this.rev=1.3;this.side=err>0?1:-1}if(this.stuck>=(this.o.patience||4))this.reseat()}else if(m>4)this.stuck=0}}
-  reseat(){const G=this.G,v=this.v,p=G.player.pos;this.stuck=0;this.jumps++;const w=this.pts[Math.min(this.i,this.pts.length-1)]||v.pos,n=this.pts[this.i+1];const q=G.city.nearestEdge(w.x,w.z);if(!q.edge)return;let yaw=n?Math.atan2(n.x-w.x,n.z-w.z):Math.atan2(w.x-v.pos.x,w.z-v.pos.z);G.traffic?.clear?.(w.x,w.z,9);place(G,v,w.x,w.z,yaw)}
+  reseat(){const G=this.G,v=this.v;this.stuck=0;this.jumps++;const w=this.pts[Math.min(this.i,this.pts.length-1)]||v.pos,n=this.pts[this.i+1];const q=G.city.nearestEdge(w.x,w.z);if(!q.edge)return;let yaw=n?Math.atan2(n.x-w.x,n.z-w.z):Math.atan2(w.x-v.pos.x,w.z-v.pos.z);G.traffic?.clear?.(w.x,w.z,9);place(G,v,w.x,w.z,yaw)}
 }
 export function place(G,v,x,z,yaw){v.pos.x=x;v.pos.z=z;v.pos.y=Math.max(G.collision.groundAt(x,z),v.model==='boat'?G.city.SEA:-1e9)+.05;v.yaw=yaw;v.vel&&v.vel.set&&v.vel.set(0,0,0);v.speed=0;if('pitch'in v&&typeof v.pitch==='number')v.pitch=0;if('roll'in v&&typeof v.roll==='number')v.roll=0;v.object&&v.object.position.copy(v.pos)}
 
@@ -120,4 +120,6 @@ export class Runner{
   update(a,dt){if(a.dead||a.downUntil>this.G.time)return;const q=this.pts[this.i];if(!q){this.arrived=true;a.move(0,0);return}
     const d=flat(a.pos,this.G.player.pos);this.wind=Math.max(.55,this.wind-dt*.013);const sp=(d>26?3.4:this.o.speed||5)*this.wind*(1-.09*(this.ease||0));if(this.f.walk(a,q.x,q.z,sp,dt)<1.6||this.f.stuck>6){this.f.stuck=0;this.i++}}
 }
-export {flat,A3,TAU};
+export {flat,A3};
+/** takes mission cars out of the driving list and their crews out of the world */
+export const dismiss=(m,units)=>{for(const u of units){u.d.stop=true;m.drivers.delete(u.d);for(const a of u.crew)if(!a.dead){m.G.actors.remove(a);m.ents.delete(a)}}};

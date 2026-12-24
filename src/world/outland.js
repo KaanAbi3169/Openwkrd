@@ -1,8 +1,8 @@
 // Turns the region data (regions/*.js) into city data: nodes, curved edges, junctions, pads, houses. Everything is appended to the old city:
 // ids below city.core.* keep their exact values. Deterministic: one random sequence per road.
 import {makeRng,clamp} from '../core/util.js';
-import {natural,SEA,CORE} from './land.js';
-import {ROAD,spline,shape,profile,addEdge,addPoly,addPad,resetGround,surfaceAt,groundHeight,latticeHeight,state,padD,along} from './ground.js';
+import {natural,SEA,inCore} from './land.js';
+import {ROAD,spline,shape,profile,addEdge,addPoly,addPad,resetGround,surfaceAt,groundHeight,latticeHeight,along} from './ground.js';
 import ring from './regions/ring.js';import westufer from './regions/westufer.js';import kliff from './regions/kliff.js';import airport from './regions/airport.js';import suedbucht from './regions/suedbucht.js';import hinterland from './regions/hinterland.js';
 export const REGIONS=[ring,westufer,kliff,airport,suedbucht,hinterland];
 /** places with a name: {name,x,z,r} */
@@ -14,8 +14,6 @@ const ORDER=[['birkenfeld',westufer],['industrie',westufer],['kliff',kliff],['ai
 const BOXES=ORDER.flatMap(([id,r])=>r.areas.filter(a=>a.id===id));
 /** district id outside the old city */
 export function outerDistrict(x,z){for(const a of BOXES){const b=a.box;if(x>=b[0]&&x<b[1]&&z>=b[2]&&z<b[3])return a.id}return'bucht'}
-const inOld=(x,z)=>x>CORE.x0&&x<CORE.x1&&z>CORE.z0&&z<CORE.z1;
-const LOOKW={};
 
 export function extendCity(city){
   resetGround();const N0=city.nodes.length,key=new Map(),grid=new Map();
@@ -44,8 +42,8 @@ export function extendCity(city){
   for(let it=0;it<200;it++){let moved=false;for(const e of made){const A=city.nodes[e.a],B=city.nodes[e.b],m=ROAD[e.cls].slope*.82*Math.max(5,e.len-e.cut[0]-e.cut[1]-8),d=Y(B)-Y(A),x=Math.abs(d)-m;if(x<=.01||e.o.rise!==undefined)continue;moved=true;const fa=A.y===undefined||defs[A.key]?.[2]?.y!==undefined,fb=B.y===undefined||defs[B.key]?.[2]?.y!==undefined,q=x*Math.sign(d)*(fa||fb?1:.5);if(!fa)A.y+=q;if(!fb)B.y-=q}if(!moved)break}
   for(const e of made){profile(e,Y(city.nodes[e.a]),Y(city.nodes[e.b]),e.o);addEdge(e)}
   /* junction surfaces */
-  const L={},Q={};
-  for(const n of city.nodes){if(!n.arms||!n.arms.length)continue;const P=[],W=[];
+  const Q={};
+  for(const n of city.nodes){if(!n.arms||!n.arms.length)continue;const P=[];
     if(n.arms.length===1){const A=n.arms[0],e=A.e,f=e.a===n.id?-1:1;along(e,f<0?e.cut[0]:e.len-e.cut[1],Q);const dx=Q.dx*f,dz=Q.dz*f,R=A.h+1.4;n.corners=[];n.poly=[];for(let i=0;i<=8;i++){const a=i/8*Math.PI,c=Math.cos(a)*R,s=Math.sin(a)*R;n.poly.push([Q.x+dz*c+dx*s,Q.z-dx*c+dz*s])}n.poly=hullish(n.poly,n);addPoly(n.poly,n.y,{node:n.id,dirt:!!e.dirt,deck:false});continue}   // rounded end of a dead-end road
     for(const A of n.arms){const s=A.e.a===n.id?A.c:A.e.len-A.c;along(A.e,s,Q);const sg=A.e.a===n.id?1:-1,dx=Q.dx*sg,dz=Q.dz*sg,h=A.h,k=A.e.sw;   // direction away from the node; left border first (angles grow counter-clockwise seen from above)
       A.dx=dx;A.dz=dz;A.p=[[Q.x-dz*h,Q.z+dx*h],[Q.x+dz*h,Q.z-dx*h]];A.q=[[Q.x-dz*(h+k),Q.z+dx*(h+k)],[Q.x+dz*(h+k),Q.z-dx*(h+k)]];P.push(...A.p)}
@@ -73,7 +71,7 @@ export function extendCity(city){
   for(const e of made){const l=e.lots;if(!l)continue;const R=makeRng(e.id*7717+31);
     for(const sd of[-1,1]){const S=sd<0?l.l:l.r;if(!S)continue;let p=e.cut[0]+5,last=null;const end=e.len-e.cut[1]-5;   // sd<0: left of the direction a->b
       while(p<end){const w=R.range(...S.w),gap=R.range(...S.gap),d=R.range(...S.d),kind=R.pick(S.kinds),f=R.int(...S.f),seed=R.int(1,1e9),hit=R()<S.p;const c=p+w/2;p+=w+gap;if(!hit||c+w/2>end)continue;
-        along(e,c,Q);const rx=-Q.dz*sd,rz=Q.dx*sd,o=e.w/2+e.sw+S.set+d/2,x=Q.x+rx*o,z=Q.z+rz*o;if(inOld(x,z))continue;const yaw=Math.atan2(-rx,-rz),K=free(x,z,w/2,d/2,yaw,e,S.set<1.5?.3:1.2);if(!K)continue;
+        along(e,c,Q);const rx=-Q.dz*sd,rz=Q.dx*sd,o=e.w/2+e.sw+S.set+d/2,x=Q.x+rx*o,z=Q.z+rz*o;if(inCore(x,z))continue;const yaw=Math.atan2(-rx,-rz),K=free(x,z,w/2,d/2,yaw,e,S.set<1.5?.3:1.2);if(!K)continue;
         const b={id:0,block:-1,district:outerDistrict(x,z),look:S.look,x,z,w,d,yaw,floors:kind==='warehouse'||kind==='workshop'?Math.min(f,2):f,kind,seed,name:null,poi:null,fh:kind==='warehouse'||kind==='workshop'?6.2:3.3};
         b.set=S.set;if(NAMES[kind])b.name=makeRng(seed).pick(NAMES[kind]);
         finish(b,e.id);if(last){const g=Math.max(0,c-last.c-(w+last.b.w)/2),o=last.b;if(g<14)for(const[a,q,k]of[[o,b,sd<0?1:3],[b,o,sd<0?3:1]]){a._nb[k].g=Math.max(0,g-.01);a._nb[k].h=q.h+q.y-a.y}}   // neighbours: narrow slots get walled up

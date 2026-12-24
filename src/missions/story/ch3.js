@@ -1,5 +1,5 @@
 // Kapitel 3 – Neon, Kapitel 4 – Banken.
-const rm=(m,U)=>{for(const u of U){u.d.stop=true;m.drivers.delete(u.d);for(const a of u.crew)if(!a.dead){m.G.actors.remove(a);m.ents.delete(a)}}};
+import {dismiss} from './ai.js';
 const HOTEL=m=>{if(!m._tw){const n=m.area('Neonplatz'),ok=b=>!b.poi&&b.floors>=8&&b.floors<=20&&b.hx>9&&b.hz>9;m._tw=m.bld(n.x+60,n.z-60,ok)||m.bld(n.x,n.z,b=>!b.poi&&b.floors>=6)}return m._tw};
 export const CH3=[
 {id:'m13',title:'Bass und Blei',chapter:3,giver:'voltage',req:['m12'],reward:{cash:30000,rep:90,unlock:['club']},desc:'DJ Voltage zahlt kein Schutzgeld. Heute Nacht kommt die Mahnung.',
@@ -18,7 +18,7 @@ export const CH3=[
        {id:'still',label:'Schweigen und losfahren',say:null,re:[['vip','Sie sagen nichts. Sehr gut. Der letzte Fahrer hat geredet, bis zur dritten Brücke.'],['vip','Es war eine schöne Beerdigung. Hier, für die Stille.']],fn:m=>m.extra(500)}]}])}},
  {id:'fahrt',async run(m){const G=m.G,h=m.poi('hospital',1),c=m.poi('casino'),B=m.bridge(1),v=m.car('limo','limo',()=>m.kerb(h.door.x,h.door.z),{paint:'#f1ece0',mods:{armor:2}});const d=m.npc('vip',m.door(h,3,3),{role:'business'});if(!d.vehicle)d.sitIn?.(v,2);m.fragile(v,.3,'Limousine');if(G.player.vehicle!==v)await m.getIn(v,'Zurück ans Steuer.');const U=[];const add=(k,w)=>U.push(m.crewCar(k,m.behind(60),{chase:true,crew:2,weapon:w,speed:18,ram:true,acc:.2,paint:'#101014'}));
    await m.goto(B.east,{v,r:18,text:'Fahr Donna Benedetta zum Casino Royal Varro.',label:'Varro Bridge'});add('suv','smg');m.chat(['vip','Hinter uns ist ein schwarzer Wagen. Er fährt sehr schlecht.'],['mika','Der schießt auch schlecht. Kopf runter!'],['vip','Mein Kopf war 1974 zuletzt unten.']);await m.goto(B.west,{v,r:18,text:'Über die Brücke! Halt die Limousine in einem Stück.',label:'Westufer'});add('sport','pistol');
-   await m.goto(m.road(c.door.x,c.door.z),{v,r:9,stop:true,text:'Setz die Donna am Casino ab.',label:'Casino'});rm(m,U);d.leaveVehicle?.();await m.talk([['vip','Mein Türsteher kümmert sich um die Herren im schwarzen Wagen. Er hatte heute noch keine Bewegung.'],['vip','Sie fahren wie ein Tier, Brandt. Das ist ein Kompliment. Falkenhorst wird fallen, und dann möchte ich in der ersten Reihe sitzen. Mit Snacks.']])}}]},
+   await m.goto(m.road(c.door.x,c.door.z),{v,r:9,stop:true,text:'Setz die Donna am Casino ab.',label:'Casino'});dismiss(m,U);d.leaveVehicle?.();await m.talk([['vip','Mein Türsteher kümmert sich um die Herren im schwarzen Wagen. Er hatte heute noch keine Bewegung.'],['vip','Sie fahren wie ein Tier, Brandt. Das ist ein Kompliment. Falkenhorst wird fallen, und dann möchte ich in der ersten Reihe sitzen. Mit Snacks.']])}}]},
 
 {id:'m15',title:'Dachgeschoss',chapter:3,giver:'voltage',req:['m14'],reward:{cash:45000,rep:110,unlock:['heli']},desc:'Falkenhorsts Server steht auf einem Hoteldach. Der Rückweg geht nach oben.',
  phases:[

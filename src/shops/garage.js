@@ -5,7 +5,7 @@ import * as E from './economy.js';
 import {buildSet,carShadow,studioLight,Burst} from './set.js';import {loadShop} from './studio.js';
 import {preview} from './empire.js';
 import {MODELS,WHEELS,SPOILERS,LIVERIES,TYRES,MAPS,KITS,EXHAUSTS,HEIGHTS,perf} from '../vehicles/models.js';
-import {money,clamp} from '../core/util.js';
+import {money} from '../core/util.js';
 export const CLOSED=/^(police|policesuv|ambulance|firetruck|bus|taxi|boat|heli)$/;
 const FIN={gloss:'Glanz',metal:'Metallic',matte:'Matt',pearl:'Perleffekt'},LV={engine:['Serienmotor','Chip & Luftfilter','Schmiedekolben','Rennmotor'],brakes:['Serienbremse','Gelochte Scheiben','Sechskolben','Keramik'],suspension:['Serienfahrwerk','Sportfedern','Gewindefahrwerk','Rennfahrwerk'],armor:['Kein Schutz','Türplatten','Karosseriepanzer','Vollpanzer']};
 const NEON=['#ff2d55','#ff7a00','#ffd60a','#34ff6b','#19e3ff','#2f6bff','#b03bff','#ffffff'];

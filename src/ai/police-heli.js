@@ -1,8 +1,8 @@
 // Police helicopter (5 stars): terrain- and tower-following flight, searchlight, sniper with a warning laser. Can be shot down.
-import {clamp,damp,angDamp,wrap,dist2} from '../core/util.js';
+import {clamp,damp,angDamp,dist2} from '../core/util.js';
 const FLOOR=26;                                   // lowest hover height above the street
 export default function createHeli(G,S){
-  const T=G.THREE,H={v:null,los:false,crashing:false};let cone=null,disc=null,laser=null,t=0,planT=0,cool=0,losT=0,aimT=0,sweep=0,leaving=0;const goal={x:0,z:0},aim={x:0,y:0,z:0},vel={x:0,y:0,z:0};
+  const T=G.THREE,H={v:null,los:false,crashing:false};let cone=null,disc=null,laser=null,planT=0,cool=0,losT=0,aimT=0,sweep=0,leaving=0;const goal={x:0,z:0},aim={x:0,y:0,z:0},vel={x:0,y:0,z:0};
   const sniper={kind:'cop',faction:'police',role:'sniper',id:-5,pos:new T.Vector3(),vel:new T.Vector3(),look:{},dead:false,weapon:'sniper'};
   const up=new T.Vector3(0,-1,0),dv=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
   /** Tallest static thing within r metres: rotors must clear it. */
@@ -23,7 +23,7 @@ export default function createHeli(G,S){
   function put(){const v=H.v;v.pos.set(H.x,H.y,H.z);v.vel?.set?.(vel.x,vel.y,vel.z);v.yaw=H.yaw;v.speed=vel.x*Math.sin(H.yaw)+vel.z*Math.cos(H.yaw);v.roll=H.roll||0;if(v.object?.matrixAutoUpdate){v.object.position.copy(v.pos);v.object.rotation.set(H.pitch||0,H.yaw,H.roll||0,'YXZ')}}
   // Pick a hover point near the target that sees it and needs little height; streets and the river beat roof tops.
   function plan(){const g=S.hidden&&S.search?S.search:S.target;const lx=g.x+(S.hidden?0:S.target.vx*1.6),lz=g.z+(S.hidden?0:S.target.vz*1.6);let best=1e9;for(let i=0;i<9;i++){const an=i?Math.random()*6.283:Math.atan2(goal.x-lx,goal.z-lz),r=i?16+Math.random()*26:Math.max(14,Math.min(40,dist2(goal.x,goal.z,lx,lz)));const x=lx+Math.sin(an)*r,z=lz+Math.cos(an)*r,h=Math.max(top(x,z,8)+9,S.target.y+FLOOR);a.set(x,h,z);b.set(lx,S.target.y+1.2,lz);let s=h*1.1+dist2(x,z,H.x,H.z)*.35-(i?0:8);if(!G.collision.clear(a,b,0))s+=90;if(s<best){best=s;goal.x=x;goal.z=z}}}
-  H.update=dt=>{t+=dt;if(cool>0)cool-=dt;const v=H.v;if(!v){if(S.stars>=5&&!S.inside)H.spawn();return}
+  H.update=dt=>{if(cool>0)cool-=dt;const v=H.v;if(!v){if(S.stars>=5&&!S.inside)H.spawn();return}
     if(!G.vehicles.list.includes(v)){H.v=null;H.remove();cool=45;return}
     if((v.wrecked||v.health<=0)&&!H.crashing){H.crashing=true;hide();vel.y=Math.min(vel.y,0);H.spin=(Math.random()<.5?-1:1)*4;v.persistent=false}
     if(H.crashing){vel.y-=9*dt;H.x+=vel.x*dt;H.z+=vel.z*dt;H.y+=vel.y*dt;H.yaw+=H.spin*dt;H.roll=(H.roll||0)+dt*.5;const f=G.collision.floorAt(H.x,H.z,H.y+4);if(H.y<=f+1){H.y=f+.4;vel.x=vel.y=vel.z=0;H.roll=.4;put();a.set(H.x,H.y+1,H.z);v.kinematic=false;if(!v.wrecked){if('fireT' in v)v.fireT=G.time;else try{G.combat.explode?.(a,8,140,null)}catch{}}S.wrecks.push({v,t:0});H.v=null;H.crashing=false;H.los=false;cool=70}else put();return}

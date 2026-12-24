@@ -1,7 +1,8 @@
 // People: speech from the displayed text, cries and breath, footsteps by shoe, ground, pace and wetness, clothes, falls.
 //   say(actor,text,secs,{mood})   speak(text,{pos,role,who,mood,phone})   vocal(actor,kind,{vol})   hurt(actor,strength 0..1)   line({id,text,mood})   step(actor,{speed,surface,foot})
+import {clamp} from '../core/util.js';
 import {speaker,castVoice,personal} from './speakers.js';
-const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,R=Math.random,lv=x=>Math.pow(10,x/20);
+const R=Math.random,lv=x=>Math.pow(10,x/20);
 /** loudness per mood relative to normal speech (dB) */
 const LOUD={neutral:0,calm:-2,friendly:0,happy:1,annoyed:2,angry:5,shout:8,scared:6,sad:-3,whisper:-12,tired:-3,pain:1,threat:1,hurry:2};
 const FACE={fear:'scared',sad:'sad',angry:'angry',surprise:'happy',smile:'friendly',focus:'neutral',neutral:'neutral'};

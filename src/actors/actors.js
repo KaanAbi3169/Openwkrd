@@ -10,7 +10,7 @@
 //   actor.knockDown(secs), actor.path(points,secs,onEnd) scripted motion, actor.jump(v), actor.warp(x,z,yaw,y)
 // Events: actorHurt {actor,amount,by,type,dir,pos}, actorDied {actor,by,cause}, actorBump {a,b,speed}, actorLand {actor,speed}
 import * as THREE from 'three';
-import {clamp,damp,angDamp,wrap} from '../core/util.js';
+import {clamp,damp,wrap,isBike} from '../core/util.js';
 
 const GRAV=22,STEP=.45,CORPSE_MAX=10;
 const PAIN=['Au!','Ah!','Hey!','Lass das!'],BUMP=['Ey, pass auf!','Augen auf!','Hast du sie noch alle?','Sachte, sachte!','He!','Kannst du nicht gucken?'];
@@ -317,7 +317,6 @@ export default function create(G){
     if(!an)say(()=>a.model.setLoco?.(LOCO));try{a.model.update?.(adt)}catch(e){oops(e)}}
   /** handlebar ends after steering (rotation about the fork axis), vehicle space */
   const GR=new Float32Array(6);function turnGrips(v){const g=v.M?.grips,f=v.m?.fork;if(!g)return null;if(!f||!v.steerA)return g;const c=Math.cos(v.steerA),s=Math.sin(v.steerA),[,ay,az]=f.axis;for(let i=0;i<6;i+=3){const x=g[i]-f.at[0],y=g[i+1]-f.at[1],z=g[i+2]-f.at[2],d=(ay*y+az*z)*(1-c);GR[i]=x*c+(ay*z-az*y)*s+f.at[0];GR[i+1]=y*c+az*x*s+ay*d+f.at[1];GR[i+2]=z*c-ay*x*s+az*d+f.at[2]}return GR}
-  const isBike=v=>v.bike||v.isBike||/^bike/.test(v.model||'');
 
   /* speech bubbles: UI module if it offers one, otherwise a tiny DOM pool */
   const pool=[];const pr=new THREE.Vector3();

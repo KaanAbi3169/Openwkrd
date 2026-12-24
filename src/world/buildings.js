@@ -1,9 +1,9 @@
 // Exteriors of every building. Base mesh (massing, windows, roofs, crowns) = a few big chunks, always visible, so the skyline has no
 // LOD seam. Detail (fire escapes, cornices, balconies, awnings, door niches, gardens) = one mesh per block, built on demand near the camera.
-import * as THREE from 'three';import {Geo} from './building-geo.js';import {F,facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
-import {doorPicture,neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {fine} from './facade-fit.js';import {SIDEWALK} from './city.js';
+import * as THREE from 'three';import {Geo,level} from './building-geo.js';import {F,facadeArray,makeMaterial,makeSignMaterial,W} from './building-mat.js';
+import {doorPicture,neighbours,makeSpec,base,detail,yardBoxes,DOORS} from './building-styles.js';import {Signs} from './building-signs.js';import {createWindows} from './windows3d.js';import {fine,THIN} from './facade-fit.js';import {SIDEWALK} from './city.js';
 export const LABEL={apartment:'Mietshaus',apartment_poor:'Mietskaserne',apartment_lux:'Apartmenthaus',house:'Haus',villa:'Villa',warehouse:'Lagerhaus',workshop:'Werkstatt'};
-const POOL=12,CELL=250;
+const POOL=12,CELL=125;
 export default function create(G){
   const t0=performance.now(),B=G.city.core.buildings,ht=G.city.height,group=new THREE.Group();group.name='buildings';
   const img=G.assets.textures.facade.image,mat=makeMaterial(G,facadeArray(img)),U=mat.userData.U;G.assets.textures.facade.dispose();
@@ -31,8 +31,8 @@ export default function create(G){
       -D.w/2+i*w,-D.w/2+(i+1)*w,.02,D.h,-.3,i?1:0,0,i?0:1,1)}}
   const mesh=(geo,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=true;m.matrixAutoUpdate=false;group.add(m);return m};
   let baseTris=0;const cells=[];for(const g of parts.values()){baseTris+=(g.ni+g.J.length)/3;const m=mesh(g.build());m.geometry.computeBoundingBox();cells.push(m)}
-  /** roofs, bays and cornices of far cells are cut off at the end of the index buffer: no extra draw call */
-  const trim=p=>{const far=[180,240,700,1e9][G.render?.quality?.tier??1];for(const m of cells){const g=m.geometry,b=g.boundingBox,d=Math.hypot(Math.max(b.min.x-p.x,0,p.x-b.max.x),Math.max(b.min.z-p.z,0,p.z-b.max.z));g.setDrawRange(0,d<far?g.userData.all:g.userData.core)}};
+  /** far cells lose roofs, bays and cornices, very far ones everything but walls and roof planes: other ranges of the same index buffer, no extra draw call */
+  const trim=p=>{const q=G.render?.quality?.tier??1,far=[180,240,700,1e9][q],plain=[330,420,1000,1e9][q];for(const m of cells){const g=m.geometry,b=g.boundingBox,d=Math.hypot(Math.max(b.min.x-p.x,0,p.x-b.max.x),Math.max(b.min.z-p.z,0,p.z-b.max.z));level(g,d<far?0:d<plain?1:2)}};
   const far=mesh(leaf.build(),false);far.frustumCulled=false;const fp=far.geometry.attributes.position,fp0=fp.array.slice();fp.setUsage(THREE.DynamicDrawUsage);
   const win=createWindows(G,mat,quads);group.add(win.group);
   const signs=sg.mesh(smat);group.add(signs);if(sg.missing.size)console.warn('signs missing (run tools/facades.mjs)',[...sg.missing].join(', '));
@@ -55,7 +55,7 @@ export default function create(G){
   const chunks=[...byBlock].map(([id,list])=>{const k=blocks.get(id)||{x0:list[0].x,x1:list[0].x,z0:list[0].z,z1:list[0].z};return{id,list,x0:k.x0,x1:k.x1,z0:k.z0,z1:k.z1,mesh:null,d:0}});let job=null;const scratch=new Geo(32768);
   const gen=b=>{scratch.gnd=(x,z)=>ht(scratch.ox+x*scratch.c+z*scratch.s,scratch.oz-x*scratch.s+z*scratch.c)-b.y;const s=sp[b.id];s.lite=(G.render?.quality?.tier??1)<2;detail(scratch,b,s)};
   const stepJob=ms=>{const t=performance.now();while(job){if(job.i<job.c.list.length)gen(job.c.list[job.i++]);else{job.c.mesh=mesh(scratch.build());job=null}if(performance.now()-t>ms)return}};
-  const startJob=c=>{scratch.reset();job={c,i:0}};
+  const startJob=c=>{scratch.reset();scratch.both=-THIN;job={c,i:0}};
   const dist=(c,p)=>Math.hypot(Math.max(c.x0-p.x,0,p.x-c.x1),Math.max(c.z0-p.z,0,p.z-c.z1),Math.max(0,p.y-25));
   const range=()=>[75,100,140,190][G.render&&G.render.quality?G.render.quality.tier:1]||120;
   let tick=0,lx=1e9,lz=1e9;

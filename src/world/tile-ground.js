@@ -2,7 +2,7 @@
 // Same vertex layout and material as the old city's ground (terrain-geo.js). The surface is exactly the lattice of ground.js, so wheels and picture agree.
 import * as THREE from 'three';
 import {L,K} from './terrain-geo.js';
-import {TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1,SEA,LAKE,waterLevel} from './land.js';
+import {TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1,SEA,waterLevel} from './land.js';
 import {N,SX,SZ,lattice,lat,along,state,SHOULDER,FALL,VERGE,VFALL,latticeHeight,groundHeight,patchGrid} from './ground.js';
 import {cover} from './cover.js';
 import {CURB} from './city.js';
@@ -25,7 +25,7 @@ export class Buf{
   quad(a,b,c,d){this.tri(a,b,c);this.tri(a,c,d)}
   /** oriented box: centre x,z, half sizes along its own axes, turned by (c,s) = cos/sin of the yaw; no bottom unless asked */
   box(x,z,hx,hz,y0,y1,c=1,s=0,bottom=false){const P=(u,v,y)=>this.put(x+u*c+v*s,y,z-u*s+v*c);
-    for(const[a,b,n,m]of[[-hx,hx,0,1],[hx,-hx,0,-1]]){this.nor(m*s,0,m*c);const v=hz*m,q=P(a,v,y0);P(b,v,y0);P(b,v,y1);P(a,v,y1);this.quad(q,q+1,q+2,q+3)}
+    for(const[a,b,m]of[[-hx,hx,1],[hx,-hx,-1]]){this.nor(m*s,0,m*c);const v=hz*m,q=P(a,v,y0);P(b,v,y0);P(b,v,y1);P(a,v,y1);this.quad(q,q+1,q+2,q+3)}
     for(const m of[1,-1]){this.nor(m*c,0,-m*s);const u=hx*m,q=P(u,hz*m,y0);P(u,-hz*m,y0);P(u,-hz*m,y1);P(u,hz*m,y1);this.quad(q,q+1,q+2,q+3)}
     this.nor(0,1,0);let q=P(-hx,hz,y1);P(hx,hz,y1);P(hx,-hz,y1);P(-hx,-hz,y1);this.quad(q,q+1,q+2,q+3);if(bottom){this.nor(0,-1,0);q=P(-hx,-hz,y0);P(hx,-hz,y0);P(hx,hz,y0);P(-hx,hz,y0);this.quad(q,q+1,q+2,q+3)}}
   /** beam between two points with a square section */
@@ -38,7 +38,6 @@ const PLAIN={A:L.concrete,kind:K.plain};
 const S={road:{A:L.asphalt,kind:K.road,tint:[.86,.86,.88]},cross:{A:L.asphalt,kind:K.cross,tint:[.86,.86,.88]},gravel:{A:L.dirt,B:L.concrete,mix:.42,kind:K.plain,tint:[.86,.88,.88],wear:.2},track:{A:L.dirt,B:L.grass,kind:K.plain,tint:[.98,.96,.94]},
   walk:{A:L.slabs,B:L.concrete,mix:.25,kind:K.plain,tint:[.86,.88,1],wear:.3},kerb:{A:L.concrete,kind:K.kerb,tint:[1.1,1.08,1.04],wear:.1},wall:{A:L.concrete,kind:K.kerb,tint:[.8,.78,.75],wear:.1},beton:{A:L.concrete,kind:K.kerb,tint:[.9,.9,.88],wear:.2},under:{A:L.concrete,kind:K.kerb,tint:[.42,.43,.44]},
   rail:{A:L.concrete,kind:K.kerb,tint:[.95,.98,1.02]},post:{A:L.concrete,kind:K.kerb,tint:[1.27,1.27,1.24]},black:{A:L.concrete,kind:K.kerb,tint:[.1,.1,.1]},steel:{A:L.concrete,kind:K.kerb,tint:[.36,.5,.5]},wood:{A:L.wood,kind:K.plain,tint:[.84,.86,.88]},pile:{A:L.wood,kind:K.kerb,tint:[.5,.46,.42]},quay:{A:L.slabs,B:L.rock,mix:.15,kind:K.kerb,tint:[.86,.8,.7]},foot:{A:L.slabs,B:L.rock,mix:.95,kind:K.kerb,tint:[.36,.42,.34]}};
-export const STYLE=S;
 const PAD={gravel:{A:L.dirt,B:L.concrete,mix:.4,kind:K.yard,tint:[.84,.85,.86],wear:.5},yard:{A:L.concrete,B:L.cracked,mix:.35,kind:K.yard,tint:[.9,.9,.88],wear:.4},plaza:{A:L.slabs,B:L.concrete,mix:.15,kind:K.plain,tint:[.96,.97,1.04],wear:.15},quay:{A:L.concrete,B:L.cracked,mix:.4,kind:K.plain,tint:[.84,.83,.8],wear:.5},apron:{A:L.concrete,B:L.cracked,mix:.22,kind:K.plain,tint:[.8,.81,.82],wear:.45},works:{A:L.concrete,B:L.dirt,mix:.34,kind:K.yard,tint:[.8,.79,.76],wear:.6},
   runway:{A:L.asphalt,kind:K.cross,tint:[.74,.74,.77],wear:.25},taxi:{A:L.asphalt,kind:K.cross,tint:[.88,.88,.9],wear:.3},lot:{A:L.asphalt,B:L.cracked,mix:.2,kind:K.lot,tint:[.92,.91,.9],wear:.35},pier:S.wood};
 const LINE={A:L.concrete,kind:K.kerb,tint:[1.02,.74,.22]};

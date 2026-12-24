@@ -1,9 +1,8 @@
 // Ready-made furniture for interior kits + poster/screen painters. Signature of FURN entries: (ctx,x,z,yaw,o). See kit-api.js.
 const PI=Math.PI;
-const wood='#7a5236',dark='#25272c',steel='#b4bac2',cream='#e9e2d2';
+const wood='#7a5236',dark='#25272c',steel='#b4bac2';
 const FOOD=['#d8412f','#f0b429','#2f8f4e','#2c6fbb','#e9e4d8','#8e3b8a','#ef7d32','#3aa6a0','#c9c2b0','#74301f'];
 const CLOTH=['#23262e','#e4dfd4','#7d2f35','#2f4a6d','#58634a','#b98a4b','#8f939c','#a04a62','#3f3a36','#c8b9a0','#274d4a','#d1693c'];
-export const PAL={FOOD,CLOTH};
 function goods(c,kind,w,d,h,r){ // fills one shelf level, origin = level surface centre, faces +z
   const P=(l)=>l[Math.floor(r()*l.length)];let x=-w/2+.03;const end=w/2-.03;
   while(x<end){let gw,gh,gd,col;const k=kind==='mixed'?P(['food','boxes','books','electronics']):kind;

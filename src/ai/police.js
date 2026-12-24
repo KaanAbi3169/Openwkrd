@@ -5,7 +5,7 @@
 //   setStars(n,{reason}) clear(hard) alarm(pos,{stars,delay,silent})->{cancel} bribe({free})->bool bribePrice() respray() canSeePlayer
 //   blips(out) -> [{x,z,yaw,type:'car|cop|heli'}]   density (ambient patrols 0..1)
 // Events out: wanted {stars,prev,hidden,reason} policeSearch {hidden} busted {stars,by} roadblock {x,z} witnessCall {actor,type}
-import {clamp,dist2,money} from '../core/util.js';
+import {clamp,dist2,money,tierOf} from '../core/util.js';
 import {CRIMES,HEAT,starsFor,RESPONSE,CAPS,STAR_FADE,LINES,pick,lookSig,carSig,inView} from './police-data.js';
 import createCars,{hold} from './police-cars.js';import createCops from './police-cops.js';import createHeli from './police-heli.js';import createBlocks from './police-block.js';
 const BRIBE=[0,400,1500,5000,15000,40000];
@@ -17,14 +17,14 @@ export default function create(G){
   /* shared state for the sub-modules */
   const S={stars:0,searchId:0,hidden:false,search:null,inside:null,npcTarget:null,wrecks:[],target:{x:0,y:0,z:0,vx:0,vz:0},live:{x:0,y:0,z:0,vx:0,vz:0}};
   const P={stars:0,heat:0,hidden:false,evade:0,search:null,density:1,lastStars:0};
-  let seenT=99,grace=0,wantT=0,arriveT=0,dispT=0,blockT=9,ambT=1,sayT=0,bust=0,bustBy=null,resistN=0,resistT=0,lastShot=-99,knownCar='',knownLook='',disguised=false,spdT=0,npcT=0,insideT=0,insideN=0,insideLost=0,ended=false,uiBust=false,lookT=0,curCar='',curLook='',paint='';
+  let seenT=99,grace=0,wantT=0,arriveT=0,dispT=0,blockT=9,ambT=1,sayT=0,bust=0,resistT=0,lastShot=-99,knownCar='',knownLook='',disguised=false,spdT=0,npcT=0,insideT=0,insideN=0,insideLost=0,ended=false,uiBust=false,lookT=0,curCar='',curLook='',paint='';
   const recent=[],calls=[],alarms=[];
 
   S.lethal=()=>S.stars>=3||S.stars===2&&G.time-lastShot<14;
   S.maxShooters=()=>[1,1,2,3,4,5][S.stars]||1;
   S.playerSlow=()=>{const p=G.player,v=p.vehicle;return v?Math.abs(v.speed)<1.6:Math.hypot(p.vel.x,p.vel.z)<1.4||p.isDown};
   S.cap=()=>CAPS[tier()].cars;
-  const tier=()=>clamp(G.render?.quality?.tier??1,0,3)|0;
+  const tier=()=>tierOf(G);
   S.shout=(c,k)=>{if(G.time<sayT)return;sayT=G.time+2.6+Math.random()*1.6;const l=pick(LINES[k]);call(()=>c.a.say?.(l));if(dist2(c.a.pos.x,c.a.pos.z,G.player.pos.x,G.player.pos.z)<30)call(()=>G.audio?.speak?.(l,{actor:c.a,pos:c.a.pos,role:'cop',mood:'shout'}))};
   S.shoutNear=(a,k)=>{let b=null,d=22;for(const c of K.cops)if(alive(c.a)&&c.a!==a){const q=dist2(c.a.pos.x,c.a.pos.z,a.pos.x,a.pos.z);if(q<d){d=q;b=c}}if(b)S.shout(b,k)};
   S.hitTyre=(v,i,spike)=>{const f=v.shootTyre||v.popTyre;if(f)call(()=>f.call(v,i));else{v.damage?.(spike?25:12,{type:'tyre'})}if(spike)call(()=>G.audio?.play?.('tire_pop',{pos:v.pos,vol:.9}))};
@@ -113,7 +113,7 @@ export default function create(G){
         if(q){const crew=Math.min(2,Math.min(r.cops,K.cap())-K.living());C.spawn({model:r.model,x:q.x,z:q.z,yaw:q.yaw,crew,swat:!!r.swat,weapons:r.weapons,state:'respond'})}else dispT=.6}}
     if(r.block&&(fast||S.stars>=4&&p.vehicle&&!S.hidden)){if((blockT-=dt)<=0){blockT=3;const forced=S.stars>=4?B.bridgeHead():null;if((forced||B.predict(120))&&(cap>4&&K.living()<=K.cap()-3&&C.makeRoom(2,cap)||C.makeRoom(1,cap))&&K.living()<=K.cap()-1&&B.tryPlace(r,forced)){blockT=r.block;dispT=Math.max(dispT,2)}}}
     H.update(dt)}
-  function ambient(dt){if(H.v)H.update(dt);if((ambT-=dt)>0)return;ambT=2.2;if(S.inside||P.density<=0||S.npcTarget)return;const p=G.player.pos;let cars=0,beat=0;for(const u of C.units)cars++;for(const c of K.cops)if(c.beat&&alive(c.a))beat++;
+  function ambient(dt){if(H.v)H.update(dt);if((ambT-=dt)>0)return;ambT=2.2;if(S.inside||P.density<=0||S.npcTarget)return;const p=G.player.pos;let cars=0,beat=0;cars=C.units.length;for(const c of K.cops)if(c.beat&&alive(c.a))beat++;
     const d=G.city.districtAt(p.x,p.z),busy=d==='downtown'||d==='neon'||d==='altstadt';const wc=tier()>0&&busy?2:1;
     if(cars<Math.min(wc,CAPS[tier()].cars)&&K.living()<K.cap()-2&&Math.random()<.5*P.density){const q=C.roadPoint(p.x,p.z,85,190);if(q)C.spawn({model:'police',x:q.x,z:q.z,yaw:q.yaw,crew:2,state:'patrol',weapons:['pistol']})}
     else if(beat<2&&K.living()<K.cap()-2&&Math.random()<(busy?.4:.16)*P.density){const q=G.city.sidewalkNear(p.x,p.z,45,110);if(q&&!q.edge.bridge&&!inView(G,q.x,G.collision.groundAt(q.x,q.z)+1,q.z,30)){const a=K.spawn({x:q.x,z:q.z,beat:true}),b=a&&K.spawn({x:q.x+.9,z:q.z+.4,beat:true});if(b)b.mate=a}}}
@@ -129,12 +129,12 @@ export default function create(G){
     let p=I.points.exit||I.points.entry;if(Array.isArray(p))p=p[0];if(!p||!Number.isFinite(p.x))return;const r=RESPONSE[S.stars];const yaw=p.yaw??Math.atan2(S.live.x-p.x,S.live.z-p.z);const c=K.spawn({x:p.x+Math.sin(yaw)*.5,z:p.z+Math.cos(yaw)*.5,y:p.y||0,yaw,swat:!!r.swat,weapon:pick(r.weapons)});if(c){c.indoors=true;c.react=1;insideN++;G.audio?.play?.('door_open',{pos:c.a.pos});S.shout(c,'inside')}}
 
   /* ================= arrest ================= */
-  function stopBust(){bust=0;bustBy=null;if(uiBust){uiBust=false;call(()=>G.ui?.progress?.(null,null));call(()=>G.ui?.prompt?.(null))}}
+  function stopBust(){bust=0;if(uiBust){uiBust=false;call(()=>G.ui?.progress?.(null,null));call(()=>G.ui?.prompt?.(null))}}
   function arrest(dt){const p=G.player;if(resistT>0)resistT-=dt;if(!S.stars||p.dead||ended){if(bust)stopBust();return}
     let by=null;if((!S.lethal()||p.isDown)&&S.playerSlow()&&!p.invulnerable){const r=p.vehicle?p.vehicle.hx+1.75:1.9;for(const c of K.cops){const a=c.a;if(!alive(a)||a.isDown||a.vehicle||(a.stunUntil||0)>G.time)continue;if(Math.abs(a.pos.y-p.pos.y)<1.9&&dist2(a.pos.x,a.pos.z,p.pos.x,p.pos.z)<r){by=c;break}}}
     if(!by||G.input.locked){bust=Math.max(0,bust-dt*1.6);if(bust===0&&uiBust)stopBust();else if(uiBust)ui();return}
-    if(bust===0)S.shout(by,p.vehicle?'car':'arrest');bustBy=by;bust+=dt/2;
-    const I=G.input;if(bust>.12&&resistT<=0&&(I.pressed('sprint')||I.pressed('jump')||I.pressed('fire')||I.pressed('enter'))){resistT=.16;bust-=.24;resistN++;if(bust<=.02){bust=0;resistN=0;by.a.stunUntil=G.time+1.1;call(()=>by.a.play?.('HitRecieve',{loop:false,upper:true}));toast('Losgerissen!','good');P.crime('resist',{witness:true})}}
+    if(bust===0)S.shout(by,p.vehicle?'car':'arrest');bust+=dt/2;
+    const I=G.input;if(bust>.12&&resistT<=0&&(I.pressed('sprint')||I.pressed('jump')||I.pressed('fire')||I.pressed('enter'))){resistT=.16;bust-=.24;if(bust<=.02){bust=0;by.a.stunUntil=G.time+1.1;call(()=>by.a.play?.('HitRecieve',{loop:false,upper:true}));toast('Losgerissen!','good');P.crime('resist',{witness:true})}}
     if(bust>=1){const st=S.stars;ended=true;stopBust();p.stop?.();K.cops.forEach(c=>{c.a.move(0,0);c.a.aiming=false});G.bus.emit('busted',{stars:st,by:by.a});return}ui()}
   function ui(){if(bust<.06&&!uiBust)return;uiBust=true;call(()=>G.ui?.progress?.('Festnahme · Losreißen: '+(G.ui.dev==='touch'?'Sprint tippen':'Umschalt mehrmals drücken'),clamp(bust)))}
 

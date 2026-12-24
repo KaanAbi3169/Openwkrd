@@ -33,7 +33,7 @@ function topMap(geo,m){const S=.03,x0=m.min[0],z0=m.min[2],nx=Math.ceil((m.max[0
 function tube(B,ax,[x,y,z],r,l,col,slot=12,n=10){const P=(k,e,q=r)=>{const a=k/n*Math.PI*2,u=Math.cos(a)*q,v=Math.sin(a)*q;return ax==='x'?[x+e,y+u,z+v]:ax==='y'?[x+v,y+e,z+u]:[x+u,y+v,z+e]};for(let k=0;k<n;k++){B.quad([P(k,-l/2),P(k+1,-l/2),P(k+1,l/2),P(k,l/2)],col,slot);for(const s of [1,-1]){const a=P(k,s*l/2),b=P(k+1,s*l/2),c=P(0,s*l/2,0);B.quad(s>0?[a,b,c,c]:[b,a,c,c],col,slot)}}}
 const both=(B,P,col,slot)=>{B.quad(P,col,slot);B.quad([...P].reverse(),col,slot)};
 /** engine bay: inner wings, bulkhead, radiator, and an engine with covers, intake, belts, battery and hoses */
-function engineBay(x,z0,z1,y0,y1,big){const B=new Build(),K=[16,16,17],P=[95,95,95],h=y1-y0,l=z1-z0,cz=(z0+z1)/2;
+function engineBay(x,z0,z1,y0,y1,big){const B=new Build(),K=[16,16,17],P=[95,95,95],h=y1-y0,l=z1-z0;
   both(B,[[-x,y0,z0],[x,y0,z0],[x,y1-.03,z0],[-x,y1-.03,z0]],[26,26,27],12);both(B,[[-x,y0,z0],[x,y0,z0],[x,y0,z1],[-x,y0,z1]],[9,9,9],12);for(const s of [-1,1]){both(B,[[s*x,y0,z0],[s*x,y0,z1],[s*x,y1-.05,z1],[s*x,y1-.03,z0]],P,0);B.box(s*x*.86-.07,s*x*.86+.07,y0,y1-.09,z0+l*.3-.08,z0+l*.3+.08,[60,60,62],12,{tx:.8,tz:.8})}
   // radiator with fan shroud
   B.box(-x*.82,x*.82,y0+.02,y1-.09,z1-.09,z1-.03,[18,18,19],12);B.box(-x*.74,x*.74,y1-.1,y1-.065,z1-.1,z1-.02,[70,71,73],12);for(let k=-9;k<10;k++)B.box(k*x*.082-.004,k*x*.082+.004,y0+.05,y1-.11,z1-.03,z1-.026,[54,55,57],12);tube(B,'z',[0,(y0+y1)/2-.03,z1-.11],Math.min(h*.36,x*.42),.04,[24,24,25],12,14);

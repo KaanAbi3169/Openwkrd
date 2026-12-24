@@ -1,6 +1,6 @@
 // Ambient traffic. Cars run "on rails" (lane + movement + lateral offset, IDM speed) and are written straight into the vehicle (v.kinematic=true);
 // after an impact, or when ramming/ejected, they are driven through the normal vehicle physics (controls) and glide back onto the rail when aligned.
-import {clamp,lerp,damp,wrap,hash} from '../core/util.js';
+import {clamp,lerp,damp,wrap,hash,tierOf} from '../core/util.js';
 import {makeEye,makeLanes} from './nav.js';
 
 const MIX={
@@ -25,25 +25,22 @@ const MOVING=[11,16,21,23],PARKED=[10,18,28,34],DRIVERS=[2,3,5,7];
 const S=14,SMP=3;                                   // path samples ahead / spacing in m
 
 export default function create(G){
-  const {city}=G,B0=city.bounds,{nodes,edges}=city,L=makeLanes(G),eye=makeEye(G);
+  const {city}=G,B0=city.bounds,{nodes}=city,L=makeLanes(G),eye=makeEye(G);
   const cars=[],parked=[],loose=[],occ=nodes.map(()=>[]),spots=city.parking.map(p=>({...p,v:null,until:0}));
   const T={density:1,cars,parked,loose,lanes:L,enabled:true,stats:{spawned:0,jams:0,uturns:0,abandoned:0,dyn:0}};
   const P={x:0,z:0,yaw:0},Q={x:0,z:0,yaw:0},SP={x:0,y:0,z:0};
   const sx=new Float32Array(S),sz=new Float32Array(S),syaw=new Float32Array(S);
   const sirens=[];let scanSpot=0,tSpawn=0,tPark=0,tSiren=0,fill=0,burst=0,hornGap=0,nid=1,lastPX=0,lastPZ=0;
-  const mass=v=>v.hz>3.4?2:1;
-  const tier=()=>clamp(G.render?.quality?.tier??1,0,3)|0;
+  const tier=()=>tierOf(G);
   const hourF=()=>{const h=G.state.d.time;return h<5?.3:h<7?.6:h<10?1:h<15?.85:h<20?1.05:h<23?.7:.45};
   const targetMoving=()=>{const d=city.districtAt(G.player.pos.x,G.player.pos.z);let q=hourF()*BUSY[d];if(d==='neon'&&(G.state.d.time>20||G.state.d.time<4))q=1;return Math.round(MOVING[tier()]*clamp(q,0,1)*clamp(T.density,0,1.5))};
   const model=(d)=>{const M=G.vehicles.models||{},mix=MIX[d];let s=0;for(const k in mix)if(M[k])s+=mix[k];let r=Math.random()*s;for(const k in mix)if(M[k]){r-=mix[k];if(r<=0)return k}return null};
   const paint=(d,id)=>{if(/taxi|bus|police|ambulance/.test(id))return undefined;const l=d==='gosse'||d==='hafen'?(Math.random()<.65?SHADY:PAINT):d==='sonnenberg'||d==='neon'?(Math.random()<.5?FLASH:PAINT):PAINT;return l[Math.random()*l.length|0]};
-  const isBike=v=>/^bike/.test(v.model);
   const gy=(x,z)=>G.collision.groundAt(x,z);
   const free=(x,z,r,ign)=>{for(const o of G.vehicles.list)if(o!==ign&&(o.pos.x-x)**2+(o.pos.z-z)**2<(r+o.hz)**2)return false;return true};
   const honk=(c,p=1,mood)=>{if(hornGap>0||c.hornT>0||Math.random()>p)return;hornGap=.5;c.hornT=2.5+Math.random()*3;const v=c.v;try{if(G.audio?.honk)G.audio.honk(v,mood||(c.temper>.75?'angry':c.temper>.45?'annoyed':Math.random()<.5?'tap':'double'));else v.honk?.()}catch{}};
 
   /* ---------- lifecycle ---------- */
-  const isMine=v=>v&&v._tr;
   const seatBrain=c=>{const a=c.driver;if(a){a.traffic=c}};
   function ensureDriver(c){ if(c.driver&&!c.driver.dead)return c.driver;if(!c.hasDriver)return null;const v=c.v,d=city.districtAt(v.pos.x,v.pos.z);
     const sex=Math.random()<.6?'m':'f',role=v.model==='ambulance'?'medic':v.model==='truck'||v.model==='bus'?'worker':d==='downtown'&&Math.random()<.5?'business':'civ';
@@ -172,7 +169,7 @@ export default function create(G){
     for(let i=0;i<cars.length;i++){const q=cars[i];if(q===c||q.e!==c.e)continue;if(q.from!==c.from){const at=q.m?(q.m.e1===c.e?99:-99):c.e.len-q.t;if(at>c.t-4&&at<c.t+need+30)return false}}
     for(const lat of [2.4,3.3,3.9,-1.3]){if(lat>0&&city.laneOffset(c.e,c.lane)-lat<-(c.e.w/2-c.v.hx-.3))continue;if(scan(c,lat,Math.min(need+4,36),false)>need){c.latT=lat;c.pass=need;c.block=.5;return true}}
     return false}
-  function startU(c){const w=c.e.w;if(c.t<c.v.hz+L.across(nodes[c.from],c.e)+2||c.next.t0-c.t<c.v.hz+6||isBig(c)||Math.abs(c.lat)>.6)return false;
+  function startU(c){if(c.t<c.v.hz+L.across(nodes[c.from],c.e)+2||c.next.t0-c.t<c.v.hz+6||isBig(c)||Math.abs(c.lat)>.6)return false;
     const off=city.laneOffset(c.e,c.lane),opp=c.e.len-c.t;city.lanePoint(c.e,c.from,c.t+2.5,c.lane,P);const cx=P.x+Math.cos(P.yaw)*off*1.6,cz=P.z-Math.sin(P.yaw)*off*1.6;
     for(const o of G.vehicles.list)if(o!==c.v&&o!==c.obs&&(o.pos.x-cx)**2+(o.pos.z-cz)**2<(o.hz+c.v.hz+.6)**2&&!isParkedSide(c,o))return false;
     for(let i=0;i<cars.length;i++){const q=cars[i];if(q!==c&&q.e===c.e&&q.from!==c.from&&!q.m){const at=c.e.len-q.t;if(at>c.t-14&&at<c.t+22)return false}}
@@ -229,7 +226,7 @@ export default function create(G){
   T.reboard=(c,a)=>{const v=c.v,i=loose.findIndex(l=>l.v===v);if(i<0||v.wrecked||v.health<=80||v.driver||G.player.vehicle===v)return false;loose.splice(i,1);c.gone=false;c.hasDriver=true;c.driver=a;v._tr=c;try{a.sitIn?.(v,0)}catch(e){console.error(e)}if(!v.driver)v.driver=a;seatBrain(c);cars.push(c);c.mode='rail';c.calm=0;c.panic=0;toDyn(c,'recover');return true};
 
   /* ---------- reactions ---------- */
-  function shock(c,other,imp,actor){const v=c.v;c.hits++;const byP=other&&other===G.player.vehicle||actor===G.player;c.hitBy=byP?G.player:null;c.hard=imp;c.calm=c.mode==='dyn'?Math.max(c.calm,c.dynT+.6):1.1+Math.random();c.slow=2;
+  function shock(c,other,imp,actor){c.hits++;const byP=other&&other===G.player.vehicle||actor===G.player;c.hitBy=byP?G.player:null;c.hard=imp;c.calm=c.mode==='dyn'?Math.max(c.calm,c.dynT+.6):1.1+Math.random();c.slow=2;
     if(byP)c.temper=Math.min(1,c.temper+.12);if(c.mode!=='dyn'){c.mode='rail';toDyn(c,'hit')}honk(c,.6,'angry')}
   // the physics module moved the car away from where the rail put it => it was hit
   const shoved=c=>{const v=c.v;return (v.pos.x-c.wx)**2+(v.pos.z-c.wz)**2>.05||Math.abs(wrap(v.yaw-c.wyaw))>.12};

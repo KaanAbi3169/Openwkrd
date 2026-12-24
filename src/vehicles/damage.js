@@ -1,13 +1,13 @@
 // What a crash does to a vehicle: crushes the cage where it was hit, loosens and tears off panels, breaks glass and lamps, bends wheels,
 // and turns all that into worse handling. Shape and state belong to one vehicle and are saved with cars the player owns.
 import * as THREE from 'three';
-import {clamp} from '../core/util.js';
+import {clamp,smooth} from '../core/util.js';
 import {NX,NY,NZ,NODES,at,cage,sampleCage,pack,unpack} from './deform.js';
 import {Bodies} from '../world/props-phys.js';
 const LIDS=['hood','boot'],BUMPERS=['bumperF','bumperR'],DOORS=['doorL','doorR'],MIRRORS=['mirrorL','mirrorR'];
 export const PANELS=[...LIDS,...BUMPERS,...DOORS,...MIRRORS];
 export const SOUND=Object.freeze({p:1,v:1,mu:1,br:1,pull:0,lock:1}),STRAIGHT=Object.freeze({engine:0,front:0,rear:0,left:0,right:0,roof:0,susp:0}),NONE=Object.freeze([]);   // handling factors, damage summary and loose parts of an undamaged vehicle
-const MAXPARTS=12,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+const MAXPARTS=12;
 export function createDamage(G,view,{fx,snd,floor}){
   const P3=[0,0,0],V=new THREE.Vector3(),V2=new THREE.Vector3(),M=new THREE.Matrix4(),M2=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(),loose=[],bodies=new Bodies(MAXPARTS,(x,z,y)=>floor(x,z,y+.3));
   const box=v=>v.m.cage||(v.m.cage=cage(v.m)),limit=v=>v.m.lim||(v.m.lim=(()=>{const m=v.m,heavy=v.mass>4000;return{f:clamp(m.max[2]-m.wz1-.12,.25,heavy?.5:.85),r:clamp(m.wz0-m.min[2]-.12,.25,heavy?.5:.8),s:heavy?.25:.42,t:heavy?.2:.28,soft:v.mass>9000?.35:v.mass>4000?.5:v.M.kind==='boat'?.4:v.M.kind==='bike'?.3:1}})());

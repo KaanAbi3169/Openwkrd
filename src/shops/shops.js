@@ -6,9 +6,9 @@ import * as E from './economy.js';
 import {createGoods} from './goods.js';
 import {createClothes} from './clothes.js';
 import {Orbit} from './panel.js';
-import {clamp} from '../core/util.js';
+import {clamp,guarded} from '../core/util.js';
 export default function create(G){
-  const D=()=>E.ensure(G.state.d),safe=(f,v)=>{try{const r=f();return r===undefined?v:r}catch(e){console.warn('[shops]',e);return v}};
+  const D=()=>E.ensure(G.state.d),safe=guarded('shops');
   let level=0,busy=null,open_=null;
   /* ---- live camera on the real player ---- */
   const cam=new Orbit(G),FR={body:[.98,3.5],top:[1.32,1.9],head:[1.66,1.05],legs:[.62,2],feet:[.2,1.35]};

@@ -3,7 +3,7 @@
 import {makeRng,hash} from '../core/util.js';import {W,F,T} from './building-mat.js';
 /** garage drive of a villa in the front frame of the house: side -1|1, centre x, half width. Terrain, garden wall, hedges and pool all follow it */
 export const villaDrive=b=>{const c=hash(b.seed,3)<.5?-1:1;return{c,x:c*(b.w/2+2.6),h:2}};
-const {round,max,min,abs,floor,sin,cos,PI}=Math,H=PI/2,IRON='#26272a',STEEL='#a9afb1',sgn=x=>x<0?-1:1;
+const {round,max,min,floor,sin,cos,PI}=Math,H=PI/2,IRON='#26272a',STEEL='#a9afb1';
 
 /* ================================================================= balconies ================================================================= */
 /** one railing style per house: bars, smoked glass between posts, solid upstand, corrugated sheet */

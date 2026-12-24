@@ -1,5 +1,6 @@
 // Shared building blocks for the residential / work / night / public kits: custom furniture, loot, beds, resident behaviour, casino games.
 // Not a kit file itself (no KITS export). Furniture signature: (c, x, z, yaw, o); everything faces +z at yaw 0.
+import {pick} from '../../core/util.js';
 import * as THREE from 'three';
 export const PI=Math.PI,H=PI/2;
 const steel='#b4bac2',dark='#25272c',gold='#d8b04e';
@@ -87,7 +88,6 @@ export const piano=at((c)=>{const k='#0d0d10',g={gloss:1,...S};for(let i=0;i<6;i
 export const trophy=at((c,o,r)=>{const y=o.h||0,k=o.color||gold,s=o.s||1;c.box(0,y,0,.13*s,.05*s,.13*s,'#17130f',S);c.cyl(0,y+.05*s,0,.02*s,.09*s,k,{seg:7,gloss:1,...S});c.cyl(0,y+.14*s,0,.03*s,.13*s,k,{seg:9,r2:.08*s,gloss:1,...S});for(const q of [-1,1])c.box(q*.09*s,y+.17*s,0,.02*s,.08*s,.02*s,k,{gloss:1,...S})});
 export const trophyShelf=at((c,o,r)=>{const w=o.w||2.6,k=o.color||'#2a1d16';c.box(0,0,0,w,.5,.42,k,{mat:'woodpanel',gloss:.5,collide:true});c.box(0,.5,-.18,w,2,.05,k,{mat:'woodpanel',...S});for(const s of [-1,1])c.box(s*(w/2-.03),.5,0,.06,2,.4,k,{mat:'woodpanel',...S});for(let l=0;l<4;l++){const y=.5+l*.48;c.box(0,y,0,w-.08,.025,.36,'#3b2a20',S);c.box(0,y+.44,-.14,w-.14,.012,.02,'#ffe2a6',E1);let i=0;for(let x=-w/2+.26;x<w/2-.15;x+=.36,i++){const q=r();if(q<.5)trophy(c,x,0,0,{h:y+.025,s:r.range(.8,1.25),color:r()<.75?gold:'#d5d9de'});else if(q<.65)c.prop(r.pick(['vase','vase2']),x,0,0,{y:y+.025,scale:.7,...S,collide:false});else if(q<.8)c.poster(x,y+.2,.06,0,{w:.22,h:.28,art:'portrait',seed:i+l*4,frame:gold});else books(c,x,y+.025,0,4)}}c.solid(0,0,w,.42,2.5);c.light(0,1.6,.7,'#ffdca0',3,{int:.5,fixture:'none'})});
 export const bust=at((c,o)=>{c.box(0,0,0,.42,1.05,.42,'#e8e1d2',{mat:'marble',collide:true});c.box(0,1.05,0,.5,.05,.5,'#d6cdb9',S);const k=o.color||'#e4ded0';c.cyl(0,1.1,0,.09,.12,k,{seg:9,...S});c.ball(0,1.28,0,.2,k,{seg:9,sy:.6});c.cyl(0,1.36,0,.065,.12,k,{seg:8,...S});c.ball(0,1.6,.01,.135,k,{seg:10,sy:1.25});c.box(0,1.58,.14,.035,.06,.05,k,S)});
-export const chessTable=at((c)=>{c.prop('table_round',0,0,0,{scale:.6});for(let i=0;i<8;i++)for(let k=0;k<8;k++)if((i+k)%2)c.box(-.175+i*.05,.452,-.175+k*.05,.05,.004,.05,'#1b1512',S);c.box(0,.45,0,.42,.003,.42,'#e6d8b8',S)});
 /** water volume (pool, hot tub): dark basin + glowing water surface + ladder */
 export const pool=(c,x,z,w,d,o={})=>{const k=o.color||'#2bb6d6';c.box(x,.0,z,w+.5,.09,d+.5,'#e9e2d2',{mat:'bigtile',...S});c.box(x,.09,z,w,.012,d,k,{emis:.45,gloss:1,...S});for(let i=0;i<Math.round(w*d/2.2);i++)c.box(x+c.rng.range(-w/2+.3,w/2-.3),.102,z+c.rng.range(-d/2+.2,d/2-.2),c.rng.range(.3,.8),.002,.03,'#c9f6ff',{yaw:c.rng.range(-.4,.4),emis:.7,...S});for(const s of [-.2,.2])c.cyl(x+w/2-.6+s,.09,z-d/2,.02,.75,steel,{seg:6,gloss:.9,...S});c.solid(x,z,w,d,.55)};
 export const sunbed=at((c,o)=>{c.box(0,.28,.25,.68,.06,1.3,'#8a5f3c',{mat:'planks',...S});c.box(0,.34,.25,.64,.08,1.3,o.color||'#f0ead9',{mat:'padded',...S});for(let i=0;i<4;i++)c.box(0,.34+i*.12,-.42-i*.1,.64,.14,.12,o.color||'#f0ead9',{mat:'padded',...S});for(const a of [-.28,.28])for(const b of [-.3,.8])c.box(a,0,b,.05,.28,.05,'#6b472c',S);c.solid(0,.1,.68,1.7,.42);c.shade(0,.1,.7,1.8)});
@@ -140,7 +140,7 @@ export function safe(c,x,z,yaw,o={}){ticker(c);c.safe(x,z,yaw,{color:o.color});c
       const mv=n=>{d.cash-=n;d.bank+=n;G.bus.emit('money',{delta:0,why:'Tresor'});G.audio?.play?.('vault')};if(id==='in')mv(d.cash);else if(id==='half')mv(d.cash>>1);else if(id==='o1')mv(-1000);else if(id==='o2')mv(-10000);else if(id==='oa')mv(-d.bank);return}
     const quick=c._code;G.audio?.play?.('drill',{vol:.3});work(c,quick?'Code eingeben …':'Tresor knacken …',quick?1.5:o.secs||9,()=>{lootDB(c)[key]=G.state.d.day;crime(c,'robbery',o.max);const v=Math.round((o.min+(o.max-o.min)*Math.random())/10)*10;G.audio?.play?.('vault');G.fx?.money?.(G.player.pos);G.state.earn(v,'Tresor geknackt');G.state.d.rep+=3})},{r:1.5,when:()=>!c._work&&(owned(c)||fresh())})}
 /** Bed: sleep & save at home, otherwise searchable. The prop itself has its headboard at -z. */
-export function bed(c,x,z,yaw,o={}){const n=o.prop||'bed_king',G=c.G,[w,,d]=c.size(n);c.prop(n,x,z,yaw,{tint:o.tint,scale:o.scale});const side=o.side||1,dx=Math.cos(yaw)*side*(w/2+.45),dz=-Math.sin(yaw)*side*(w/2+.45),X=x+dx,Z=z+dz;c.point('bed',X,Z,yaw+PI);
+export function bed(c,x,z,yaw,o={}){const n=o.prop||'bed_king',[w]=c.size(n);c.prop(n,x,z,yaw,{tint:o.tint,scale:o.scale});const side=o.side||1,dx=Math.cos(yaw)*side*(w/2+.45),dz=-Math.sin(yaw)*side*(w/2+.45),X=x+dx,Z=z+dz;c.point('bed',X,Z,yaw+PI);
   c.interact('Schlafen & speichern',X,Z,()=>sleep(c),{r:1.7,when:()=>owned(c)});if(o.loot!==false)loot(c,'Unter der Matratze suchen',X,Z,{min:o.min||15,max:o.max||70})}
 export async function sleep(c){const G=c.G,d=G.state.d;if(G.police?.stars>0){G.ui?.toast?.('Mit der Polizei vor der Tür schläft es sich schlecht.',{kind:'bad'});return}
   const now=Math.floor(d.time),id=await G.ui.menu({title:'Schlafen',subtitle:`Tag ${d.day}, ${String(now).padStart(2,'0')}:${String(Math.floor(d.time%1*60)).padStart(2,'0')} Uhr`,items:[{id:'m',label:'Bis morgens schlafen',sub:'08:00 Uhr · heilt und speichert'},{id:'n',label:'Bis abends schlafen',sub:'21:00 Uhr · heilt und speichert'},{id:'6',label:'6 Stunden pennen',sub:'heilt und speichert'},{id:'s',label:'Nur speichern',sub:'Gestorben wird später'}]});if(!id)return;
@@ -151,9 +151,9 @@ export function wardrobe(c,x,z,yaw,o={}){const n=o.prop||'closet';c.prop(n,x,z,y
 
 /* ---- people ---- */
 const SAY={calm:['Schöner Tag, oder?','Wer hat schon wieder meinen Joghurt gegessen?','Die Miete steigt, die Löhne nicht.','Hm? Ach, ich dachte, da wär wer.'],seen:['Hey! Was machst du in meiner Wohnung?!','Wer bist DU denn? Raus hier!','Entschuldigung?! Das ist privat!','Falsche Tür, Freundchen!'],warn:['Ich zähl bis drei, dann ruf ich die Polizei!','Letzte Warnung – raus!'],call:['Polizei? Hier ist ein Einbrecher!','So, die Bullen sind unterwegs!'],fear:['Nimm alles! Nur nicht schießen!','Bitte! Ich hab Familie!','Der Tresorcode ist 4-7-1-1!']};
-const pick=l=>l[Math.random()*l.length|0];
+
 /** Resident behaviour: notices intruders, warns, calls the police; surrenders (and gives away the safe code) at gunpoint. */
-export function resident(c,x,z,yaw,o={}){const G=c.G;let st=0,t=0,idle=2+Math.random()*6,called=false,base=yaw;const say=o.say||SAY.calm;
+export function resident(c,x,z,yaw,o={}){const G=c.G;let st=0,t=0,idle=2+Math.random()*6,called=false;const say=o.say||SAY.calm;
   const brain={update(a,dt){const p=G.player;if(!p||a.dead||a.isDown)return;const dx=p.pos.x-a.pos.x,dz=p.pos.z-a.pos.z,d=Math.hypot(dx,dz),same=Math.abs(p.pos.y-a.pos.y)<2;
       if(owned(c)||o.friendly){if(d<2.6&&same){idle-=dt;a.face?.(Math.atan2(dx,dz));if(idle<0){idle=9+Math.random()*9;a.say?.(pick(say))}}return}
       if(same&&d<9&&p.aiming&&p.weapon&&p.weapon!=='fists'&&(st<3)){st=3;t=0;c._code=true;a.say?.(SAY.fear[2]);a.sitting=false;a.play?.('handsup',{loop:true});return}

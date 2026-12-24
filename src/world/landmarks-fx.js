@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {Geo} from './building-geo.js';import {W,T} from './building-mat.js';
 import {coasterPath} from './landmarks.js';
 const PI=Math.PI;
-export function createFx(G,group,marks){const mat=G.buildings.material,by=t=>marks.filter(m=>m.t===t),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),P=new THREE.Vector3(),S=new THREE.Vector3(1,1,1),E=new THREE.Euler();
+export function createFx(G,group,marks){const mat=G.buildings.material,by=t=>marks.filter(m=>m.t===t),P=new THREE.Vector3();
   const mesh=(g,cast=false)=>{const m=new THREE.Mesh(g.build(),mat);m.castShadow=cast;m.receiveShadow=true;group.add(m);return m};
   /* wheel: rim and spokes turn, the cabins hang upright */
   const wh=by('wheel')[0];let rim=null;const cab=[];

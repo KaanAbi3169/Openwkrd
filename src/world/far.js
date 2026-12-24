@@ -1,12 +1,12 @@
 // The whole land around the city as one cheap height field (31.5 m cells) with a painted overview picture, plus the open sea.
 // Streamed tiles take over near the camera: their cells are removed from the index here, so nothing is drawn twice and nothing can flicker.
 import * as THREE from 'three';
-import {TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1,SEA,DEEP,waterLevel,LAKE,vn} from './land.js';
-import {N,carved,state} from './ground.js';
+import {TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1,SEA,DEEP,waterLevel,LAKE} from './land.js';
+import {carved,state} from './ground.js';
 import {cover,farColor,FIELDS,CROP} from './cover.js';
 import {inGrid,key} from './tile-ground.js';
 import {clamp,hash} from '../core/util.js';
-const M=8,ST=N/M,NI=TI1-TI0+1,NJ=TJ1-TJ0+1,GX=NI*M+1,GZ=NJ*M+1,CX=TX/M,CZ=TZ/M,X0=OX+TI0*TX,Z0=OZ+TJ0*TZ,W=NI*TX,H=NJ*TZ;
+const M=8,NI=TI1-TI0+1,NJ=TJ1-TJ0+1,GX=NI*M+1,GZ=NJ*M+1,CX=TX/M,CZ=TZ/M,X0=OX+TI0*TX,Z0=OZ+TJ0*TZ,W=NI*TX,H=NJ*TZ;
 export const FAR_RECT={x0:X0,z0:Z0,w:W,h:H};
 const enc=v=>{v=clamp(v);return Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055))};
 const ROADC={mw:'#6d6e70',main:'#717274',ave:'#6a6b6d',st:'#707072',rd:'#767676',trk:'#8d7f68'};

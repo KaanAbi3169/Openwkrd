@@ -1,6 +1,7 @@
 // Mixer: context, buses, one pool of voices with stealing, virtual loops (only the loudest sound), distance/air/Doppler, surroundings (convolution), sample cache with a byte limit.
+import {clamp} from '../core/util.js';
 import {dspKit} from './dsp.js';import {createForge} from './forge.js';import {KITS,RECIPES,VOICED,resolve} from './sfx.js';import {voiceKit} from './voice.js';
-const clamp=(v,a,b)=>v<a?a:v>b?b:v,db=x=>Math.pow(10,x/20);
+const db=x=>Math.pow(10,x/20);
 export const LIMITS={voices:36,loops:20,bytes:26e6};
 /** guns and explosions change their character with distance */
 const FAR=[[/^(pistol2?|revolver|smg2?|rifle2?|shotgun|sawed|sniper)$/,95,'gun_far'],[/^explosion$/,190,'explosion_far']];

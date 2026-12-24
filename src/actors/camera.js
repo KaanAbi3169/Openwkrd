@@ -8,8 +8,8 @@ const vec=(p,o)=>p.isVector3?o.copy(p):Array.isArray(p)?o.set(p[0],p[1],p[2]):o.
 
 export default function create(G){
   const cam=G.camera3,I=G.input;cam.rotation.order='YXZ';
-  const piv=new THREE.Vector3(),pos=new THREE.Vector3(),want=new THREE.Vector3(),look=new THREE.Vector3(),V=new THREE.Vector3(),q=new THREE.Quaternion(),M=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0);
-  let dist=4.2,side=.35,height=1.55,fov=60,trauma=0,dipV=0,t=0,manual=0,ready=false,back=false,scopeEl=null,scopeOn=false,aimIn=0,lastAim=null,target=null,topt={},death=null,vehYaw=0,wasVeh=null,shoulder=1,occl=1e9,blend=0;
+  const piv=new THREE.Vector3(),pos=new THREE.Vector3(),want=new THREE.Vector3(),look=new THREE.Vector3(),V=new THREE.Vector3(),M=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0);
+  let dist=4.2,side=.35,height=1.55,fov=60,trauma=0,dipV=0,t=0,manual=0,ready=false,back=false,scopeEl=null,scopeOn=false,aimIn=0,lastAim=null,target=null,topt={},death=null,wasVeh=null,shoulder=1,occl=1e9,blend=0;
   const bP=new THREE.Vector3(),bQ=new THREE.Quaternion();
   const cut={on:false,t:0,dur:0,p0:new THREE.Vector3(),l0:new THREE.Vector3(),p1:new THREE.Vector3(),l1:new THREE.Vector3(),f0:60,f1:60,ease:EASE.inout,done:null};
   // thin poles, signs and bins must not make the camera jump
@@ -50,7 +50,7 @@ export default function create(G){
   /** smallest extra pitch that frees the boom; without one, the pitch that gains most when the figure stands close to a wall */
   function lookOver(o,p,sy,cy){const f0=boom(o,p,sy,cy),full=dist*.94;clearUp=true;if(f0>=full)return 0;let bf=f0,be=0;for(const e of OVER){if(p+e>1.32)break;const f=boom(o,p+e,sy,cy);if(f>=full)return e;if(f>bf){bf=f;be=e}}clearUp=false;return f0<1.9&&bf>f0+.3?be:0}
   function place(dt){ // apply cam from pivot + yaw/pitch/dist/side
-    const y=C.yaw+(back?Math.PI:0),p=C.pitch,sy=Math.sin(y),cy=Math.cos(y),cp=Math.cos(p),sp=Math.sin(p);
+    const y=C.yaw+(back?Math.PI:0),p=C.pitch,sy=Math.sin(y),cy=Math.cos(y);
     // shoulder shift, itself blocked by walls
     let sx=side*shoulder;if(Math.abs(sx)>.02){const sg=Math.sign(sx),f=ray(piv,-cy*sg,0,sy*sg,Math.abs(sx)+.22)-.22;const m=clamp(f,0,Math.abs(sx));shX=ready&&over?damp(shX,m,m<shX?(m<.1?40:16):7,dt):m;sx=sg*shX
       // the shoulder view must not look past the corner that hides the figure
@@ -114,7 +114,7 @@ export default function create(G){
   function leaveCab(){C.inCar=false;near(near0);ready=false}
   function vehicle(dt,a){const v=a.vehicle,cb=G.vehicles.view?.cabins;if(I.pressed('view')&&a.seat===0&&cb?.has(v)){C.cockpit=!C.cockpit}
     if(C.cockpit&&a.seat===0&&!a.dead&&!v.wrecked&&!v.tip&&!I.is('aim')&&cb?.has(v)){cockpit(dt,a,v,cb);return}if(C.inCar){leaveCab();C.yaw=v.yaw;C.pitch=.16;ready=false}
-    if(C.mode!=='vehicle'||wasVeh!==v){startBlend();if(wasVeh!==v)vehYaw=v.yaw;C.mode='vehicle';wasVeh=v;setScope(false)}
+    if(C.mode!=='vehicle'||wasVeh!==v){startBlend();C.mode='vehicle';wasVeh=v;setScope(false)}
     const sp=v.speed||0,as=Math.abs(sp),big=clamp((v.hz-2)/3,0,2.2),air=v.model==='heli',bike=v.hx<.6,boat=v.model==='boat';shoulder=1;
     const moved=readLook(dt);C.pitch=clamp(C.pitch,air?-.7:-.35,1.15);
     const aiming=(I.is('aim')||I.is('fire'))&&a.autoAim;

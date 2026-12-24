@@ -1,8 +1,8 @@
 // Planning board + result sheets (DOM). board(G,H) resolves with the player's decision.
 import {kit} from './heist-kit.js';
 import {h,addCSS,mount} from './heist-mini.js';
-import {BANKS,APPROACH,CREW,ROLE,PREP,MASKS,LOOT} from './heist-data.js';
-import {clamp} from '../core/util.js';
+import {BANKS,APPROACH,CREW,ROLE,PREP,MASKS} from './heist-data.js';
+
 const CSS=`
 .pb{position:fixed;inset:0;z-index:58;background:#1b1a17;color:var(--ink,#f3efe6);font-family:var(--body,system-ui,sans-serif);display:grid;grid-template:auto 1fr auto/196px 1fr;pointer-events:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
 .pb *,.rs *{box-sizing:border-box}.pb button,.rs button{font:inherit;color:inherit;border:0;text-align:left;cursor:pointer;touch-action:manipulation}

@@ -1,6 +1,7 @@
 // Bounty hunting on foot and vigilante chases in a stolen patrol car.
+import {pick} from '../core/util.js';
 const WHO=['Messer-Manni','Die Buchhalterin','Schiefe Nase','Konto-Konrad','Dosen-Dieter','Kalte Karla','Der Zahnarzt','Paletten-Paul','Miese Mine','Onkel Rubel'],WHY=['Versicherungsbetrug mit Todesfolge','Hat die falsche Bank beklaut','Verkauft Gebrauchtwagen, die es nicht gibt','Schuldet jedem etwas','Hat einen Richter geohrfeigt','Drei Identitäten, keine davon nett'];
-export default function(G,A,K){const pick=a=>a[Math.random()*a.length|0],P=()=>G.player;
+export default function(G,A,K){const P=()=>G.player;
  function bounty(){const J=A.begin('bounty','Kopfgeld');if(!J)return false;const lv=K.bag('bounty',{n:0}),k=Math.min(5,lv.n),t=A.door(P().pos,260,900),n=1+Math.min(3,(k+1)>>1),name=pick(WHO),sum=Math.round((450+k*260)*A.scale()/10)*10;if(!t){J.end(false,{});return false}
   const c=K.freeSpot(t.fx,t.fz,.6,8),boss=J.S.actor({kind:'gang',role:'gang',faction:'enemy',x:c.x,z:c.z,health:130+k*30,armor:k*12,name});if(!boss){J.end(false,{});return false}K.arm(boss,k>2?'smg':'pistol');boss.brain=K.statue();const gs=[];for(let i=0;i<n;i++){const q=K.freeSpot(c.x+Math.sin(i*2.2)*3.4,c.z+Math.cos(i*2.2)*3.4,.5,6),a=J.S.actor({kind:'gang',role:'gang',faction:'enemy',x:q.x,z:q.z,health:75+k*10});if(a){K.arm(a,i%2?'bat':'pistol');a.brain=K.statue();gs.push(a)}}
   let st='go';J.stats=()=>({boss,gs,st,sum});const wake=()=>{if(st!=='go')return;st='fight';K.safe(()=>boss.say('Kopfgeldjäger! Macht ihn platt!'));boss.hostile=true;boss.brain=K.hostile({acc:.35+k*.05});for(const g of gs){g.hostile=true;g.brain=K.hostile({acc:.3+k*.05})}K.objective(`Schnapp dir ${name}. Lebend bringt mehr.`)};

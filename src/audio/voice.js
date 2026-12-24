@@ -13,7 +13,7 @@ export function voiceKit(dspKit){
     let syll=(w.match(/[aeiouäöüy]+/g)||[]).length,start=pre&&syll>1?pre[1].length:0,stress=false;const end=/(ieren|iert|tion|ei|ur|ent|ant|ität|ell|al|iv)$/.exec(w);const late=end&&syll>2&&!pre?end.index:-1;
     const put=(p,v)=>{if(v&&!stress&&i>=start&&(late<0||i>=late)&&p[0]!=='@'){s+="'";stress=true}s+=p};
     if(pre&&start){const q={be:'b@',ge:'g@',ver:'fe6',er:'e6',ent:'ent',zer:'tse6',emp:'emp',miss:'mis'}[pre[1]];s+=q;i=start}
-    while(i<n){const c=w[i],a=w[i+1]||'',b=w[i+2]||'',r=w.slice(i),fin=i===n-1,pv=isV(w[i-1]);
+    while(i<n){const c=w[i],a=w[i+1]||'',b=w[i+2]||'',r=w.slice(i),pv=isV(w[i-1]);
       if(isV(c)){
         // schwa endings
         if(c==='e'&&stress){if(/^e(n|m|l|s|t|st|nd|ns|ln|rn)?$/.test(r)||/^e(l|n)(?=[bdfgklmnstvwz])/.test(r)&&s.length>2){if(r[1]==='r'){s+='6';i+=2;continue}s+='@';i++;continue}if(/^er($|s$|n$|e|t$|st$|[bdfgkmnpstvwz])/.test(r)&&!/^er[aeiouäöü]/.test(r)){s+='6';i+=2;continue}if(/^er[aeiouäöü]/.test(r)){s+='@';i++;continue}}
@@ -60,7 +60,7 @@ export function voiceKit(dspKit){
       res(7,280*K,110);const zf=280+(T.zz[i]-280)*nz,zb=110+140*nz;res(8,zf*K,zb);const z0=1/co[24],z1=-co[25]/co[24],z2=-co[26]/co[24];
       const a=Math.exp(-TAU*Math.max(350,6200-T.tl[i]*370)/SR);
       const nf=(f,b,k)=>{f=Math.min(f,SR*.46);const r=Math.exp(-Math.PI*Math.min(b,SR*.3)/SR);nb[k]=2*r*Math.cos(TAU*f/SR);nb[k+1]=-r*r;nb[k+2]=(1-r)*Math.sqrt(1-2*r*Math.cos(2*TAU*f/SR)+r*r)};nf(T.n1[i],T.w1[i],0);const g1=T.g1[i],g2=T.g2[i];const c0=nb[0],c1=nb[1],c2=nb[2];nf(T.n2[i],T.w2[i],0);const d0=nb[0],d1=nb[1],d2=nb[2];
-      for(let s=0;s<HOP;s++){const u=s/HOP,f=(f0+(f0b-f0)*u)*(1+jit),dt=f/SR;ph+=dt;if(ph>=1){ph-=1;per++;alt=-alt;jit=ro*.028*R.g()+P.creak*.05*alt*(f0<P.f0*.82?1:.15);shim=1+ro*.16*R.g()-(P.creak*(f0<P.f0*.82?.4:.05)*(alt>0?1:0))}
+      for(let s=0;s<HOP;s++){const u=s/HOP,f=(f0+(f0b-f0)*u)*(1+jit),dt=f/SR;ph+=dt;if(ph>=1){ph-=1;alt=-alt;jit=ro*.028*R.g()+P.creak*.05*alt*(f0<P.f0*.82?1:.15);shim=1+ro*.16*R.g()-(P.creak*(f0<P.f0*.82?.4:.05)*(alt>0?1:0))}
         // glottal flow derivative (open phase u^2-u^3), sharp closure smoothed by a band-limited step
         let g=0;if(ph<oq){const x=ph/oq;g=2*x-3*x*x}const e=ph-oq;if(e>=0&&e<dt){const q=e/dt;g+=-(1-q)*(1-q)*.5*1}else if(e<0&&e>-dt){const q=-e/dt;g+=(1-q)*(1-q)*.5}
         lp1=g+(lp1-g)*a;const wn=R()*2-1;brown+=(wn-brown)*.55;const nn=wn*.6+brown*.4;
@@ -87,7 +87,7 @@ export function voiceKit(dspKit){
     const nextV=i=>{for(let k=i+1;k<n;k++)if(seg[k].v)return seg[k];return null},prevV=i=>{for(let k=i-1;k>=0;k--)if(seg[k].v)return seg[k];return null};const Ft=s=>Di[s.c]?Vt[Di[s.c][0]]:Vt[s.c],Fe=s=>Di[s.c]?Di[s.c][1]:Vt[s.c];
     const set=(a,t0,t1,v)=>{const i0=Math.max(0,Math.round(t0/FR)),i1=Math.min(N,Math.round(t1/FR));for(let i=i0;i<i1;i++)a[i]=v};const ten=M[3],lev=M[4],ADV=.022,whisper=mood==='whisper';
     const oq=clamp(P.oq-.14*ten,.36,.85),tl=clamp(P.tilt-6.5*ten,0,14);T.oq.fill(oq);T.tl.fill(tl);const open=1+.1*Math.max(0,ten);
-    let f0First=null;seg.forEach((s,i)=>{const e0=s.t0-ADV,e1=s.t1-ADV;let f;if(s.v){f=Ft(s);const A=(s.acc?1:s.st?.9:.74)*(s.c==='@'?.8:1)*(s.nuc?1.06:1);set(T.av,s.t0,s.t1,A);if(Di[s.c]){const m=s.t0+(s.t1-s.t0)*.46-ADV,g=Fe(s);set(T.f1,e0,m,f[0]*open);set(T.f2,e0,m,f[1]);set(T.f3,e0,m,f[2]);set(T.f1,m,e1,g[0]*open);set(T.f2,m,e1,g[1]);set(T.f3,m,e1,g[2])}else{set(T.f1,e0,e1,f[0]*open*(s.acc?1:.95));set(T.f2,e0,e1,f[1]);set(T.f3,e0,e1,f[2])}
+    seg.forEach((s,i)=>{const e0=s.t0-ADV,e1=s.t1-ADV;let f;if(s.v){f=Ft(s);const A=(s.acc?1:s.st?.9:.74)*(s.c==='@'?.8:1)*(s.nuc?1.06:1);set(T.av,s.t0,s.t1,A);if(Di[s.c]){const m=s.t0+(s.t1-s.t0)*.46-ADV,g=Fe(s);set(T.f1,e0,m,f[0]*open);set(T.f2,e0,m,f[1]);set(T.f3,e0,m,f[2]);set(T.f1,m,e1,g[0]*open);set(T.f2,m,e1,g[1]);set(T.f3,m,e1,g[2])}else{set(T.f1,e0,e1,f[0]*open*(s.acc?1:.95));set(T.f2,e0,e1,f[1]);set(T.f3,e0,e1,f[2])}
         const nn=seg[i+1];if(nn&&Ct[nn.c]&&Ct[nn.c][0]==='n')set(T.nz,s.t1-.045,s.t1,.35)}
       else{const C=Ct[s.c],k=C[0],nv=nextV(i),pv=prevV(i),V=nv&&seg[i+1]===nv?Ft(nv):pv&&seg[i-1]===pv?Fe(pv):nv?Ft(nv):pv?Fe(pv):Vt['@'];const pull=C[4],F1=C[1]||V[0],F2=C[2]?C[2]+(V[1]-C[2])*pull:V[1],F3=C[3]?C[3]+(V[2]-C[3])*pull*.8:V[2];
         set(T.f1,e0,e1,F1);set(T.f2,e0,e1,F2);set(T.f3,e0,e1,F3);const N1=(t0,t1,g)=>{const q=C[6],z=P.tract;set(T.n1,t0,t1,(s.c==='k'||s.c==='g'?clamp(V[1]*1.08,1050,2700):q[0])*(.45+.55*z));set(T.w1,t0,t1,q[1]);set(T.g1,t0,t1,q[2]);set(T.n2,t0,t1,q[3]*(.45+.55*z));set(T.w2,t0,t1,q[4]);set(T.g2,t0,t1,q[5]);set(T.af,t0,t1,C[7]*g)};

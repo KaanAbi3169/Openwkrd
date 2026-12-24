@@ -9,7 +9,6 @@ const thug=(c,x,z,yaw,o={})=>c.npc('gang',x,z,yaw,{kind:'gang',faction:'kartell'
 
 /* ---- offices ---- */
 const OFF=[{f:'carpet',fc:'#4d5b66',w:'#cfd3cc',a:'#2f6f8a',d:'#d8cdb8'},{f:'planks',fc:'#9a7450',w:'#d9cdb4',a:'#b5542e',d:'#4b3a2c'},{f:'carpet',fc:'#5c5146',w:'#a9b7a4',a:'#3f6a4c',d:'#8a6242'},{f:'bigtile',fc:'#8d9296',w:'#b9c4cc',a:'#c9962e',d:'#e4e0d6'}];
-const wash=(c,x,z,w,d,s)=>{c.at(x,z,s,()=>P.bath(c,w,d,{tub:false,rug:'#5a6470'}))};
 function boss(c,w,d,s,o={}){// frame: origin door-wall middle, +z into the room
   c.rug(0,d*.55,Math.min(4,w-1.4),Math.min(3,d-1.6),s.a,{border:'#c9a24e'});c.desk(0,d-1.75,PI,{w:2.1,d:.95,color:'#4b2f1f',pc:true,chair:false});c.prop('chair_office',0,d-.8,PI,{tint:'#2a1c14'});c.point('desk',0,d-2.95,0);for(const q of [-.7,.7])c.prop('chair_arm',q,d-3.05,0,{tint:s.a});P.tableLamp(c,-.85,.76,d-1.75,{shade:'#7fae86'});P.papers(c,.7,.765,d-1.7,3,.15);
   c.prop('bookcase_l',-w/2+.4,d*.5,H,{});safe(c,w/2-.48,d-.75,-H,{min:o.min||700,max:o.max||4200});c.prop('drawer5',w/2-.48,d*.42,-H,{});P.trophy(c,w/2-.48,d*.42-.4,0,{h:.9});P.bottles(c,w/2-.48,.9,d*.42+.35,3,.12);c.prop('plant6',-w/2+.55,.7,0,{});c.poster(-w/2+.13,1.9,1.35,H,{w:1.1,h:.75,art:o.art||'city',frame:'#c9a24e',seed:o.seed||5});loot(c,'Schreibtisch aufbrechen',.95,d-.95,{min:40,max:420,secs:2.4,texts:['ein Umschlag ohne Absender','Schwarzgeld in der Hängemappe','eine goldene Uhr']});c.light(0,null,d*.55,'#ffcf94',Math.max(6,d),{fixture:'pendant',int:.95,shade:s.a})}
@@ -87,7 +86,7 @@ function gang_hq(c){P.ticker(c);const G=c.G,W=Math.min(c.W,15),D=Math.min(c.D,18
   c.point('stage',-1.2,a*.52+1.9,0);pts(c,[[0,1.7],[1,a*.6],[-L+W*.31,a+1],[-3,a*.7]])}
 
 /* ---- gym ---- */
-function gym(c0){P.ticker(c0);const c=c0,G=c.G,W=Math.min(c.W,18),D=Math.min(c.D,18.5),L=W/2,a=D-4;
+function gym(c0){P.ticker(c0);const c=c0,W=Math.min(c.W,18),D=Math.min(c.D,18.5),L=W/2,a=D-4;
   c.room({x:0,z:a/2,w:W,d:a,h:4.2,floor:'rubber',floorColor:'#3a3d42',wall:'brick',wallColor:'#8a4a38',ceil:'corrugated',ceilColor:'#33383f',skirt:'#c4352c',dark:true,name:'Eisenkeller'});c.entrance(0,0,{w:1.6,h:2.4,glass:true,color:'#26282d'});c.room({x:-L+W*.3,z:D-2,w:W*.6,d:4,h:2.9,floor:'tiles',floorColor:'#6d7f86',wall:'tiles',wallColor:'#d0d6cf',skirt:false,name:'Umkleide'});c.door(-L+W*.3,a,{w:1.1,color:'#c4352c'});c.room({x:L-W*.2,z:D-2,w:W*.4,d:4,h:2.9,floor:'planks',wall:'woodpanel',wallColor:'#6b4a34',name:'Büro'});c.door(L-W*.2,a,{w:1,color:'#4b2f1f'});
   for(const q of [-1,1])c.window(q*(L-2.2),0,{w:2.8,h:2.2,y:.7,frame:'#26282d'});const rx=-L+3.1;P.boxingRing(c,rx,a-3.2,4.6);c.point('ring',rx,a-3.2,0,{y:.605});for(const q of [-1,1]){c.box(rx+q*1.2,3.7,a-3.2,.25,.15,2.2,'#26282d',S);c.box(rx+q*1.2,3.68,a-3.2,.2,.03,2.1,'#fff1cc',{emis:1,...S});c.light(rx+q*1.2,3.3,a-3.2,'#fff0d4',6,{int:.9,fixture:'none'})}
   c.box(L-.13,.3,a*.62,.03,2.1,a*.5,'#9fb3bd',{gloss:1,...S});for(let i=0;i<Math.floor(a*.5/1.6);i++)c.box(L-.15,.3,a*.37+.8+i*1.6,.02,2.1,.04,'#59606a',S);// mirror wall + dumbbells

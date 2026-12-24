@@ -2,6 +2,7 @@
 // The body collides with the ground, with walls and with moving vehicles, so a bonnet roll or a tumble down some stairs is a result, not a clip.
 // While falling the muscles still work: legs stiff at first, arms reach for the ground on the side of the fall, the chin goes to the chest.
 // The harder the hit, the less muscle tone. Joints have limits, contact has friction, a body that lies still goes to sleep.
+import {clamp} from '../core/util.js';
 import {J,qframe,qlerp,qmul,swivel} from './anim-rig.js';
 // 0 hipL 1 hipR 2 shL 3 shR 4 head 5 elL 6 elR 7 haL 8 haR 9 knL 10 knR 11 ftL 12 ftR 13 waist
 const N=14,SRC=[J.UlL,J.UlR,J.UaL,J.UaR,-1,J.LaL,J.LaR,J.WrL,J.WrR,J.LlL,J.LlR,J.FtL,J.FtR,J.Torso];
@@ -11,7 +12,7 @@ const FIX=[[0,1],[2,3],[0,13],[1,13],[2,13],[3,13],[4,2],[4,3]],LIMB=[[2,5],[3,6
 const RANGE=[[2,0,.76,1.05],[3,1,.76,1.05],[2,1,.8,1.05],[3,0,.8,1.05],[4,13,.92,1.01]];
 const MIN=[[2,7,.17],[3,8,.17],[0,11,.36],[1,12,.36],[9,10,.13],[11,12,.12],[4,7,.17],[4,8,.17],[7,13,.17],[8,13,.17],[5,13,.2],[6,13,.2],[7,8,.1],[9,13,.27],[10,13,.27],[2,9,.42],[3,10,.42],[2,10,.42],[3,9,.42]];
 const Q=new Float32Array(16),R=new Float32Array(3),V=[0,0,0],F=[0,0,1],U=[0,1,0],L=[1,0,0],F2=[0,0,1],L2=[1,0,0],U2=[0,1,0],C=[0,0,0],PM=new Float64Array(N*3),HIT={x:0,y:0,z:0};
-const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,norm=v=>{const l=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])||1;v[0]/=l;v[1]/=l;v[2]/=l;return v},cross=(o,a,b)=>{const x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0];o[0]=x;o[1]=y;o[2]=z;return o};
+const norm=v=>{const l=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])||1;v[0]/=l;v[1]/=l;v[2]/=l;return v},cross=(o,a,b)=>{const x=a[1]*b[2]-a[2]*b[1],y=a[2]*b[0]-a[0]*b[2],z=a[0]*b[1]-a[1]*b[0];o[0]=x;o[1]=y;o[2]=z;return o};
 const FLAT={floor:()=>0};
 export class Ragdoll{
   constructor(){this.p=new Float64Array(N*3);this.o=new Float64Array(N*3);this.v=new Float64Array(N*3);this.rest=new Float64Array(FIX.length+LIMB.length);this.up=new Float64Array(RANGE.length);this.fh=new Float64Array(N).fill(-1e9);this.pd=new Float32Array(12);this.on=false;this.t=0;this.still=0;this.asleep=false;this.org=[0,0,0];this.vel={x:0,y:0,z:0};this.ext=false;this.k=1}
@@ -121,7 +122,7 @@ export class Ragdoll{
     rot(D,16,o[15],o[16],o[17]);for(let k=0;k<3;k++)P[15+k]=P[12+k]+R[k];const nx=p[12]-P[15],ny=p[13]-P[16],nz=p[14]-P[17];
     qframe(Q,4,p[6]-p[9],p[7]-p[10],p[8]-p[11],nx,ny,nz);qlerp(D,20,D,16,Q,4,.5);rot(D,20,o[18],o[19],o[20]);for(let k=0;k<3;k++)P[18+k]=P[15+k]+R[k];for(let k=0;k<4;k++)D[24+k]=Q[4+k];
     // chest and pelvis forward in model space
-    rot(D,16,1,0,0);L[0]=R[0];L[1]=R[1];L[2]=R[2];rot(D,16,0,0,1);const fx=R[0],fy=R[1],fz=R[2];rot(D,0,0,0,1);const gx=R[0],gy=R[1],gz=R[2];
+    rot(D,16,1,0,0);L[0]=R[0];L[1]=R[1];L[2]=R[2];rot(D,16,0,0,1);const fx=R[0],fy=R[1],fz=R[2];rot(D,0,0,0,1);
     for(const [sh,ua,e,h,w] of ARMS){for(let k=0;k<4;k++)D[sh*4+k]=D[16+k];rot(D,16,o[sh*3],o[sh*3+1],o[sh*3+2]);for(let k=0;k<3;k++)P[sh*3+k]=P[12+k]+R[k];rot(D,sh*4,o[ua*3],o[ua*3+1],o[ua*3+2]);for(let k=0;k<3;k++)P[ua*3+k]=P[sh*3+k]+R[k];
       const a=ua*3;F[0]=p[e*3]-(P[a]+p[h*3])/2-fx*.03;F[1]=p[e*3+1]-(P[a+1]+p[h*3+1])/2-fy*.03;F[2]=p[e*3+2]-(P[a+2]+p[h*3+2])/2-fz*.03;C[0]=p[h*3]-P[a];C[1]=p[h*3+1]-P[a+1];C[2]=p[h*3+2]-P[a+2];swivel(this.pd,ua===8?6:9,C,F,ua===8?1:-1);S.limb(ua,p[h*3],p[h*3+1],p[h*3+2],F[0],F[1],F[2],r.arm);for(let k=0;k<4;k++)D[w*4+k]=D[(w-1)*4+k]}
     for(const [ul,kn,ft] of LEGS){rot(D,0,o[ul*3],o[ul*3+1],o[ul*3+2]);for(let k=0;k<3;k++)P[ul*3+k]=P[k]+R[k];const a=ul*3;C[0]=p[ft*3]-P[a];C[1]=p[ft*3+1]-P[a+1];C[2]=p[ft*3+2]-P[a+2];rot(D,0,1,0,0);L[0]=R[0];L[1]=R[1];L[2]=R[2];this.pole(p,kn,ft,P,a,ul===15?1:-1);

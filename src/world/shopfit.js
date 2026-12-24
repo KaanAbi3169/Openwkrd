@@ -8,7 +8,7 @@ const roomOf=q=>q.room>.5?q.room-1:Math.floor(((q.seed*.171)%1)*6);
 export function createShopfit(G,U,data,cells,group){
   const packs=G.assets.packs.shopfit;if(!packs)return{pick(){},stale:()=>false,tris:()=>0};
   const key=c=>c.cu+'|'+c.cv,byQuad=new Map();for(const c of cells){if(!LAYERS.has(c.l))continue;c.room=roomOf(c.q);if(!(c.room>=0&&c.room<6))continue;let m=byQuad.get(c.q);if(!m)byQuad.set(c.q,m=new Map());m.set(key(c),c);c.shop=m}
-  const uFit={value:null},uDay={value:new THREE.Vector4(1,1,1,1)};let ready=false,fresh=false,shown=0;
+  const uFit={value:null};let fresh=false,shown=0;
   const room=[];for(let k=0;k<6;k++){const g=packs['fit_'+k].clone();const aE=new THREE.InstancedBufferAttribute(new Uint8Array(COUNT[3]*4),4);aE.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aE',aE);
     const m=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});m.onBeforeCompile=s=>{s.uniforms.uFit=uFit;s.uniforms.uNight=U.uNight;s.uniforms.uFogC=U.uFogColor;
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float _w;attribute vec4 aE;varying vec3 vF;').replace('#include <begin_vertex>',`vec3 transformed=position*5.-vec3(.5,.5,4.);vF=vec3(uv,aE.z);if(_w>.5&&(_w<1.5?aE.x:aE.y)>.5)transformed=vec3(0.);if(aE.w==1.||aE.w==3.)transformed.x=max(transformed.x,.24);if(aE.w>1.5)transformed.x=min(transformed.x,3.16);`);

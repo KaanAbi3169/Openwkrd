@@ -1,7 +1,7 @@
 // Streams the land around the city in tiles of 252 x 240 m: ground, roads, water, houses, plants and collision near the camera,
 // a cheap height field for the rest (far.js). Every tile is built by a generator in slices of a few milliseconds; far tiles are thrown away.
 import * as THREE from 'three';
-import {TX,TZ,OX,OZ,TI0,TI1,TJ0,TJ1} from './land.js';
+import {TX,TZ,OX,OZ} from './land.js';
 import {trimLattice} from './ground.js';
 import {indexTiles,buildGround,buildWater,key,inGrid,useNodes} from './tile-ground.js';
 import {createFar} from './far.js';

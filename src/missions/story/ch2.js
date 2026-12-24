@@ -1,5 +1,5 @@
 // Kapitel 2 – Crew: Ede, Jo, der Hafen und eine Kommissarin mit eigenem Kalender.
-const rm=(m,U)=>{for(const u of U){u.d.stop=true;m.drivers.delete(u.d);for(const a of u.crew)if(!a.dead){m.G.actors.remove(a);m.ents.delete(a)}}};
+import {dismiss} from './ai.js';
 // race start: avenue north of the park, heading south
 const START=(m,back=0)=>{const a=m.area('Volkspark');return m.lane(a.nw.x,a.nw.z-34-back,0)};
 export const CH2=[
@@ -38,7 +38,7 @@ export const CH2=[
    m.chat(['jo','Quer durch die Altstadt, dann über die Varro Bridge.'],['mika','Er lenkt sich wie ein Kleiderschrank.']);
    await m.goto(B.west,{v:t,r:18,text:'Fahr zur Varro Bridge.',label:'Varro Bridge'});add(55,'suv','pistol');m.chat(['mika','Besuch im Rückspiegel!'],['jo','Auf der Brücke können sie nicht neben Sie. Theoretisch.']);
    await m.goto(B.east,{v:t,r:18,text:'Über die Brücke! Halt den Container heil.',label:'Ostufer'});add(60,'sedan','smg');m.chat(['mika','Theoretisch.']);
-   await m.goto(m.road(d.door.x,d.door.z),{v:t,r:9,stop:true,text:'Bring den Container zu Depot 17.',label:'Depot 17'});m.chat(['jo','Tor zu! Meine Leute übernehmen den Rest.']);rm(m,U);G.player.exitVehicle?.()}},
+   await m.goto(m.road(d.door.x,d.door.z),{v:t,r:9,stop:true,text:'Bring den Container zu Depot 17.',label:'Depot 17'});m.chat(['jo','Tor zu! Meine Leute übernehmen den Rest.']);dismiss(m,U);G.player.exitVehicle?.()}},
  {id:'ende',async run(m){const j=m.npc('jo',m.door(m.poi('warehouse'),3,2));m.quiet();await m.wait(.8);await m.talk([['jo','Seit siebenundzwanzig Jahren zu. Bereit?'],['mika','Wenn da ein Fluch drin ist, teilen wir.'],{do:()=>m.sfx('door_open')},['jo','… Akten. Ein ganzer Container voll Buchhaltung.'],['mika','Ich hab mein Leben für PAPIER riskiert?'],['jo','Falkenhorsts Buchhaltung, Brandt. 1991 bis 1998. Und überall dieselbe Unterschrift: H. B.'],['mika','H. B. … Nie gehört.']],{with:j})}}]},
 
 {id:'m11',title:'Nachtfracht',chapter:2,giver:'jo',req:['m10'],reward:{cash:18000,rep:65,unlock:['boats']},desc:'Drei Pakete, ein Boot, kein Licht. Und eine sehr große Dame aus Stein schaut zu.',

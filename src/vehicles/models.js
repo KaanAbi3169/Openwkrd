@@ -47,7 +47,6 @@ export function perf(id,m={}){const key=id+'|'+(m.engine|0)+(m.brakes|0)+(m.susp
   const e=m.engine|0,boost=1+e*.09+(m.turbo?.16:0),am=1+(m.armor|0)*.035;let p=b.p*boost/am,v=b.v*(1+e*.028+(m.turbo?.045:0));
   const t=TYRES[m.tyres]||TYRES.street,mp=MAPS[m.map],h=+m.height||0,tk=m.track|0,kit=KIT[m.kit]||KIT.none;const a0=b.a0*(1+(boost-1)*.7)/am*(mp?.a0||1);p*=mp?.p||1;v*=(mp?.v||1)*kit.v;r={a0,p,v,k:(Math.min(a0,p/v)-.12)/v/v,mu:M.grip*(1+(m.suspension|0)*.035)*(m.spoiler?1.02:1)*t.mu*(1-h*.005)*(1+tk*.008),wet:t.wet,soft:t.soft*(1+Math.max(0,h)*.012),rear:mp?.rear||1,lock:mp?.lock||1,track:tk*.018,brake:M.brake*(1+(m.brakes|0)*.11),df:M.df+(m.spoiler?.0000005:0)+kit.df,lower:Math.min(.085,(m.suspension|0)*.022-h*.01),stiff:1+(m.suspension|0)*.28,armor:1-(m.armor|0)*.2,gears:M.kind==='car'?(M.kmh>240?7:M.mass>4000?6:5):6};
   cache.set(key,r);return r}
-export const isCarKind=k=>k==='car'||k==='bike';
 /** gear + rpm from speed; mutates v.gear / v.rpm */
 export function gearbox(v,P,dt,thr){const u=Math.abs(v.speed),n=P.gears;if(v.speed<-.5){v.gear=-1;v.rpm+=(clamp(.18+u/9)-v.rpm)*Math.min(1,dt*9);return 1}
   if(v.gear<1)v.gear=1;const top=g=>P.v*1.02*Math.pow(g/n,.82);let cut=1;v.shiftT=Math.max(0,(v.shiftT||0)-dt);

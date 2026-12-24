@@ -1,5 +1,6 @@
 // Ambience: decides from city data (district, biome, areas, bridges, water, streets), clock and weather what the place sounds like. No fixed coordinates.
-const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,rnd=(a,b)=>a+Math.random()*(b-a);
+import {clamp} from '../core/util.js';
+const rnd=(a,b)=>a+Math.random()*(b-a);
 /** what belongs to a place. city: traffic bed; leaf, birds, insects: nature; env: reverb; the rest are beds of that name; ev: events per minute */
 export const PLACES={
   downtown:{city:1,birds:.08,env:'street',wet:.5,life:.24,ev:{taxi:3,sirene:.8,ubahn:.8}},

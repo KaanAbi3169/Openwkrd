@@ -3,6 +3,10 @@
 export const LAKE={x:14,z:-290,a:46,b:25},PLAZA={x:8,z:-226,r:13},FIELD={x:-14,z:-168,r:24},PC={x:0,z:-246.75,hx:130,hz:117.25};
 export const lakeR=t=>1+.1*Math.sin(2*t+1)+.08*Math.sin(3*t+.5);
 export const lakeE=(x,z)=>{const u=(x-LAKE.x)/LAKE.a,v=(z-LAKE.z)/LAKE.b;return(Math.hypot(u,v)-lakeR(Math.atan2(v,u)))*30};   // ~metres to the shore, <0 water
+export const POND_Y=.05;                                              // water level of the lake
+export const pondIn=(x,z)=>Math.abs(x-LAKE.x)<60&&Math.abs(z-LAKE.z)<34&&lakeE(x,z)<-.8;
+/** bottom of the lake: shelves off from the shore to 2.6 m */
+export const pondBed=(x,z)=>pondIn(x,z)?-Math.min(2.6,(-lakeE(x,z)-.8)*.34):0;
 export function pathD(x,z){const e=lakeE(x,z);let d=Math.abs(e-6);if(e>6){
     const px=Math.abs(x-PC.x+6*Math.sin(z*.045))-(PC.hx-56),pz=Math.abs(z-PC.z+6*Math.sin(x*.04+1))-(PC.hz-56);const o=Math.hypot(Math.max(px,0),Math.max(pz,0))+Math.min(Math.max(px,pz),0)-32;
     d=Math.min(d,Math.abs(o),Math.abs(z+226-9*Math.sin((x-8)*.045)),Math.abs(x+68-9*Math.sin(z*.05)),Math.abs(x-80-8*Math.sin(z*.045+2)))}return d-1.8}

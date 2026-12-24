@@ -1,9 +1,10 @@
 // Realistic people: geometry + photo textures of real-looking sources, all on one skeleton and cut into H head, T top, L legs, F feet, so everything mixes.
 // Built by tools/build-people.mjs. A person is "cast": 'eric' (one source) or 'work/gang2/justman/gang2' (H/T/L/F).
+import {clamp,pick} from '../core/util.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MAINOF} from './clothing.js';
-const REG='HTLF',NOTEX=255,clamp=(x,a,b)=>x<a?a:x>b?b:x,sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+const REG='HTLF',NOTEX=255,sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 /** scanned real people: kept as they are (no new skin tone, no hair dye), unarmed civilians only */
 const SCANS=new Set(['eric','nathan','manuel','carla','claudia','sophia']);
 const OWNHAT=new Set(['gang1','gang2','swat']),OWNVEST=new Set(['cop','swat']);
@@ -96,7 +97,7 @@ export function createPeople(G){
         for(const k of K)for(let q=0;q<W[k];q++)o[k][t*W[k]+q]=o[k][v*W[k]+q];Q[t*3]=x/r*rr;Q[t*3+1]=yy;Q[t*3+2]=CZ+z/r*rr;const l=Math.hypot(1,.45);o.nor[t*4]=x/r/l*127;o.nor[t*4+1]=.45/l*127;o.nor[t*4+2]=z/r/l*127;o.nor[t*4+3]=0;o.uv[t*2+1]=o.uv[v*2+1];if(o.mid)o.mid[t]=0})}
     const add=[];for(const {a,b} of rim){let p=a,q=b;for(let j=0;j<RING.length;j++){const c=n0+j*m+vs.get(a),d=n0+j*m+vs.get(b);add.push(q,p,c,q,c,d);p=c;q=d}}o.n=n;o.idx=Uint16Array.from([...I,...add])}
   /** cloth over the face: polygons are cut at the eye window so the edge is clean */
-  function masked(q,type,eye,zc,m){const V=[],NV=11,at=i=>[q.pos[i*3],q.pos[i*3+1],q.pos[i*3+2],q.nor[i*4],q.nor[i*4+1],q.nor[i*4+2],q.nor[i*4+3],q.uv[i*2],q.uv[i*2+1],i,q.slot[i]],mixv=(a,b,t)=>{const o=a.map((x,k)=>x+(b[k]-x)*t);const s=t<.5?a:b;o[9]=s[9];o[10]=s[10];return o};
+  function masked(q,type,eye,zc,m){const V=[],at=i=>[q.pos[i*3],q.pos[i*3+1],q.pos[i*3+2],q.nor[i*4],q.nor[i*4+1],q.nor[i*4+2],q.nor[i*4+3],q.uv[i*2],q.uv[i*2+1],i,q.slot[i]],mixv=(a,b,t)=>{const o=a.map((x,k)=>x+(b[k]-x)*t);const s=t<.5?a:b;o[9]=s[9];o[10]=s[10];return o};
     const cut=(P,ax,h)=>{const A=[],B=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],da=a[ax]-h,db=b[ax]-h;(da<0?A:B).push(a);if(da<0!==db<0){const e=mixv(a,b,da/(da-db));A.push(e);B.push(e)}}return[A,B]};
     const emit=(P,cloth)=>{for(let i=1;i<P.length-1;i++)for(const v of [P[0],P[i],P[i+1]]){const w=v.slice();if(cloth){const g=type==='ski'?.004:.007;for(let k=0;k<3;k++)w[k]+=v[3+k]/127*g;w[6]=0;w[10]=29}V.push(w)}};
     const I=q.idx;for(let t=0;t<I.length;t+=3){const P=[at(I[t]),at(I[t+1]),at(I[t+2])];const s=P[0][10];if(s!==0){emit(P,false);continue}
@@ -131,7 +132,7 @@ export function createPeople(G){
   return Object.assign(api,{seen,guests:gids,armed,cap,meta,ids,texture,reload:k=>reload(k),bit,top,cast,head,headKey,fit,palette,SCANS,OWNHAT,OWNVEST,NOTEX,names,scale})}
 
 /* ---- casting of random people ---- */
-const R=Math.random,pick=a=>a[R()*a.length|0],ch=p=>R()<p;
+const R=Math.random,ch=p=>R()<p;
 /** sets look.who; armed roles never use the scanned people */
 export function castRandom(l,role,faction){const m=l.sex==='m',C=l.colors,suit=l.Body==='suit',undye=(p,...s)=>{if(ch(p))for(const k of s)delete C[k]};let w;
   const H=m?pick(['work','work','work','biz','gang2']):'leather';

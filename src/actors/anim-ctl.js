@@ -1,10 +1,11 @@
 // Animation controller: base locomotion/state -> full-body action -> upper overlay -> additive (lean, look, recoil) -> weapon IK -> legs.
-import {Solver,sample,mix,FS,PB,PL,PR,GL,GR,J,M_ALL,M_UP,M_ARMS,M_RARM,qmul,qmulc,qrot,qeuler,qlerp,qframe} from './anim-rig.js';
+import {clamp,ease} from '../core/util.js';
+import {Solver,sample,mix,FS,PB,PL,PR,GL,GR,M_UP,M_ARMS,M_RARM,qmul,qrot,qeuler,qlerp} from './anim-rig.js';
 import {UPPER,LOOPS,ROOT} from './anim-poses.js';
 import {Ragdoll} from './anim-rag.js';
-import {GUNS,GUNQ} from './anim-guns.js';
+import {GUNQ} from './anim-guns.js';
 import {Gait} from './anim-gait.js';
-const ZERO={x:0,y:0,z:0},PI=Math.PI,TAU=PI*2,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=t=>{t=clamp(t);return t*t*(3-2*t)},ang=a=>{a=(a+PI)%TAU;return a<0?a+PI:a-PI};
+const ZERO={x:0,y:0,z:0},PI=Math.PI,TAU=PI*2,ang=a=>{a=(a+PI)%TAU;return a<0?a+PI:a-PI};
 const F1=new Float32Array(FS),F2=new Float32Array(FS),F3=new Float32Array(FS),F4=new Float32Array(FS),Q=new Float32Array(32),V=new Float32Array(24);
 const ALIAS={Punch:'Punch_Right',punch:'Punch_Right',punch_left:'Punch_Left',kick:'Kick_Right',die:'fall_back',Death:'fall_back',death:'fall_back',hit:'HitRecieve',Hit:'HitRecieve',roll:'Roll',interact:'Interact',wave:'Wave',hands_up:'handsup',surrender:'handsup',dance:'dance1',knockdown:'fall_back',Idle_Sword:'guard',slash:'swing',Sword_Slash:'swing',type:'sit_type',work:'kneel_work',lean:'lean_wall'};
 const PROP={phone:'phone',text:'phone',radio:'radio',smoke:'cig',drink:'bottle',eat:'food',bag:'bag',curl:null};
@@ -109,7 +110,7 @@ export class Anim{
     if(L.root&&!g.on&&!this.first&&this.out[PL+1]<.5)g.seize(this.out,L.root,this.yaw,L);
     g.run(B,L,dt,this.yaw,v,th,py,mv,this.af,this.yr,this.onStep)}
   /** everything that rides on top of the pose: inertia of trunk, arms and head, landing, hits, breathing, posture, look-at */
-  additive(B,dt,kd,key){const L=this.loco,X=this.sp,g=this.g;
+  additive(B,dt,kd,key){const L=this.loco,X=this.sp;
     this.sv+=(-160*this.sq-17*this.sv)*dt;this.sq=clamp(this.sq+this.sv*dt,-.05,.34);this.fxv+=(-140*this.fx-15*this.fxv)*dt;this.fx+=this.fxv*dt;this.fzv+=(-140*this.fz-15*this.fzv)*dt;this.fz+=this.fzv*dt;this.kick*=Math.exp(-13*dt);this.trig=Math.max(0,this.trig-dt*3);if(this.rl>0)this.rl=Math.max(0,this.rl-dt);
     const stand=key==='stand',free=stand&&!this.act;let roll=0,pitch=0,sx=0,sy=0,sz=0,nx=0,ny=0,nz=0;   // s: each of the three spine joints, n: neck; small turns are added up and applied once
     // acceleration of the body in its own frame, forward and to the left
@@ -171,7 +172,7 @@ export class Anim{
       if(lw>0){qrot(V,9,D,16,.7,-1,-.15);S.arm(0,qx,qy,qz,f[0],f[1],f[2],n[0],n[1],n[2],V[9],V[10],V[11],lw);gl=gl+((long?.62:.7)-gl)*lw}
       gr=.92}
     else if(aw>0){ // bare hands / melee: pointing the fist guard
-      const c=this.rig.clip('guard');sample(F2,c,this.time,true);const keep=S.D[16];for(let i=7;i<15;i++){qlerp(F2,i*4,B,i*4,F2,i*4,aw)}S.arms(F2);gl=gr=Math.max(gl,.9)}
+      const c=this.rig.clip('guard');sample(F2,c,this.time,true);for(let i=7;i<15;i++){qlerp(F2,i*4,B,i*4,F2,i*4,aw)}S.arms(F2);gl=gr=Math.max(gl,.9)}
     if(this.yOff){for(let j=0;j<15;j++)P[j*3+1]+=this.yOff;B[PL+1]+=this.yOff;B[PR+1]+=this.yOff}
     if(key==='bike'&&L.grips&&aw<1){const g=L.grips,s=L.seat,y=L.seatY||0,w=ease(this.keyT/.3)*(1-aw); // hands on the real handlebar (points in vehicle space)
       S.arm(0,g[0]-s[0],g[1]-s[1]+y,g[2]-s[2],-.2,-.12,1,-.1,-1,-.05,1,-.1,-.5,w);S.arm(1,g[3]-s[0],g[4]-s[1]+y,g[5]-s[2],.2,-.12,1,.1,-1,-.05,-1,-.1,-.5,w)}

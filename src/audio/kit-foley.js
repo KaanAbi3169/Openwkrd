@@ -70,7 +70,7 @@ export function foleyKit(def){
   def('eat',{n:2,max:1,pr:3,ref:3,lufs:-31},(D,R)=>{const b=D.buf(1);for(let k=0;k<4;k++){const e=D.crackle(R,.16,t=>420*Math.exp(-t/.05),()=>1,{pw:1.7,w:.0014});D.filt(e,'bp',1100,.7);D.add(b,D.norm(e,1),.02+k*.23,.6)}return b});
   def('drink',{n:2,max:1,pr:3,ref:3,lufs:-31},(D,R)=>{const b=D.buf(1);for(let k=0;k<3;k++){const f=R.r(230,310);D.add(b,D.thump(.13,f,f*1.7,.06,.035,.01),.05+k*.3,1);D.add(b,D.burst(R,{dur:.08,att:.006,dec:.018,type:'bp',f0:900,q:1.1}),.05+k*.3,.5)}return b});
   /* animal voices: irregular throat pulses (period, strength and every second pulse vary), pitch arches, the opening snout or beak moves three resonances */
-  function throat(D,R,{f0,arch,L,irr,sub=.25,breath=.25,F,g,att=.008,noise}){const {SR,TAU}=D,n=Math.round((L+.06)*SR),x=new Float32Array(n);let p=0,per=1,amp=1,k=0;
+  function throat(D,R,{f0,arch,L,irr,sub=.25,breath=.25,F,g,att=.008,noise}){const {SR}=D,n=Math.round((L+.06)*SR),x=new Float32Array(n);let p=0,per=1,amp=1,k=0;
     for(let i=0;i<n;i++){const t=i/SR,u=t/L,a=(1-Math.exp(-t/att))*(u<.55?1:Math.pow(Math.max(0,Math.cos(Math.PI/2*Math.min(1,(u-.55)/.45))),1.4));p+=f0*(1+arch*Math.sin(Math.PI*Math.min(1,Math.pow(u,.7))))*per/SR;if(p>=1){p-=1;k++;per=1+irr*R.g();amp=1+irr*2*R.g()+(k&1?sub:0)}
       const v=p<.45?Math.sin(Math.PI*p/.45)**2:p<.55?-(1-(p-.45)/.1)*1.4:0;x[i]=a*(v*amp+(R()*2-1)*(noise+breath*Math.exp(-t/.012)))}
     const o=new Float32Array(n);F.forEach(([q0,q1,q],j)=>{const y=x.slice();D.filt(y,'bp',t=>q0+(q1-q0)*Math.sin(Math.PI*Math.min(1,Math.pow(t/L,.8))),q);for(let i=0;i<n;i++)o[i]+=y[i]*g[j]*q*.5});for(let i=0;i<n;i++)o[i]+=x[i]*.12;return D.norm(o,1)}

@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import {CURB,SIDEWALK,SEA,ISLAND,EAST,STATUE,CORE,inCore} from './city.js';
 import {villaDrive} from './building-parts.js';import {waterLevel} from './land.js';import {surfaceAt} from './ground.js';
 import {makeRng,smooth,clamp,hash} from '../core/util.js';
-import {Builder,L,K} from './terrain-geo.js';
+import {Builder,L,K,groundLod} from './terrain-geo.js';
 import {groundMaterial,waterMaterial,layerArray,detailArray,noiseTex,WAVES,waveAmp} from './terrain-mat.js';
 import * as PK from './terrain-park.js';
 import {buildBridges} from './terrain-bridge.js';
-const SW=SIDEWALK,POND_Y=.05,QO=3.2;            // QO: quay walls stand this far outside the land rectangle (= where the sea bed is under water everywhere)
+const SW=SIDEWALK,POND_Y=PK.POND_Y,QO=3.2;            // QO: quay walls stand this far outside the land rectangle (= where the sea bed is under water everywhere)
 const YARD={ // block interior: layers A,B, base mix, tint, wear, kind
   gosse:[L.dirt,L.concrete,.5,[.74,.76,.8],.86,K.yard],altstadt:[L.cobble,L.brick,.25,[.9,.86,.8],.4,K.plain],sonnenberg:[L.grass,L.grass,0,[.88,.84,.9],0,K.plain],gartenstadt:[L.grass,L.dirt,.2,[.86,.82,.88],.1,K.plain],
   hafen:[L.concrete,L.cracked,.42,[.82,.81,.78],.7,K.yard],downtown:[L.granite,L.concrete,.2,[.9,.9,.92],.3,K.plain],neon:[L.granite,L.cracked,.2,[.72,.7,.76],.5,K.plain],strand:[L.brick,L.sand,.2,[1.05,1,.92],.15,K.plain],suedpier:[L.concrete,L.dirt,.36,[.88,.85,.8],.65,K.yard]};
@@ -68,12 +68,14 @@ export default function create(G){
     const flat=!opt&&(ax?B.flat(B.cuts(LX,a0,a1),[c,c+s*SW]):B.flat([c,c+s*SW],B.cuts(LZ,a0,a1)));
     const base=flat?[a0,a1]:B.cuts(lat,a0,a1),set=new Set(base);if(e0>0)[.33,.66,1].forEach(v=>set.add(a0+v));if(e1>0)[.33,.66,1].forEach(v=>set.add(a1-v));for(const [q,h] of near)for(const v of [-h-.3,-h,h,h+.3])if(q+v>a0&&q+v<a1)set.add(q+v);
     const pts=[...set].sort((a,b)=>a-b),o={A:W[0],B:W[1],mix:W[2],tint:COOL(W[3]),wear:W[4],kind:K.plain,p:()=>[ax?0:1,0]},kerb={A:L.concrete,kind:K.kerb,tint:[1.1,1.08,1.04],wear:.1},wall={...kerb,tint:[.8,.78,.75]},nW=ax?[0,0,-s]:[-s,0,0],N0=[0,1,0];
-    for(let i=0;i<pts.length-1;i++){const p=pts[i],q=pts[i+1],a=V(p,0,1),b=V(q,0,1),c1=V(q,.18,1),d=V(p,.18,1),N=flat?N0:nr((a[0]+b[0])/2,(a[2]+b[2])/2);
+    B.lv=1;for(let i=0;i<pts.length-1;i++){const p=pts[i],q=pts[i+1],a=V(p,0,1),b=V(q,0,1),c1=V(q,.18,1),d=V(p,.18,1),N=flat?N0:nr((a[0]+b[0])/2,(a[2]+b[2])/2);
       const ex=b[0]-a[0],ez=b[2]-a[2],l=Math.hypot(ex,ez)||1;let nx=ez/l,nz=-ex/l;if(nx*nW[0]+nz*nW[2]<0){nx=-nx;nz=-nz}
       B.quad([a[0],MM(a[0],a[2])-.06,a[2]],a,b,[b[0],MM(b[0],b[2])-.06,b[2]],[nx,0,nz],wall);B.quad(a,b,c1,d,N,kerb);B.quad(d,c1,V(q,1.2,0),V(p,1.2,0),N,o)}
     for(let i=0;i<base.length-1;i++){const p=base[i],q=base[i+1],a=V(p,1.2,0),b=V(q,1.2,0),e=V(q,SW,0),d=V(p,SW,0);B.quad(a,b,e,d,flat?N0:nr((a[0]+e[0])/2,(a[2]+e[2])/2),o);
       if(back)B.quad([d[0],d[1]-CURB-.12,d[2]],d,e,[e[0],e[1]-CURB-.12,e[2]],[-nW[0],0,-nW[2]],wall)}
     for(const [on,cx,k] of [[e0,a0,1],[e1,a1,-1]])if(on>0){const P=p=>{const [x,z]=at(p,0);return[x,MM(x,z)-.004,z]},co=ax?[cx,MM(cx,c)-.004,c]:[c,MM(c,cx)-.004,cx];for(let i=0;i<3;i++)B.quad(co,P(cx+k*[0,.33,.66][i]),P(cx+k*[.33,.66,1][i]),null,N0,{A:L.asphalt,kind:K.plain,tint:[.7,.68,.64],wear:.2})}
+    B.lv=2;{const E=(p,d,h)=>{let q=p;if(d){if(e0&&p===a0)q=e0>0?a0+d:a0-d;if(e1&&p===a1)q=e1>0?a1-d:a1+d}const [x,z]=ax?[q,c+s*d]:[c+s*d,q];return[x,MM(x,z)+h,z]};
+      for(let i=0;i<base.length-1;i++){const p=base[i],q=base[i+1],a=E(p,0,-.01),b=E(q,0,-.01),e=E(q,SW,CURB),d=E(p,SW,CURB);B.quad(a,b,e,d,flat?N0:nr((a[0]+e[0])/2,(a[2]+e[2])/2),o)}}B.lv=0;   // from afar: one sloping strip from the road to the houses
     return flat};
   // walkable steps where the ground is not flat: tops stay within ~7 cm of the visual surface
   const steps=(axis,c,s,a0,a1,hf=H)=>{const ax=axis==='x',h=(p,d)=>ax?hf(p,c+s*d):hf(c+s*d,p);let p=a0;while(p<a1-.01){let n=12;for(;n>.9;n*=.75){const q=Math.min(a1,p+n);if(Math.abs(h(q,SW/2)-h(p,SW/2))<.15)break}let q=Math.min(a1,p+n);if(a1-q<.5)q=a1;const cr=Math.abs(h((p+q)/2,0)-h((p+q)/2,SW)),k=cr>.4?3:cr>.14?2:1;
@@ -97,9 +99,9 @@ export default function create(G){
   function park(b,x0,x1,z0,z1){const P=PK.LAKE,N=56,ell=(k,y)=>Array.from({length:N},(_,i)=>{const a=i/N*Math.PI*2,r=PK.lakeR(a)*k;return[P.x+Math.cos(a)*P.a*r,y,P.z+Math.sin(a)*P.b*r]});
     const out=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(p=>new THREE.Vector2(...p)),e0=ell(1,CURB),hole=e0.map(p=>new THREE.Vector2(p[0],p[2])),all=[...out,...hole],o={A:L.grass,B:L.dirt,mix:.1,kind:K.park,tint:[.9,.86,.9]};
     for(const f of THREE.ShapeUtils.triangulateShape(out,[hole])){const v=f.map(i=>[all[i].x,CURB,all[i].y]);B.quad(v[0],v[1],v[2],null,[0,1,0],o)}
-    const st={A:L.rock,kind:K.kerb,tint:[1,.98,.9]},bed={A:L.dirt,kind:K.kerb,tint:[.4,.42,.32]},rI=ell(.975,CURB-.02),lo=ell(.94,-.45),mid=[P.x,-.6,P.z];
-    for(let i=0;i<N;i++){const j=(i+1)%N,a=(i+.5)/N*Math.PI*2;B.quad(e0[i],e0[j],rI[j],rI[i],[0,1,0],st);B.quad(rI[i],rI[j],lo[j],lo[i],[-Math.cos(a)*.7,.7,-Math.sin(a)*.7],st);B.quad(lo[i],lo[j],mid,null,[0,1,0],bed)}
-    // solid lawn around the lake; the lake is ankle deep because city.height is 0 there
+    const st={A:L.rock,kind:K.kerb,tint:[1,.98,.9]},bed={A:L.dirt,kind:K.kerb,tint:[.4,.42,.32]},rI=ell(.975,CURB-.02),floor=[.94,.87,.8,.72].map(k=>ell(k).map(q=>(q[1]=PK.pondBed(q[0],q[2])-.03,q))),mid=[P.x,-2.63,P.z];
+    for(let i=0;i<N;i++){const j=(i+1)%N,a=(i+.5)/N*Math.PI*2;B.quad(e0[i],e0[j],rI[j],rI[i],[0,1,0],st);const up=[-Math.cos(a)*.35,.93,-Math.sin(a)*.35];B.quad(rI[i],rI[j],floor[0][j],floor[0][i],up,st);for(let q=1;q<4;q++)B.quad(floor[q-1][i],floor[q-1][j],floor[q][j],floor[q][i],up,bed);B.quad(floor[3][i],floor[3][j],mid,null,[0,1,0],bed)}
+    // solid lawn around the lake; its floor is pondBed (terrain-park.js), part of city.height
     const zz=e0.map(p=>p[2]),l0=Math.min(...zz),l1=Math.max(...zz),n=Math.ceil((l1-l0)/2);slab(b.x0,b.x1,b.z0,l0);slab(b.x0,b.x1,l1,b.z1);
     for(let k=0;k<n;k++){const z=l0+(l1-l0)*(k+.5)/n;let a=1e9,c=-1e9;for(let x=P.x-70;x<P.x+70;x+=.5)if(PK.lakeE(x,z)<0){a=Math.min(a,x);c=Math.max(c,x)}const q0=l0+(l1-l0)*k/n,q1=l0+(l1-l0)*(k+1)/n;if(a>c){slab(b.x0,b.x1,q0,q1);continue}slab(b.x0,a,q0,q1);slab(c,b.x1,q0,q1)}
     // schist outcrops on the meadows and a few stones on the shore
@@ -175,7 +177,7 @@ export default function create(G){
   FOG.lb.copy(U.uLB.value);
   const mat=groundMaterial(U);delete mat.defines.DET;delete mat.defines.HQ;const group=B.build(mat);G.scene.add(group);
   // one dark mesh below everything: sea floor + bed under both land masses (closes sub-pixel T-junction gaps)
-  {const p=[],ix=[],r=(x0,x1,z0,z1,y)=>{const v=p.length/3;p.push(x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0);ix.push(v,v+1,v+2,v,v+2,v+3)};r(FI.x0,FI.x1,FI.z0,FI.z1,-.5);r(FE.x0,FE.x1,FE.z0+280,FE.z1,-.5);r(-5200,5000,-5000,4700,-8.25);
+  {const p=[],ix=[],r=(x0,x1,z0,z1,y)=>{const v=p.length/3;p.push(x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0);ix.push(v,v+1,v+2,v,v+2,v+3)};{const P=PK.LAKE,u=P.x-60,v=P.x+60,a=P.z-34,b=P.z+34;r(FI.x0,FI.x1,FI.z0,a,-.5);r(FI.x0,FI.x1,b,FI.z1,-.5);r(FI.x0,u,a,b,-.5);r(v,FI.x1,a,b,-.5)}r(FE.x0,FE.x1,FE.z0+280,FE.z1,-.5);r(-5200,5000,-5000,4700,-8.25);
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setIndex(ix);g.computeBoundingSphere();const bed=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x1c2220}));bed.name='bed';bed.matrixAutoUpdate=false;bed.renderOrder=5;bed.frustumCulled=false;group.add(bed)}
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bulbs),3));const lights=new THREE.Points(bg,new THREE.PointsMaterial({color:new THREE.Color(3,2.5,1.7),size:.55,sizeAttenuation:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));lights.name='bridgeLights';lights.visible=false;lights.matrixAutoUpdate=false;G.scene.add(lights);
 
@@ -207,7 +209,7 @@ export default function create(G){
     const h=H(x,z);if(h<SEA-.05)return'water';if(z>BW&&x>eX0)return'sand';if(x<0){const r=Math.hypot(x-STATUE.x,z-STATUE.z);return r<12.5?'sidewalk':r<23?'grass':'dirt'}return h<.4||grad(x,z)>.35?'dirt':'grass'}
   const greenAt=(x,z)=>PK.greenD(x-(blk.x0+blk.x1)/2,z-(blk.z0+blk.z1)/2);
   function surfaceY(x,z){if(x>2400)return G.collision.groundAt(x,z);if(!inCore(x,z))return G.city.height(x,z);const e=surfaceAt(x,z,false,SF);if(e)return e.y;const t=classify(x,z);if(t==='r')return C.height(x,z);if(t==='b')return C.height(x,z)+CURB;if(t==='w')return CURB;if(t==='s')return H(x,z)*(x>eX0?1:0)+CURB;if(t==='i')return blk.open==='park'&&PK.lakeE(x,z)<0?0:H(x,z)+(blk.flat?CURB:.02);return H(x,z)}
-  function waterHeight(x,z,t=U.uTimeT.value){const lv=waterLevel(x,z);if(lv>SEA)return lv;const a=waveAmp(SEA-H(x,z));let h=0;if(a>0)for(const [kx,kz,w,k] of WAVES)h+=k*Math.sin(x*kx+z*kz+t*w);return SEA+h*a}
+  function waterHeight(x,z,t=U.uTimeT.value){if(PK.pondIn(x,z))return PK.POND_Y;const lv=waterLevel(x,z);if(lv>SEA)return lv;const a=waveAmp(SEA-H(x,z));let h=0;if(a>0)for(const [kx,kz,w,k] of WAVES)h+=k*Math.sin(x*kx+z*kz+t*w);return SEA+h*a}
   const tc=new THREE.Color();
   function addLight(x,z,r=8,color='#ffd9a0',k=.7){const u=(x-BD.x0)*LS,v=(z-BD.z0)*LS;if(u<0||v<0||u>LWd||v>LHt)return;r*=LS;const h=tc.set(color).getHexString(),g=lx.createRadialGradient(u,v,0,u,v,r*1.35),f=a=>'#'+h+Math.round(clamp(a)*255).toString(16).padStart(2,'0');k*=.5;/* half strength: overlapping lamps must not clip to yellow; bdLamp() in shading.js undoes it */g.addColorStop(0,f(k));g.addColorStop(.35,f(k*.62));g.addColorStop(.7,f(k*.2));g.addColorStop(1,f(0));lx.fillStyle=g;lx.fillRect(u-r*1.4,v-r*1.4,r*2.8,r*2.8);T.dirty=true}
 
@@ -220,5 +222,5 @@ export default function create(G){
     quality(q){const h=q&&q.tier===0?0:1;if(h&&!U.uDet.value)U.uDet.value=detailArray(G,[0,1,2,3,4].map(k=>'ground_d'+k));if(h!==hq){hq=h;if(h)mat.defines.HQ=mat.defines.DET=1;else{delete mat.defines.HQ;delete mat.defines.DET}mat.needsUpdate=true}},
     always(dt){if(own){const S=G.sky||{};U.uTimeT.value=G.time;U.uNightT.value=U.uLampT.value=S.night||0;U.uWetT.value=S.wet||0}
       if(T.dirty){T.dirty=false;lm.needsUpdate=true}
-      const out=!(G.interiors&&G.interiors.current);if(group.visible!==out)group.visible=water.visible=out;lights.visible=out&&U.uLampT.value>.15;FOG.lk.x=out?U.uLampT.value*7:0}};
+      const out=!(G.interiors&&G.interiors.current);if(group.visible!==out)group.visible=water.visible=out;if(out&&G.camera3)groundLod(group,G.camera3.position,[140,190,420,1e9][G.render?.quality?.tier??1]);lights.visible=out&&U.uLampT.value>.15;FOG.lk.x=out?U.uLampT.value*7:0}};
   return T}

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {flood,Driver,Fighter,Follower,Runner,roadRoute,place,flat} from './ai.js';
 import {line,CAST} from './cast.js';import {Director} from './director.js';import {moodOf} from '../../actors/face.js';
-import {clamp,wrap} from '../../core/util.js';
+import {clamp} from '../../core/util.js';
 export const CANCEL=Symbol('mission-cancel');
 const GOLD='#ffb21a',RED='#ff3b30',BLUE='#2f8cff',GREEN='#34c759';
 const finite=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
@@ -36,7 +36,7 @@ export class Run{
   /* ---------- phases, checkpoints ---------- */
   async play(from=0){for(let i=from;i<this.def.phases.length;i++){this.chk();this.pi=i;this._snapshot();this.host._phase(this);try{await this.def.phases[i].run(this)}catch(e){if(e===CANCEL)throw e;console.error('[mission '+this.def.id+'/'+i+']',e);this.G.errors.push('mission '+this.def.id+'/'+i+': '+(e&&e.stack||e))}this.chk();this._endPhase()}}
   _endPhase(){this.steps.clear();this.guards.length=0;this.loops.length=0;this.timer(null);for(const m of [...this.marks])this.unmark(m);for(const id of this.points)this.G.interact.remove(id);this.points.clear();this.G.ui.setRoute?.(null);this.G.ui.progress?.(null,null)}
-  _snapshot(){const p=this.G.player,v=p.vehicle,S=this.G.state.d;const inn=this.G.interiors?.current;const b=inn&&(inn.building||inn);
+  _snapshot(){const p=this.G.player,v=p.vehicle;const inn=this.G.interiors?.current;const b=inn&&(inn.building||inn);
     this.snap={data:JSON.parse(JSON.stringify(this.data)),x:p.pos.x,z:p.pos.z,y:p.pos.y,yaw:p.yaw,health:Math.max(60,p.health||100),door:b&&b.door?b.id:null,veh:null};
     if(v){let nm=null;for(const k in this.named)if(this.named[k]===v)nm=k;this.snap.veh={ref:this.ents.has(v)?null:v,name:nm,model:v.model,x:v.pos.x,y:v.pos.y,z:v.pos.z,yaw:v.yaw,paint:v.paint,mods:v.mods,owner:v.owner}}}
   /** Put the world back to the start of the current phase. */
@@ -255,7 +255,7 @@ export class Run{
   async loseCops(text='Häng die Polizei ab.',o={}){const G=this.G;if(o.stars)G.police.setStars?.(Math.max(G.police.stars||0,o.stars));if(!(G.police.stars>0))return;this.obj(text);const end=this._step({type:'cops'});// a long chase wears the police down: no endless hunt because every stolen car adds stars
     let next=this.t+110-20*(G.missions?.ease||0);const e=this.t+300;await this.until(()=>{if(this.t>next&&G.police.stars>0){next=this.t+28;const n=G.police.stars-1;if(n)G.police.setStars(n,{reason:'evade'});else G.police.clear?.();this.toast(n?'Der Funk verliert deine Spur.':'Abgehängt!',{kind:'good'})}return!(G.police.stars>0)||this.t>e});if(G.police.stars>0)G.police.clear?.();end()}
   /** Outrun mission pursuers (crewCar units): dead, wrecked or left behind. */
-  async shake(units,text='Schüttle die Verfolger ab.',o={}){const G=this.G;const L=units.map(u=>({u,m:this.mark(u.v.pos,{color:RED,world:false,route:false}),far:0}));let n=-1,last=0;const t0=this.t;const end=this._step({type:'shake',units});
+  async shake(units,text='Schüttle die Verfolger ab.',o={}){const L=units.map(u=>({u,m:this.mark(u.v.pos,{color:RED,world:false,route:false}),far:0}));let n=-1,last=0;const t0=this.t;const end=this._step({type:'shake',units});
     await this.until(dt=>{let left=0;const up=this.t-last>.2;if(up)last=this.t;for(const l of L){if(l.done)continue;const u=l.u;const dead=u.v.wrecked||u.v.health<250||u.crew.every(c=>c.dead);if(this.dist(u.v.pos)>(o.dist||85))l.far+=dt;else l.far=0;if(dead||l.far>5||this.t-t0>(o.max||110)){l.done=true;u.d.stop=true;u.lost=true;this.drivers.delete(u.d);u.v.controls&&(u.v.controls.throttle=0);this.unmark(l.m);continue}left++;if(up)this.move(l.m,u.v.pos)}if(left!==n){n=left;this.obj(text+(L.length>1?' ('+(L.length-left)+'/'+L.length+')':''))}return!left});end()}
   /** Checkpoint race. racers: [{model,paint,speed}] ; must finish within the first `need`. */
   async race(pts,racers,o={}){const G=this.G,pl=G.player,need=o.need||1;const me={i:0};const full=[];const units=racers;for(let i=0;i<pts.length;i++){const a=i?pts[i-1]:pl.vehicle.pos,r=roadRoute(G,a.x,a.z,pts[i].x,pts[i].z);full.push(...r.slice(i?1:0).map(q=>({...q,cp:i})))}

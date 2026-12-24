@@ -19,7 +19,7 @@ function lobby(c){const w=Math.min(9,c.W),d=8,r=c.rng;c.room({x:0,z:d/2,w,d,h:3.
   for(let i=0;i<3;i++)for(let k=0;k<4;k++)c.box(w/2-.16,1+i*.28,2+k*.36,.1,.24,.32,'#a9afb5',{mat:'metal',shadow:false});c.sign('BRIEFKÄSTEN',w/2-.13,2.05,2.5,-PI/2,{w:1,h:.18,color:'#3a2a20',bg:'none',emis:0});c.rug(0,1.2,1.6,1,'#4c4a44');c.plant(-w/2+.6,.8,0,{kind:'plant2'});c.stairs(w/2-1.1,4.2,0,{w:1.5,rise:3,run:3.6});c.solid(w/2-1.1,5.6,1.5,2.4,3);c.prop('bicycle',-w/2+.7,4.2,.15);c.door(-w/2+1.3,d,{locked:true,color:'#5b3a28'});c.picture(-w/2+3,d-.11,PI,{});c.bench(-w/2+.5,6.3,PI/2,{w:1.3});c.point('spawn[]',-1,3);c.point('spawn[]',0,6,PI)}
 
 export default async function create(G){
-  const kits=new Map(),slots=[],anims=[],enterCb=[],exitCb=[];let cur=null,busy=null,off=[],tick=0,lt=0,outside=null,alarm=0,power=1,powerT=1,painted=false,stamp=0;
+  const kits=new Map(),slots=[],anims=[],enterCb=[],exitCb=[];let cur=null,busy=null,tick=0,lt=0,outside=null,alarm=0,power=1,powerT=1,painted=false,stamp=0;
   for(const [n,imp] of FILES)try{const m=await imp();for(const k in m.KITS||{})kits.set(k,m.KITS[k])}catch(e){if(!/fetch|import|404|resolve/i.test(String(e&&e.message)))console.error('[interior kit '+n+']',e)}
   const g0=G.collision.ground,f0=G.collision.floorAt;
   G.collision.ground=(x,z)=>x>2500?0:g0(x,z);

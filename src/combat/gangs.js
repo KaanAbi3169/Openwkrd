@@ -1,5 +1,6 @@
 // Three gangs with turf, reputation and grudges. rep −100..100 per faction in G.state.d.flags.gangRep, lost turf in flags.turf.
 // API: factions, rep(f), addRep(f,n,why), hostile(f), turfAt(x,z)->faction|null, spawnMember(f,x,z,opts), attack(f,n) hit squad, war(f,{waves,pos,onEnd})
+import {pick} from '../core/util.js';
 import {createCombatBrain} from './brain.js';
 export const FACTIONS={
   kralle:{id:'kralle',name:'Die Kralle',color:'#d3322b',dark:'#5a1512',turf:['gosse','hafen'],weapons:['pistol','pistol','bat','smg','sawed','knife'],hard:['rifle','smg','shotgun'],tone:{spot:['Kralle vergisst nicht!','Schnappt ihn, Jungs!','Das ist unser Block!','Du blutest gleich, Kleiner!']},warn:['Verpiss dich, das ist Krallen-Land.','Was glotzt du?','Knarre weg oder Zähne weg.']},
@@ -15,7 +16,7 @@ export function createGangs(G,C){
   const turfAt=(x,z)=>x>2900?null:owner(G.city.districtAt(x,z));
   const test=(a,b)=>b===G.player?a.warUnit||a.raider||hostile(a.faction)||a.grudge:b.kind==='gang'&&b.faction!==a.faction||(b.ally&&(a.warUnit||a.raider));
   /** opts: weapon, hard, health, armor, raider, warUnit, brain (combat brain overrides) */
-  function spawnMember(f,x,z,o={}){const K=FACTIONS[f];if(!K)return null;const pick=l=>l[Math.random()*l.length|0];const pool=o.hard?K.hard:K.weapons;const weapon=o.weapon||pick(pool);let look=null;try{look=G.characters.randomLook?.(G.city.districtAt(x,z),undefined,'gang',f)||{}}catch{look={}}
+  function spawnMember(f,x,z,o={}){const K=FACTIONS[f];if(!K)return null;const pool=o.hard?K.hard:K.weapons;const weapon=o.weapon||pick(pool);let look;try{look=G.characters.randomLook?.(G.city.districtAt(x,z),undefined,'gang',f)||{}}catch{look={}}
     // gang colours on top / trousers
     look={...look,colors:{...(look.colors||{})}};for(const k of [8,9])look.colors[k]=k===8?K.color:K.dark;look.gang=f;
     const a=G.actors.spawn({kind:'gang',role:'gang',faction:f,look,x,z,y:o.y,yaw:o.yaw??Math.random()*6.28,health:o.health||(o.hard?130:100),armor:o.armor??(o.hard?35:0),weapon});if(!a)return null;a.raider=!!o.raider;a.warUnit=!!o.warUnit;

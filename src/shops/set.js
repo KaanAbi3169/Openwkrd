@@ -2,7 +2,7 @@
 // one for contact shadows, sign planes and (workshop) the scissor lift.
 import * as THREE from 'three';
 import {makeRng,clamp} from '../core/util.js';import {createStudio,loadShop} from './studio.js';
-const C=new THREE.Color(),lin=c=>{C.set(c);return[C.r,C.g,C.b]},v1=new THREE.Vector3(),m4=new THREE.Matrix4(),n3=new THREE.Matrix3(),q4=new THREE.Quaternion(),e3=new THREE.Euler(),s1=new THREE.Vector3();
+const C=new THREE.Color(),lin=c=>{C.set(c);return[C.r,C.g,C.b]},v1=new THREE.Vector3(),n3=new THREE.Matrix3(),q4=new THREE.Quaternion(),e3=new THREE.Euler(),s1=new THREE.Vector3();
 /** transform: position, turn (x,y,z), scale */
 const at=(x,y,z,rx=0,ry=0,rz=0,s=1)=>new THREE.Matrix4().compose(v1.set(x,y,z),q4.setFromEuler(e3.set(rx,ry,rz,'YXZ')),s1.set(s,s,s));
 // wall relief layers (assets/wall_d*): 0 1 2 brick, 3 render, 4 rough render, 5 concrete; -1 plain

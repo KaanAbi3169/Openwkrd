@@ -89,7 +89,7 @@ export function createView(G){
   const calKey=(M,mods)=>(mods.brakes|0)>0||M.brake>1.05||['sport','coupe','muscle','roadster'].includes(M.id)?'caliper_s':'caliper';
   const wheelKey=(M,m,mods)=>geos.has('wheel_'+mods.wheels)&&M.kind==='car'?mods.wheels:designs.includes(M.wheel)?M.wheel:M.geo;
   function attach(M,m,mods){const L=[];if(M.siren&&(M.livery==='police'))L.push(['lightbar',[0,m.roof,m.doorZ-.3]]);if(M.livery==='taxi')L.push(['taxisign',[0,m.roof,m.doorZ-.3]]);const sg=mods.spoiler&&spGeo(mods.spoiler);if(sg&&geos.has(sg)&&M.kind==='car')L.push([sg,m.boot]);if(M.kind==='car'){const hi=geos.get('hi_'+M.geo),q=(k,f)=>{const n=fitted(k,f);if(n)L.push([n,[0,0,0]])},ex=mods.exhaust||((mods.engine|0)>1||mods.turbo?'twin':null);if(EXHAUSTS[ex])q(`ex_${M.geo}_${ex}`,()=>exhaustGeo(hi,m,ex));if(KITS[mods.kit])q(`kit_${M.geo}_${mods.kit}`,kitOf(M,m,mods.kit))}return L}
-  V.attach=v=>{if(!rows.length)return false;const M=v.M,m=v.m;const w=v.w={row:rows.pop(),body:-1,wheels:[],cal:[],att:[],doors:[null,null],far:null,vis:true,sh:-1,pan:{},wear:true};w.body=inst('hi_'+M.geo,w.row,0);w.far=w.mid=false;w.sh=sm.addInstance(sid.get('far_'+M.geo));sm.setColorAt(w.sh,tag.setRGB(w.row,0,0,THREE.LinearSRGBColorSpace));
+  V.attach=v=>{if(!rows.length)return false;const M=v.M;const w=v.w={row:rows.pop(),body:-1,wheels:[],cal:[],att:[],doors:[null,null],far:null,vis:true,sh:-1,pan:{},wear:true};w.body=inst('hi_'+M.geo,w.row,0);w.far=w.mid=false;w.sh=sm.addInstance(sid.get('far_'+M.geo));sm.setColorAt(w.sh,tag.setRGB(w.row,0,0,THREE.LinearSRGBColorSpace));
     D.fill(0,w.row*W*4,(w.row+1)*W*4);build(v);return true};
   function build(v){const w=v.w,M=v.M,m=v.m;for(const i of w.wheels)bm.deleteInstance(i);for(const i of w.cal)bm.deleteInstance(i);for(const a of w.att)bm.deleteInstance(a.i);w.wheels.length=0;w.att.length=0;w.cal.length=0;dress(w.row,M,v.mods,v.plateCell,m);
     const wk=wheelKey(M,m,v.mods);w.ws=M.kind==='car'?m.wheelR/wheelR[wk]:1;w.wx=w.ws*(M.id==='bus'||M.mass>7000?1.25:1);
@@ -145,7 +145,7 @@ export function createView(G){
   /* ---- light quads + contact shadows, rebuilt every frame ---- */
   const P=new THREE.Vector3();const F=new THREE.Vector3(),L=new THREE.Vector3(),N=new THREE.Vector3();
   const pt=(v,x,y,z)=>P.set(x,y,z).applyMatrix4(v.object.matrix);
-  V.fx=(list,cam,night,t,real)=>{nq=0;const cx=cam.x,cz=cam.z;for(let i=0;i<list.length;i++){const v=list[i],w=v.w;if(!w||!w.vis)continue;const d=v.camD;const e=v.base.elements,m=v.m,X=v.pos.x,Y=v.pos.y,Z=v.pos.z;L.set(e[0],e[1],e[2]);N.set(e[4],e[5],e[6]);F.set(e[8],e[9],e[10]);const air=clamp(1-(Y-v.gy)*.35);
+  V.fx=(list,cam,night,t,real)=>{nq=0;for(let i=0;i<list.length;i++){const v=list[i],w=v.w;if(!w||!w.vis)continue;const d=v.camD;const e=v.base.elements,m=v.m,X=v.pos.x,Y=v.pos.y,Z=v.pos.z;L.set(e[0],e[1],e[2]);N.set(e[4],e[5],e[6]);F.set(e[8],e[9],e[10]);const air=clamp(1-(Y-v.gy)*.35);
       const kind=v.M.kind;if(d<92&&kind!=='boat'&&!v.sunk&&air>.02){const bx=kind==='bike'?.42:m.max[0]*1.12,bz=(m.max[2]-m.min[2])/2*1.1,oz=(m.max[2]+m.min[2])/2,gy=v.gy+.035;const a=(real?.88:.92)*air*(kind==='bike'?.7:1);quad(0,X+F.x*oz,gy+F.y*oz,Z+F.z*oz,L.x*bx,L.y*bx,L.z*bx,F.x*bz,F.y*bz,F.z*bz,0,0,0,0,a)}
       const l=v.lamp;if(d>210||v.wrecked)continue;const nz=.25+night*.75;
       if(l.head>.05&&kind!=='heli'){const hl=m.head,fz=hl?hl[2]:m.max[2]-.12,hx=kind==='bike'?0:hl?hl[0]:m.max[0]*.68,hy=hl?hl[1]:m.min[1]+(m.max[1]-m.min[1])*.36,k=l.head*nz;

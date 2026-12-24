@@ -5,7 +5,7 @@
 //   setAim(secs)  hold the gun stance for some seconds (combat calls this on hip-fire)
 // Events: enterVehicle {vehicle,seat} exitVehicle {vehicle,bail} playerDied {by,cause} busted {} playerRespawn {where} stolen {vehicle,jacked}
 import * as THREE from 'three';
-import {clamp,damp,angDamp,wrap,lerp} from '../core/util.js';
+import {clamp,damp,wrap,lerp,isBike} from '../core/util.js';
 
 const WALK=1.75,JOG=4.3,SPRINT=7,CROUCH=1.45,AIM=2.5,SWIM=1.9,SWIM_FAST=3.2,REACH=6.5;
 const DRIVER=['Was zum…! Mein Auto!','Hilfe! Mein Wagen!','Nimm ihn, tu mir nichts!','Das zahlt keine Versicherung!','Du Mistkerl!'];
@@ -19,7 +19,7 @@ export default function create(G){
   const a=G.actors.spawn({kind:'player',faction:'player',look:G.state.d.look,x:h0.x,z:h0.z,yaw:h0.yaw,accel:17,turnK:12});
   const V=new THREE.Vector3(),V2=new THREE.Vector3(),V3=new THREE.Vector3(),dirF=new THREE.Vector3(),probe={x:0,y:0,z:0},cand=[];
   const now=()=>G.time;
-  let ctl=true,aimHold=0,buf=0,coyote=0,exhausted=false,strideAcc=0,enter=null,exitT=0,death=null,scan=0,stuckT=0,regenWait=0,lookKey='',rollT=0,walkAcc=0,driveAcc=0,lastV=null;
+  let ctl=true,aimHold=0,buf=0,coyote=0,exhausted=false,strideAcc=0,enter=null,exitT=0,death=null,scan=0,stuckT=0,regenWait=0,lookKey='',walkAcc=0,driveAcc=0;
   Object.assign(a,{stamina:1,autoAim:null,lock:null,aimPoint:new THREE.Vector3(),aimYaw:0,aimPitch:0,entering:null,dying:false,sprinting:false,rollUntil:0});
   a.keepCorpse=true;
   const armed=()=>!MELEE.has(a.weapon||'fists'),call=(f)=>{try{return f()}catch(e){if(!call.n)call.n=0;if(call.n++<5)console.warn('[player]',e)}};
@@ -84,7 +84,6 @@ export default function create(G){
     if(instant){const d=v.occupants?.[seat];if(d&&d!==a){if(d.leaveVehicle)d.leaveVehicle();else v.occupants[seat]=undefined}return board(v,seat,false)}
     if(enter)return false;let side=seat%2;if(seat===0){door(v,0,V);door(v,1,V2);const l=Math.hypot(V.x-a.pos.x,V.z-a.pos.z),r=Math.hypot(V2.x-a.pos.x,V2.z-a.pos.z);if(r<l-1.2&&!isBike(v))side=1}
     if(a.crouch)a.crouch=false;enter={v,seat,side,phase:'walk',t:0,best:1e9,still:0,run:a.speed>3||I.is('sprint')};a.entering=v;a.ignoreVehicle=null;return true}
-  const isBike=v=>v.bike||v.isBike||/^bike/.test(v.model||'');
   /* hands on the door. k: place along the door from the hinge (0) to the edge (1), h: share of the vehicle height */
   const HD=new THREE.Vector3();
   function grip(v,side,hand,k=.9,h=.6,up=1){const d=v.m?.doors?.[side];if(!d||!a.model?.reach||!v.doorA)return false;const t=(v.doorA[side]||0)*1.2,L=(d[1]-v.m.door[0])*k,s=Math.sin(v.yaw),c=Math.cos(v.yaw),x=(side?-1:1)*(Math.abs(d[0])+Math.sin(t)*L),z=d[1]-Math.cos(t)*L;

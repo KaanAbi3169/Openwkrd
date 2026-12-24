@@ -1,20 +1,20 @@
 // Officers on foot: foot patrol, arrest, firefights with cover, chasing, searching, returning to the car, storming interiors.
-import {clamp,wrap,dist2} from '../core/util.js';
-import {inView,pick,LINES,CAPS} from './police-data.js';
+import {clamp,dist2,tierOf} from '../core/util.js';
+import {inView,CAPS} from './police-data.js';
 const alive=a=>a&&!a.dead&&!a.removed;
 const RANGE={fists:1.6,bat:1.8,pistol:15,pistol2:15,revolver:15,smg:13,smg2:14,rifle:20,rifle2:20,shotgun:9,sawed:7,sniper:60};
 const BURST={pistol:3,pistol2:3,revolver:2,smg:6,smg2:6,rifle:5,rifle2:5,shotgun:1};
 const GAP={pistol:.38,pistol2:.38,revolver:.6,smg:.11,smg2:.1,rifle:.13,rifle2:.14,shotgun:.9};
 const RUN=5.6,WALK=1.45;
 export default function createCops(G,S){
-  const cops=[];const K={cops};const aim={x:0,y:0,z:0},ra={x:0,y:0,z:0},rb={x:0,y:0,z:0};let shooters=0,losI=0;
+  const cops=[];const K={cops};const aim={x:0,y:0,z:0},ra={x:0,y:0,z:0};let shooters=0,losI=0;
   const BRAIN={police:true,update(){}};        // officers are driven from here; the marker keeps other AI away
   K.spawn=({x,z,y,yaw=0,swat=false,weapon='pistol',unit=null,seat=0,state='engage',beat=false})=>{
     if(K.living()>=K.cap()||cops.length>=16)return null;const sex=!swat&&Math.random()<.3?'f':'m';const role=swat?'swat':'cop';let look;try{look=G.characters.randomLook?.(G.city.districtAt(x,z),sex,role)}catch{}
     const a=G.actors.spawn({kind:'cop',role,look,x,z,y,yaw,health:swat?130:90,armor:swat?90:0,weapon,faction:'police'});if(!a)return null;a.brain=BRAIN;a.persistent=true;
     const c={a,unit,seat,swat,state,beat,weapon,react:.7+Math.random()*.6,burst:0,shotT:0,pause:0,los:false,dist:99,losT:0,cover:null,coverT:0,strT:0,sx:0,sz:0,hdg:null,navT:0,navS:Math.random()<.5?1:-1,px:x,pz:z,stT:0,path:null,pi:0,pathT:0,goal:{x,z,t:0},deadT:0,age:0,far:0,indoors:!!S.inside&&x>=2900,mate:null};
     cops.push(c);if(unit)unit.crew.push(c);return c};
-  K.cap=()=>CAPS[clamp(G.render?.quality?.tier??1,0,3)|0].cops;
+  K.cap=()=>CAPS[tierOf(G)].cops;
   K.living=()=>{let n=0;for(const c of cops)if(!c.a.dead)n++;return n};
   K.remove=c=>{const i=cops.indexOf(c);if(i>=0)cops.splice(i,1);if(c.unit){const j=c.unit.crew.indexOf(c);if(j>=0)c.unit.crew.splice(j,1);c.unit=null}if(G.actors.list.includes(c.a)){if(c.a.vehicle)try{c.a.leaveVehicle?.()}catch{}G.actors.remove(c.a)}};
   K.reset=()=>{for(const c of [...cops])K.remove(c)};
@@ -86,7 +86,7 @@ export default function createCops(G,S){
   function seated(c,dt){const u=c.unit,a=c.a;if(!u||a.vehicle!==u.v){c.state='engage';return}a.aiming=false;if(c.seat===0||S.stars<2||S.hidden||!u.los||u.state!=='respond')return;const P=G.player;c.dist=dist2(a.pos.x,a.pos.z,P.pos.x,P.pos.z);if(c.dist>38||(!P.vehicle&&!S.lethal()))return;if(c.react>0){c.react-=dt;return}a.aiming=true;c.weapon==='shotgun'&&c.dist>14||shoot(c,P,dt,P.vehicle?{vehicle:P.vehicle,tyres:S.stars===2||Math.random()<.5}:undefined)}
 
   /* ---------- per frame ---------- */
-  K.update=dt=>{const P=G.player,n=cops.length;shooters=0;for(const c of cops)if(c.burst>0&&!c.a.dead)shooters++;
+  K.update=dt=>{const n=cops.length;shooters=0;for(const c of cops)if(c.burst>0&&!c.a.dead)shooters++;
     if(n){const c=cops[losI++%n];if(!c.npc&&alive(c.a)&&!c.a.vehicle){const a=c.a;const was=c.los;c.los=S.stars>0&&S.canSee(a.pos.x,a.pos.y+1.6,a.pos.z,Math.sin(a.yaw),Math.cos(a.yaw),S.hidden?42:65,true,S.hidden);if(c.los&&!was)c.react=Math.max(c.react,.45)}}
     for(let i=cops.length-1;i>=0;i--){const c=cops[i],a=c.a;c.age+=dt;
       if(!G.actors.list.includes(a)||!Number.isFinite(a.pos.x)){K.remove(c);continue}

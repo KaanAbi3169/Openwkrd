@@ -1,5 +1,5 @@
 // In-game HUD. Reads game state, writes to the DOM only on change (see dom.js).
-import {el,T,H,K,S,X,esc} from './dom.js';import {icon,gunIcon,iconId} from './icons.js';import {money,clamp} from '../core/util.js';
+import {el,T,H,K,S,X,esc} from './dom.js';import {icon,gunIcon,iconId} from './icons.js';import {money} from '../core/util.js';
 export function createHud(G,ui,map){
   const st=l=>{const i=el('i');const e=el('div.stones',{style:'--c:'+l},i);e.i=i;return e};
   const hp=st('#e9e4d8'),ar=st('#4b9bff'),sm=st('#ffb21a');sm.classList.add('s');const clock=el('div.clock.num'),street=el('div#street');
@@ -14,7 +14,7 @@ export function createHud(G,ui,map){
   const bot=el('div#bot',null,sub,el('div#act2',null,speedo,act)),cross=el('div#cross',{hidden:true,html:[0,90,180,270].map(a=>`<i style="--a:${a}deg"></i>`).join('')+'<u></u>'}),hit=el('div#hit',{html:[45,135,225,315].map(a=>`<i style="--a:${a}deg"></i>`).join('')}),vig=el('div#vig'),dm=[0,1,2].map(()=>el('div.dmg')),tags=el('div');
   const node=el('div.layer#hud',null,vig,tags,...dm,cross,hit,mm,street,sys,stat,el('div#mid',null,top,toasts),bot);const Hd={el:node,toasts,bits:[mm,street,sys,stat,top,bot,cross,hit,vig,tags,...dm],act,vig};
   act.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();ui.snd('ui_tap');G.input.tap('interact')});
-  let diT=0,dsum=0,dt0=0,stT=0,lastSt='',lastDi='',subT=0,tEnd=null,tVal=0,tShown=-1,slow=0,wid='',ammoK='',clk='',objT='',prompt=null,actK='',dmg=[],lastHp=null,radioN='',spread=9;
+  let diT=0,dsum=0,dt0=0,stT=0,lastSt='',lastDi='',subT=0,tEnd=null,tShown=-1,slow=0,wid='',ammoK='',objT='',prompt=null,actK='',radioN='',spread=9;
   G.bus.on('money',e=>{if(!e||!e.delta)return;dsum=dt0>0?dsum+e.delta:e.delta;dt0=2.2;T(delta,(dsum>0?'+':'')+money(dsum));K(delta,'neg',dsum<0);K(delta,'on',true)});
   G.bus.on('hitmarker',e=>{hit.classList.remove('on');K(hit,'kill',!!(e&&e.kill));void 0;requestAnimationFrame(()=>hit.classList.add('on'))});
   G.bus.on('playerRespawn',()=>{vig._t=0;S(vig,'opacity','0')});G.bus.on('playerHurt',e=>{const f=e&&e.from;S(vig,'opacity','1');vig._t=.18;if(!f)return;const d=dm.reduce((a,b)=>(a._l||0)<(b._l||0)?a:b);d._l=1.1;d._x=f.x;d._z=f.z});

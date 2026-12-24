@@ -1,6 +1,6 @@
 // Golden crown caps, 50 hidden all over town and 30 in the regions around it, one instanced mesh.
 import {makeRng} from '../core/util.js';
-import {isWater,STATUE} from '../world/city.js';import {CAPS} from '../world/regions/play.js';
+import {isWater} from '../world/city.js';import {CAPS} from '../world/regions/play.js';
 const N=50;
 export default function(G,A,K){const R=makeRng(90210),T=G.THREE,L=[],C=G.collision,st=()=>K.bag('korken',{got:[]});
  const free=(x,z,r=.7)=>{if(isWater(x,z))return false;const g=C.groundAt(x,z);let hit=false;C.query(x,z,r,q=>{if(hit||q.y1<g+.3||q.y0>g+2.4)return;const dx=x-q.x,dz=z-q.z;if(Math.abs(dx*q.c-dz*q.s)<q.hx+r&&Math.abs(dx*q.s+dz*q.c)<q.hz+r)hit=true});if(hit)return false;for(const b of G.city.buildings){const c=Math.cos(b.yaw||0),s=Math.sin(b.yaw||0),dx=x-b.x,dz=z-b.z;if(Math.abs(dx*c-dz*s)<b.hx+.5&&Math.abs(dx*s+dz*c)<b.hz+.5)return false}return true};
@@ -11,7 +11,7 @@ export default function(G,A,K){const R=makeRng(90210),T=G.THREE,L=[],C=G.collisi
  for(let k=0;k<9000&&L.length<N;k++){const b=G.city.core.buildings[Math.floor(R()*G.city.core.buildings.length)],y=b.yaw||0,back=k<5000?b.hz+1+R()*3:-(b.hz+1.6+R()*1.5),o=(R()-.5)*b.hx*1.8;put(b.x-Math.sin(y)*back+Math.cos(y)*o,b.z-Math.cos(y)*back-Math.sin(y)*o,k<7000?78:40)}
  while(L.length>N)L.pop();for(const[x,z]of CAPS)L.push({i:L.length,x,z,y:C.groundAt(x,z)+.75});
  const g=new T.CylinderGeometry(.3,.36,.16,42,1);{const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z);if(r>.2&&p.getY(i)<0){const a=Math.atan2(z,x),k=1+.07*Math.cos(a*21);p.setX(i,x*k);p.setZ(i,z*k)}}g.rotateX(Math.PI/2);g.computeVertexNormals()}
- const m=new T.InstancedMesh(g,new T.MeshStandardMaterial({color:'#ffc02e',metalness:.75,roughness:.28,emissive:'#7a4a00',emissiveIntensity:.55}),L.length),M=new T.Matrix4(),Z=new T.Matrix4().makeScale(0,0,0);m.frustumCulled=false;m.count=0;G.scene.add(m);
+ const m=new T.InstancedMesh(g,new T.MeshStandardMaterial({color:'#ffc02e',metalness:.75,roughness:.28,emissive:'#7a4a00',emissiveIntensity:.55}),L.length),M=new T.Matrix4();m.frustumCulled=false;m.count=0;G.scene.add(m);
  let tick=0,near=[],mks=new Map();const rm=i=>{const k=mks.get(i);if(k){K.safe(()=>G.ui.removeMarker(k));mks.delete(i)}};
  const X={list:L,free,left:()=>L.filter(q=>!st().got.includes(q.i)),
   hint(){const p=G.player.pos;let b=null,d=1e9;for(const q of X.left()){const e=Math.hypot(q.x-p.x,q.z-p.z);if(e<d){d=e;b=q}}if(!b){K.toast('Du hast alle Kronkorken.','success','star');return false}const c=100;if(!G.state.spend(c,'Kronkorken-Tipp')){K.toast('Der Tipp kostet 100 $.','warn');return false}X.tip=b.i;K.safe(()=>G.ui.map?.setWaypoint?.({x:b.x,z:b.z,label:'Kronkorken'}));K.toast('Der nächste Kronkorken ist auf der Karte.','success','star');return true},

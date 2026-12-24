@@ -47,11 +47,11 @@
 // Budget per interior: ≤60k triangles, ≤12 draw calls, ≤6 npcs. Test: node qa/test-interiors.mjs <kind> [camera angle…]
 // ---------------------------------------------------------------------------------------------------------------
 import * as THREE from 'three';
-import {makeRng,hash,clamp} from '../core/util.js';
+import {makeRng,clamp} from '../core/util.js';
 import {LAYER,TILE,TINT,GLOSS} from './kit-mats.js';
 import * as F from './kit-furniture.js';
 
-const PI=Math.PI,V=new THREE.Vector3(),CC=new THREE.Color(),cache=new Map();
+const PI=Math.PI,CC=new THREE.Color(),cache=new Map();
 /** '#hex' (sRGB) -> linear [r,g,b] */
 export const rgb=c=>{if(Array.isArray(c))return c;let q=cache.get(c);if(!q){CC.set(c);q=[CC.r,CC.g,CC.b];cache.set(c,q)}return q};
 export const mul=(c,k)=>{const q=rgb(c);return[q[0]*k,q[1]*k,q[2]*k]};
@@ -70,13 +70,12 @@ class Texter{
   constructor(){this.W=1024;this.H=1024;this.top=0;this.sh=[];this.q=[];this.cv=null;this.keys=new Map()}
   ctx(){if(!this.cv){this.cv=document.createElement('canvas');this.cv.width=this.W;this.cv.height=this.H;this.g=this.cv.getContext('2d')}return this.g}
   /** shelf packer; when the atlas gets full the picture is stored smaller instead of being dropped */
-  rect(key,w,h,draw){const k=this.keys.get(key);if(k)return k;w=Math.max(4,Math.min(512,Math.round(w)));h=Math.max(4,Math.min(512,Math.round(h)));let S=null;
+  rect(key,w,h,draw){const k=this.keys.get(key);if(k)return k;w=Math.max(4,Math.min(512,Math.round(w)));h=Math.max(4,Math.min(512,Math.round(h)));let S;
     for(;;){const fit=this.sh.filter(s=>s.h>=h&&s.x+w<=this.W).sort((a,b)=>a.h-b.h);if(fit[0]&&fit[0].h<h*1.4)S=fit[0];else if(this.top+h<=this.H){S={y:this.top,h,x:0};this.sh.push(S);this.top+=h+2}else S=fit[0];
       if(S||w<12||h<8)break;w=Math.max(4,Math.round(w*.75));h=Math.max(4,Math.round(h*.75))}
     if(!S)return[0,0,2/this.W,2/this.H];
     const g=this.ctx(),r=[S.x/this.W,S.y/this.H,(S.x+w)/this.W,(S.y+h)/this.H];g.save();g.beginPath();g.rect(S.x,S.y,w,h);g.clip();g.translate(S.x,S.y);draw(g,w,h);g.restore();S.x+=w+2;this.keys.set(key,r);return r}
 }
-const FACES={r:[1,0,0],l:[-1,0,0],t:[0,1,0],b:[0,-1,0],f:[0,0,1],k:[0,0,-1]};
 const propCache=new Map();
 const PROPYAW={bookcase:-PI/2,closet:-PI/2};
 function propSrc(G,name){let s=propCache.get(name);if(s!==undefined)return s;s=null;

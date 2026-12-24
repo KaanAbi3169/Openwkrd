@@ -1,5 +1,5 @@
 // Ground around the houses of the regions: garden paths, drives, forecourts and the cars parked on them. Runs once with the city data.
-import {addPatch,groundHeight,state} from './ground.js';
+import {addPatch,state} from './ground.js';
 import {makeSpec} from './building-styles.js';
 import {hash} from '../core/util.js';
 const FORE={strand:'sidewalk',hafen:'asphalt',altstadt:'sidewalk'};

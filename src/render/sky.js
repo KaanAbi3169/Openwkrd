@@ -104,7 +104,7 @@ export default function create(G){
   const RU={uFall:u(V()),uVel:u(V().set(2,-17,1)),uPlane:u(new THREE.Vector4()),uRain:uniforms.uRain,uT:uniforms.uTime,uCol:u(new THREE.Color())};
   const rain=new THREE.Mesh(rg,new THREE.ShaderMaterial({vertexShader:RAIN_VS,fragmentShader:RAIN_FS,uniforms:RU,transparent:true,depthWrite:false,side:THREE.DoubleSide}));rain.name='rain';rain.frustumCulled=false;rain.renderOrder=50;rain.visible=false;scene.add(rain);
   /* weather state */
-  const cur=WX.clear.slice(),from=WX.clear.slice();let to=WX.clear,wt=1,wd=1,nextAt=0,held=false;
+  const cur=WX.clear.slice(),from=WX.clear.slice();let to=WX.clear,wt=1,wd=1,nextAt=0;
   const sky={time:8,night:0,wet:0,rain:0,weather:'clear',sunDir:light.dir,uniforms,light,envMap:envRT.texture,flash:0,auto:true,
     setWeather(w,secs=20,hold=4){if(!WX[w])return false;const ch=w!==sky.weather;for(let i=0;i<cur.length;i++)from[i]=cur[i];to=WX[w];wt=0;wd=Math.max(0,secs);sky.weather=w;nextAt=clock()+(hold||4);if(wd===0){for(let i=0;i<cur.length;i++)cur[i]=to[i];wt=1;sky.wet=Math.max(sky.wet*(to[5]>0||to[6]>0?1:0),to[6]);envAt=-1e9}if(ch)G.bus.emit('weather',{weather:w});return true},
     refreshEnv(){envAt=-1e9},

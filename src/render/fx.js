@@ -104,7 +104,7 @@ export default function create(G){
   [[dMesh,3,'fx-decals'],[mMesh,8,'fx-markers'],[pMesh,20,'fx-particles']].forEach(([m,o,n])=>{m.frustumCulled=false;m.renderOrder=o;m.name=n;m.visible=false;m.matrixAutoUpdate=false;m.castShadow=m.receiveShadow=false;m.userData.noOutline=m.userData.fx=true;G.scene.add(m)});
 
   /* ---------- ring writers ---------- */
-  let T=0,head=N_FIX,lo=1e9,hi=-1,wrapped=false,alive=0,dAlive=0,fixed=0,dlo=1e9,dhi=-1,frame=-1,flushed=false;
+  let T=0,head=N_FIX,lo=1e9,hi=-1,alive=0,dAlive=0,fixed=0,dlo=1e9,dhi=-1,frame=-1,flushed=false;
   const col=new THREE.Color(),rgb=c=>{if(c&&c.isColor)col.copy(c);else if(Array.isArray(c))col.setRGB(c[0],c[1],c[2]);else col.set(c);return col};
   const qual=()=>{const q=G.render&&G.render.quality,t=q?q.tier??2:2;return t<=0?.45:t===1?.7:t===2?1:1.25};
   const cnt=n=>Math.max(1,Math.round(n*qual()));

@@ -1,7 +1,7 @@
 // Detached houses of the suburbs, villages and farms: six kinds of house with their own roof, porch, bays, dormers and chimneys.
 // houseSpec picks form and paint (deterministic), houseRoof builds what is always drawn, houseDetail what is seen from close by.
 // Frame of everything here: centre of the building, x = right seen from the house, z = towards the street.
-import {W,F,T} from './building-mat.js';import {bay,chair,dormer} from './building-parts.js';
+import {W,F} from './building-mat.js';import {bay,chair,dormer} from './building-parts.js';
 const {min,max,round,abs,cos,sin,PI}=Math;
 const PAINT=[['#efece3','#f6f3ea'],['#efece3','#3c4a45'],['#cfd6d8','#f6f3ea'],['#93a6b3','#f3f0e7'],['#8f9f88','#f3f0e7'],['#e0d3a8','#f8f5ec'],['#6d7f8d','#efece3'],['#b8a98f','#f4f1e8'],['#66776a','#e9e4d4'],['#a3604c','#f1ede2'],['#56636f','#e7e4da'],['#d9c1a9','#f6f3ea'],['#c5cdb8','#f6f3ea']];
 const BRICK=['#c39a8a','#b38473','#cbb09c','#a98476'],SHINGLE=['#66696c','#5a5450','#77675a','#83827d','#74504a','#5d6a64','#4d5359'],DOOR=['#7c2a24','#24405c','#2f4a3a','#2a2c2e','#8a6a2c','#4b2f45','#6d4a30'];
@@ -91,14 +91,14 @@ export function houseDetail(g,b,s,v,fence,R){const zf=v.z+v.d/2,x0=v.x-v.w/2,x1=
   if(s.wal!==W.brick&&s.wal!==W.stucco){g.mat(0,W.plain).col(s.trim).ao(.85,1);const t=.13;for(const[X,q]of[[x0,-1],[x1,1]])for(const[Z,r]of[[zf,1],[v.z-v.d/2,-1]]){const a=min(X,X-q*t),e=max(X,X-q*t),ya=s.gwal?s.gh:0;Q(g,[0,0,r],[a-(q<0?.03:0),ya,Z+r*.03],[e+(q>0?.03:0),ya,Z+r*.03],[e+(q>0?.03:0),y,Z+r*.03],[a-(q<0?.03:0),y,Z+r*.03]);Q(g,[q,0,0],[X+q*.03,ya,Z+r*.03],[X+q*.03,ya,Z-r*t],[X+q*.03,y,Z-r*t],[X+q*.03,y,Z+r*.03])}}
   if(s.gwal){g.mat(0,W.plain).col(s.trim).ao(1).box(x0-.02,x1+.02,s.gh-.08,s.gh+.1,zf-.02,zf+.07,61)}
   const w=s.wing;if(w){g.mat(0,W.plain).col(s.trim).ao(.85,1);for(const[X,q]of[[w.x0,-1],[w.x1,1]]){const Z=zf+w.o;g.box(min(X+q*.03,X-q*.13),max(X+q*.03,X-q*.13),0,y,Z-.13,Z+.03,13)}if(!lite){g.box(w.x0,w.x1,s.gh-.1,s.gh+.12,zf+w.o-.02,zf+w.o+.06,61);if(s.pick%2){const X=(w.x0+w.x1)/2,h=min(s.rise-.35,(w.x1-w.x0)/2*.92);g.box(X-.05,X+.05,y+h*.72,y+h,zf+w.o+.3,zf+w.o+.37,63);g.beam(X-.75,y+h-.78,zf+w.o+.34,X+.75,y+h-.78,zf+w.o+.34,.09)}}}
-  if(s.bayAt){const[a,e]=s.bayAt,t=s.gh-.35,O=g.sub(0,0,zf);bay(g,{...s,fh:t-.02,wal:s.gwal||s.wal,col:s.gcol||s.col},a,e,0,t,.75,F.house,0);const m=(a+e)/2,q=min(.8,(e-a)*.25);g.mat(0,s.tile).col(s.tc).ao(1);Q(g,[0,1,1],[a+q-.12,t+.18,.95],[e-q+.12,t+.18,.95],[e-q-.1,t+.62,0],[a+q+.1,t+.62,0]);T3(g,[-1,1,.5],[a-.2,t+.18,0],[a+q-.12,t+.18,.95],[a+q+.1,t+.62,0]);T3(g,[1,1,.5],[e-q+.12,t+.18,.95],[e+.2,t+.18,0],[e-q-.1,t+.62,0]);g.pop(O)}
+  if(s.bayAt){const[a,e]=s.bayAt,t=s.gh-.35,O=g.sub(0,0,zf);bay(g,{...s,fh:t-.02,wal:s.gwal||s.wal,col:s.gcol||s.col},a,e,0,t,.75,F.house,0);const q=min(.8,(e-a)*.25);g.mat(0,s.tile).col(s.tc).ao(1);Q(g,[0,1,1],[a+q-.12,t+.18,.95],[e-q+.12,t+.18,.95],[e-q-.1,t+.62,0],[a+q+.1,t+.62,0]);T3(g,[-1,1,.5],[a-.2,t+.18,0],[a+q-.12,t+.18,.95],[a+q+.1,t+.62,0]);T3(g,[1,1,.5],[e-q+.12,t+.18,.95],[e+.2,t+.18,0],[e-q-.1,t+.62,0]);g.pop(O)}
   /* porch */
   if(P){const a=P.x0,e=P.x1,yb=2.62,yt=min(s.gh-.05,3.22),z=zf,E=.3;
     if(P.k==='hood'){g.mat(0,s.tile).col(s.tc).ao(1);const q=1.25,Y=2.62,H=.62,d=1.15;for(const c of[-1,1]){Q(g,[c,1,0],[c*q,Y,z],[c*q,Y,z+d],[0,Y+H,z+d],[0,Y+H,z])}g.mat(0,W.plain).col(s.trim);T3(g,[0,0,1],[-q+.08,Y,z+d-.06],[q-.08,Y,z+d-.06],[0,Y+H-.04,z+d-.06]);g.ao(.6);Q(g,[0,-1,0],[-q,Y,z],[q,Y,z],[q,Y,z+d],[-q,Y,z+d]);g.ao(1);for(const c of[-1,1]){g.beam(c*(q-.15),Y-.02,z+d-.15,c*(q-.15),Y-.95,z+.04,.09);g.box(c*(q-.15)-.045,c*(q-.15)+.045,Y-1.05,Y,z,z+.08,13)}
       g.mat(0,W.ashlar).col('#bdb6a6').ao(.7,1).box(-1.1,1.1,-.8,.02,z+.01,z+1.25,29)}
     else{g.mat(0,P.k==='pier'?W.conc:W.wood).col(P.k==='pier'?'#a8a297':'#b9b1a2').ao(.6,1).box(a,e,-.8,.02,z+.01,z+o,61);
       const beam=(xa,xe)=>{g.mat(0,W.plain).col(s.trim).ao(.9,1).box(xa,xe,yb-.02,yb+.26,z+o-.26,z+o-.08,47)};beam(a,e);for(const X of[a+.02,e-.2])g.box(X,X+.18,yb-.02,yb+.26,z,z+o-.26,44);
-      if(P.k==='temple'){const h=(e-a)/2*.5,m=(a+e)/2;saddle(g,s,[a,e,z-.05,z+o-.1],'z',yb+.24,h,{ea:.22,ra:.24,ends:[0,1],wall:[0,1],gab:{w:W.plain,c:s.trim}})}
+      if(P.k==='temple'){const h=(e-a)/2*.5;saddle(g,s,[a,e,z-.05,z+o-.1],'z',yb+.24,h,{ea:.22,ra:.24,ends:[0,1],wall:[0,1],gab:{w:W.plain,c:s.trim}})}
       else if(s.form==='cottage'){const h=.62;g.mat(0,s.tile).col(s.tc).ao(1);Q(g,[0,1,.4],[a-E,yb+.2,z+o+E],[e+E,yb+.2,z+o+E],[e+E,yb+.2+h,z],[a-E,yb+.2+h,z])}
       else{g.mat(0,s.tile).col(s.tc).ao(1);Q(g,[0,1,.4],[a-.12,yb+.2,z+o+E],[e+E,yb+.2,z+o+E],[e,yt+.12,z],[a-.02,yt+.12,z])}
       if(P.k!=='temple'){const q=s.form==='cottage'?E:.12,h=s.form==='cottage'?yb+.82:yt+.12;g.mat(0,W.plain).col(s.trim).ao(1);Q(g,[0,0,1],[a-q,yb+.04,z+o+E],[e+E,yb+.04,z+o+E],[e+E,yb+.2,z+o+E],[a-q,yb+.2,z+o+E]);T3(g,[1,0,0],[e+E*.6,yb+.1,z+o],[e+.02,yb+.1,z],[e+.02,h-.04,z]);T3(g,[-1,0,0],[a-.02,yb+.1,z+o],[a-.02,yb+.1,z],[a-.02,h-.04,z])}

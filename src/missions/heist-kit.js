@@ -90,7 +90,7 @@ export function kit(G){
    let vx=dx/d,vz=dz/d;if(m.s>0){m.s-=dt;const c=.35,s=.94*m.side;const nx=vx*c+vz*s,nz=vz*c-vx*s;vx=nx;vz=nz}
    a.move(vx*speed,vz*speed);if(a.face)a.face(Math.atan2(vx,vz));else a.yaw=angDamp(a.yaw,Math.atan2(vx,vz),10,dt);return d};
  K.look=(a,x,z)=>{const y=yawTo(a.pos.x,a.pos.z,x,z);if(a.face)a.face(y);else a.yaw=y};
- const aim=new T.Vector3(),from=new T.Vector3();
+ const aim=new T.Vector3();
  K.arm=(a,w)=>{if(!a)return a;a.weapon=w;safe(()=>G.combat.equip?.(a,w));safe(()=>a.model.hold?.(w==='fists'?null:w));return a};
  const melee={fists:1,knife:1,bat:1};
  // Shoot/hit helper with NPC pacing. acc 0..1

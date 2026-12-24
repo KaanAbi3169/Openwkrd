@@ -1,6 +1,6 @@
 // Deterministic placement of all props. Works purely on G.city data; `out(type,x,z,yaw,opts)` receives every accepted prop.
 import {neighbours,frontWall} from './building-styles.js';import {villaDrive} from './building-parts.js';
-import {makeRng,clamp} from '../core/util.js';import {SIDEWALK,ISLAND,EAST,CURB} from './city.js';import {HEADS} from './props-geo.js';import {greenD} from './terrain-park.js';
+import {makeRng} from '../core/util.js';import {SIDEWALK,ISLAND,EAST} from './city.js';import {HEADS} from './props-geo.js';import {greenD} from './terrain-park.js';
 const PI=Math.PI,SW=SIDEWALK;
 class Hash{constructor(c){this.c=c;this.m=new Map()}k(i,j){return i*7919+j}add(x0,x1,z0,z1,o){for(let i=Math.floor(x0/this.c);i<=Math.floor(x1/this.c);i++)for(let j=Math.floor(z0/this.c);j<=Math.floor(z1/this.c);j++){const k=this.k(i,j);let l=this.m.get(k);if(!l)this.m.set(k,l=[]);l.push(o)}}
   some(x,z,r,f){for(let i=Math.floor((x-r)/this.c);i<=Math.floor((x+r)/this.c);i++)for(let j=Math.floor((z-r)/this.c);j<=Math.floor((z+r)/this.c);j++){const l=this.m.get(this.k(i,j));if(l)for(const o of l)if(f(o))return true}return false}}
@@ -33,7 +33,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
     const X=n.hw+.75,Z=n.hd+.75;
     for(const ei of n.edges){const e=city.edges[ei],o=city.nodes[city.other(e,n.id)];const dx=Math.sign(n.x-o.x),dz=Math.sign(n.z-o.z),rx=-dz,rz=dx;   // travel direction towards the node, right vector
       const yaw=Math.atan2(-dx,-dz);
-      if(n.signal){const wide=e.w>=16,t=wide?'tl_arm':'tl';const x=n.x+dx*X+rx*X,z=n.z+dz*Z+rz*Z;const p=put(t,x,z,yaw,.45,{force:1,lens:HEADS[t].map(h=>({h,phase:n.id*5%24,axis:e.axis==='z'?1:0}))})}
+      if(n.signal){const wide=e.w>=16,t=wide?'tl_arm':'tl';const x=n.x+dx*X+rx*X,z=n.z+dz*Z+rz*Z;put(t,x,z,yaw,.45,{force:1,lens:HEADS[t].map(h=>({h,phase:n.id*5%24,axis:e.axis==='z'?1:0}))})}
       else if(n.edges.length>=3){const x=n.x-dx*(n.hw+1)+rx*(e.w/2+.6)*Math.abs(rx),z=n.z-dz*(n.hd+1)+rz*(e.w/2+.6)*Math.abs(rz);const s=e.axis==='x'?(R.chance(.8)?'stop':'yield'):'prio';
         const p=put('pole',x,z,yaw,.3,{force:1});if(p)quad('signs',RC[s],{parent:p,x:0,y:2.45,z:.06,w:.72,h:.72,glow:.22})}}
     if(n.edges.length>=3){const cx=n.id%2?1:-1,x=n.x+cx*(n.hw+1.9),z=n.z-(n.hd+1.9);if(!onRoad(x,z,.1)){const p=put('namepole',x,z,0,.3,{force:1});
@@ -51,7 +51,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
   for(const e of city.edges){const A=city.nodes[e.a],N=city.nodes[e.b],ax=e.axis==='x';
     if(e.bridge){for(let t=26;t<e.len-24;t+=26)for(const s of[-1,1]){const x=A.x+t,z=A.z+s*(e.w/2+SW-.35);add('lamp',x,z,s>0?PI:0,{glow:{c:[1,.7,.38],R:7}})}continue}
     const c0=(ax?A.hw:A.hd)+SW,c1=e.len-(ax?N.hw:N.hd)-SW;
-    for(const s of[-1,1]){const at=(t,o)=>ax?[A.x+t,A.z+s*(e.w/2+o)]:[A.x+s*(e.w/2+o),A.z+t],road=ax?(s>0?PI:0):(s>0?-PI/2:PI/2),along=ax?0:PI/2;
+    for(const s of[-1,1]){const at=(t,o)=>ax?[A.x+t,A.z+s*(e.w/2+o)]:[A.x+s*(e.w/2+o),A.z+t],road=ax?(s>0?PI:0):(s>0?-PI/2:PI/2);
       const mid=at((c0+c1)/2,1.8),bl=blockAt(...mid),open=bl&&bl.open,d=bl?bl.district:city.districtAt(...mid),outer=!bl;
       const parkS=open==='park'||open==='green';
       // facades under repair: sidewalk shed with pipe scaffold on top; reserved first so that no lamp or tree grows through it
@@ -91,7 +91,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
     if(e.lanes===1&&A.x<235&&R.chance(.17)){const t=R.range(c0+8,c1-8),s=R.pick([-1,1]),o=s*(e.w/2-1.15);const x=ax?A.x+t:A.x+o,z=ax?A.z+o:A.z+t;if(!PK.some(x,z,5,p=>Math.hypot(p.x-x,p.z-z)<4.6)){add('steamstack',x,z,ax?(s>0?PI:0):(s>0?-PI/2:PI/2),{steam:1});for(const u of[-1.6,1.6])add('cone',x+(ax?u:0),z+(ax?0:u),R.range(0,6),{})}}
   }
   /* ---- waterfront: railings, benches, palms/trees, cranes ---- */
-  for(const [e,s,at,road,d,c0,c1] of quay){const ax=e.axis==='x',A=city.nodes[e.a],N=city.nodes[e.b];const beach=ax&&s>0&&A.z>EAST.z1-40&&A.x>EAST.x0;const isl=A.x<EAST.x0-40;
+  for(const [e,s,at,road,d,c0,c1] of quay){const ax=e.axis==='x',A=city.nodes[e.a];const beach=ax&&s>0&&A.z>EAST.z1-40&&A.x>EAST.x0;const isl=A.x<EAST.x0-40;
     if(!beach&&(isl||(!ax&&s<0&&A.x<EAST.x0+30))){ // hard quay edge
       for(let t=c0+5;t<c1-3;t+=R.range(9,14)){const [x,z]=at(t,2.55);put('bench',x,z,road+PI,.95,{dr:2});if(R.chance(.4)){const q=at(t+1.7,2.7);put('bin',q[0],q[1],road,.35)}}
       if(isl&&d!=='gosse')for(let t=c0+9;t<c1-3;t+=15){const [x,z]=at(t,.85);if(put('tree2',x,z,R.range(0,6),.5,{sc:R.range(.7,.9)}))add('pit',x,z,0,{})}
@@ -111,7 +111,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
       for(let k=0;k<16;k++){const a=k/16*2*PI,x=P.fx+Math.sin(a)*8.6,z=P.fz+Math.cos(a)*8.6;if(k%4===0)put('lamp_old',P.fx+Math.sin(a+.2)*9.6,P.fz+Math.cos(a+.2)*9.6,0,.4,{glow:{c:[1,.68,.34],R:7}});if(k%4)k%2?put('bench',x,z,a+PI,.9):put('bin',x,z,a,.35)}
       // along the paths: lamps + benches
       for(let x=x0;x<x1;x+=2.2)for(let z=z0;z<z1;z+=2.2){const q=P.d(x,z);if(q>.35&&q<1.3){const h=R();if(h<.07)put('lamp_old',x,z,0,4.2,{glow:{c:[1,.68,.34],R:5.6}});else if(h<.12){const e=.5,gx=P.d(x+e,z)-P.d(x-e,z),gz=P.d(x,z+e)-P.d(x,z-e);put('bench',x,z,Math.atan2(-gx,-gz),1.1)}else if(h<.135)put('bin',x,z,0,.4)}}
-      for(let k=0;k<2100;k++){const [x,z]=rp();const q=P.d(x,z);if(!P.free(x,z,1.4))continue;const n=Math.sin(x*.045+1)*Math.cos(z*.05);if(n<-.5)continue;/* meadows */put(z<b.z0+70?R.pick(['pine','tree1','tree1']):R.pick(['tree1','tree1','tree2']),x,z,R.range(0,6.28),R.range(1.7,2.3),{sc:R.range(.95,1.5)})}
+      for(let k=0;k<2100;k++){const [x,z]=rp();if(!P.free(x,z,1.4))continue;const n=Math.sin(x*.045+1)*Math.cos(z*.05);if(n<-.5)continue;/* meadows */put(z<b.z0+70?R.pick(['pine','tree1','tree1']):R.pick(['tree1','tree1','tree2']),x,z,R.range(0,6.28),R.range(1.7,2.3),{sc:R.range(.95,1.5)})}
       for(let k=0;k<420;k++){const [x,z]=rp();const q=P.d(x,z);if(q>.7&&q<9&&P.free(x,z,.5))put(R.pick(['bush','bush','fern']),x,z,R.range(0,6.28),.85,{sc:R.range(.7,1.25)})}
       for(let k=0;k<5200;k++){const [x,z]=rp();if(P.free(x,z,.25))put(R.chance(.86)?'grass':'flower',x,z,R.range(0,6.28),.12,{sc:R.range(.7,1.4)})}
       for(let k=0;k<70;k++){const a=k/70*2*PI;put('flower',P.fx+Math.sin(a)*R.range(10.2,11.4),P.fz+Math.cos(a)*R.range(10.2,11.4),a,.1,{sc:1.1})}
@@ -122,7 +122,7 @@ export function place(G,{add,quad,ground,rects:RC,park}){
       for(let k=0;k<420;k++){const [x,z]=rp();if(greenD(x-cx,z-cz)>.4)put(R.pick(['grass','grass','grass','flower','bush']),x,z,R.range(0,6),.2,{sc:R.range(.7,1.2)})}
       for(const s of[-1,1]){put('stall',cx+s*6.2,cz+s*4.5,-s*PI/2,2.2,{tint:R.pick(CLO)})}
     }else if(b.open==='square'){ // Neonplatz
-      const boards=[6,0,3,4],p=put('ledtower',cx,cz,0,3.6,{force:1});for(let f=0;f<4;f++)for(const [y,k] of[[6.05,f],[9.15,f+4],[12.2,f+2]])quad('boards',[(k%2)*.5,Math.floor(k%8/2)*.25,.5,.25],{parent:p,x:Math.sin(f*PI/2)*3.18,y:y,z:Math.cos(f*PI/2)*3.18,yaw:f*PI/2,w:6.1,h:3,glow:-1.6});
+      const p=put('ledtower',cx,cz,0,3.6,{force:1});for(let f=0;f<4;f++)for(const [y,k] of[[6.05,f],[9.15,f+4],[12.2,f+2]])quad('boards',[(k%2)*.5,Math.floor(k%8/2)*.25,.5,.25],{parent:p,x:Math.sin(f*PI/2)*3.18,y:y,z:Math.cos(f*PI/2)*3.18,yaw:f*PI/2,w:6.1,h:3,glow:-1.6});
       for(let k=0;k<26;k++){const [x,z]=rp();if(Math.hypot(x-cx,z-cz)>7)put(R.pick(['table','table','bench','planter','bench']),x,z,R.range(0,6.28),1.5)}
       for(const [dx,dz] of[[-14,-10],[14,10],[16,-12],[-17,12]]){const q=put('hotdog',cx+dx,cz+dz,Math.atan2(-dx,-dz)+PI,1.4);if(q)quad('signs',RC.hotdog,{parent:q,x:0,y:.78,z:.46,w:1.08,h:.3,glow:.3})}
       for(const s of[-1,1]){const x=cx+s*23,q=put('subway',x,cz,0,2.4);if(q){subs.push([x,cz]);for(const f of[0,PI])quad('signs',RC.subway,{parent:q,x:0,y:2.02,z:1.95+(f?-.045:.045),yaw:f,w:1.8,h:.45,glow:1.1})}}

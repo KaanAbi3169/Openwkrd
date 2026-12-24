@@ -1,5 +1,5 @@
 // Title screen with live fly-over, save slots, pause menu, settings, credits, photo mode, tutorial hints.
-import {el,H,esc} from './dom.js';import {icon} from './icons.js';import {money,clamp} from '../core/util.js';import {CREDITS} from './credits.js';
+import {el,esc} from './dom.js';import {icon} from './icons.js';import {money,clamp} from '../core/util.js';import {CREDITS} from './credits.js';
 export function createTitle(G,ui){
   const X={};const d=()=>G.state.d;
   /* ---- settings: kept in the save AND globally, so a new game or other slot keeps them ---- */

@@ -98,7 +98,7 @@ const GAMES={
 
  /* stethoscope safe dial: three numbers, alternating direction */
  safe(g){const R=g.rng,code=[R.int(12,88),R.int(5,95),R.int(12,88)];while(Math.abs(code[1]-code[0])<15)code[1]=R.int(5,95);while(Math.abs(code[2]-code[1])<15)code[2]=R.int(5,95);
-   let v=0,st=0,dir=0,dwell=0,amp=0,last=0,dragA=null,mv=0,ph=0;const want=i=>i%2?-1:1,S=portrait()?320:264;
+   let v=0,st=0,dir=0,dwell=0,amp=0,last=0,dragA=null,ph=0;const want=i=>i%2?-1:1,S=portrait()?320:264;
    const dial=h('g'),bars=[],led=[0,1,2].map(i=>h('div',{css:'width:58px;height:44px;border-radius:6px;background:#0d0f12;border:1px solid #454b54;display:flex;align-items:center;justify-content:center;font:800 24px/1 var(--disp,sans-serif)',text:'--'})),arrow=h('div',{css:'font:800 20px/1.1 var(--disp,sans-serif);text-align:center;color:var(--gold,#ffb21a);text-transform:uppercase'});
    for(let i=0;i<100;i+=2){const a=i*3.6*Math.PI/180,r0=i%10?100:93;dial.append(h('line',{x1:Math.sin(a)*r0,y1:-Math.cos(a)*r0,x2:Math.sin(a)*108,y2:-Math.cos(a)*108,stroke:'#f3efe6','stroke-width':i%10?1.5:3}));if(!(i%10))dial.append(h('text',{x:Math.sin(a)*78,y:-Math.cos(a)*78+6,'text-anchor':'middle','font-size':17,'font-weight':800,fill:'#f3efe6',text:i,transform:`rotate(${i*3.6} ${Math.sin(a)*78} ${-Math.cos(a)*78})`}))}
    dial.prepend(h('circle',{r:112,fill:'#15171b',stroke:'#747c88','stroke-width':3}));dial.append(h('circle',{r:56,fill:'url(#sf)',stroke:'#2a2d33','stroke-width':3}));for(let i=0;i<12;i++)dial.append(h('rect',{x:-3,y:-56,width:6,height:12,rx:2,fill:'#3b4048',transform:`rotate(${i*30})`}));
@@ -106,7 +106,7 @@ const GAMES={
    const scope=h('div',{class:'hm-plate',css:'display:flex;align-items:center;gap:3px;height:74px;padding:6px 10px;width:220px;background:#07110c'});for(let i=0;i<24;i++){const b=h('i',{css:'flex:1;height:100%;background:#3ddc84;transform:scaleY(.05);border-radius:2px'});bars.push(b);scope.append(b)}
    g.hint('Dreh langsam. Schlägt das Stethoskop voll aus, kurz stehen bleiben.');
    const turnTo=()=>{arrow.textContent=st>2?'Offen':(want(st)>0?'↻ Rechtsrum':'↺ Linksrum')};turnTo();
-   const add=d=>{v+=d;mv=d};
+   const add=d=>{v+=d};
    svg.addEventListener('pointerdown',e=>{const p=svgPt(svg,e);dragA=Math.atan2(p.x,-p.y);try{svg.setPointerCapture(e.pointerId)}catch{}});svg.addEventListener('pointermove',e=>{if(dragA===null)return;const p=svgPt(svg,e),a=Math.atan2(p.x,-p.y);add(-wrap(a-dragA)/(Math.PI*2)*100*.5*-1);dragA=a});const up=()=>{dragA=null};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
    g.body.append(svg,h('div',{class:'hm-col',css:'align-items:center'},arrow,scope,h('div',{css:'display:flex;gap:8px'},led)));
    // v grows when turning right; number under the pointer = (-v) mod 100

@@ -26,7 +26,6 @@ const HATS={
  bucket(S){dome(S,1.75,.126,.148,.105,24);for(const f of [false,true])S.grid(26,1,(u,v)=>ring(u*2*PI,.127+v*.05,.149+v*.05,1.755-v*.036-(f?.004:0)),f?25:24,HEAD,!f?true:false)},
  headphones(S){for(const f of [false,true])S.grid(10,1,(u,v)=>{const a=(u-.5)*PI,r=f?0:.006;return[sin(a)*(.129+r),1.70+cos(a)*(.166+r),CZ-.02+(v-.5)*.034]},25,HEAD,!f);for(const s of [1,-1])S.box(s*.122,1.69,CZ-.018,.035,.08,.07,24,HEAD)},
 };
-export const HAT_IDS=Object.keys(HATS).filter(k=>k!=='hard');
 function dome(S,y,rx,rz,ry,s){S.grid(24,7,(u,v)=>{const a=u*2*PI,b=v*PI/2;return ring(a,rx*cos(b),rz*cos(b),y+sin(b)*ry)},s,HEAD)}
 const fix=S=>{ // make every hat triangle face away from the head centre axis where ambiguous
   const p=S.p,n=S.n;for(let i=0;i<p.length;i+=9){const cx=(p[i]+p[i+3]+p[i+6])/3,cy=(p[i+1]+p[i+4]+p[i+7])/3-1.72,cz=(p[i+2]+p[i+5]+p[i+8])/3-CZ,k=i/3*4;if(S.keep&&S.keep(i/9))continue;if(n[k]*cx+n[k+1]*cy+n[k+2]*cz<0){for(let q=0;q<3;q++){const t=p[i+3+q];p[i+3+q]=p[i+6+q];p[i+6+q]=t}for(let q=0;q<12;q+=4){n[k+q]*=-1;n[k+q+1]*=-1;n[k+q+2]*=-1}}}return S};
@@ -48,7 +47,6 @@ const GL={
  reading(S){for(const s of[1,-1])lens(S,s,.060,.038,{e:.72,rim:.0042,glass:false});frame(S,.060,1.699,.0032,.0046)},
  sport(S){S.grid(8,1,(u,v)=>{const a=(u-.5)*2.1;return[sin(a)*.116,1.675+v*.04,.036+cos(a)*.14]},26,HEAD);S.grid(8,1,(u,v)=>{const a=(u-.5)*2.1;return[sin(a)*.117,1.714+v*.006,.036+cos(a)*.142]},27,HEAD);for(const s of [1,-1])S.box(s*.108,1.7,.05,.005,.012,.1,27,HEAD)},
 };
-export const GLASS_IDS=Object.keys(GL);
 /** highest front surface of the body near (x,y) */
 /** front of the garment at (x,y): exact on the triangles, the highest nearby point as fallback */
 const surf=(b,x,y,r=.04)=>{let z=-9;const p=b.pos,I=b.idx;for(let t=0;t<I.length;t+=3){const a=I[t]*3,c=I[t+1]*3,d=I[t+2]*3,x1=p[c]-p[a],y1=p[c+1]-p[a+1],x2=p[d]-p[a],y2=p[d+1]-p[a+1],D=x1*y2-x2*y1;if(Math.abs(D)<1e-9)continue;const X=x-p[a],Y=y-p[a+1],u=(X*y2-x2*Y)/D,v=(x1*Y-X*y1)/D;if(u<-.05||v<-.05||u+v>1.05)continue;const q=p[a+2]+(p[c+2]-p[a+2])*u+(p[d+2]-p[a+2])*v;if(q>z)z=q}
@@ -60,7 +58,7 @@ export function accessory(kind,id,sex,body){const key=kind+id+sex;if(!body&&done
   else if(kind==='glasses'){(GL[id]||GL.aviator)(S)}
   else if(kind==='chain'){const N=20,big=id==='big',r=big?.0085:.005,L=big?.2:.165;const pt=u=>{const a=u*2*PI,f=(1-cos(a))/2;const x=sin(a)*(.088+.02*f*(1-f)*4),y=1.522-L*Math.pow(f,1.25);const z=f>.35?Math.max(surf(body,x,y,.03),surf(body,x,y+.012,.03),surf(body,x,y-.012,.03))+.011:-.02+f*.24;return[x,y,z]};
     const P=[];for(let i=0;i<N;i++)P.push(pt(i/N));for(let i=0;i<N;i++){const p=P[i],q=[0,1,2].map(k=>(P[(i+N-1)%N][k]+p[k]*2+P[(i+1)%N][k])/4);q[2]=Math.max(q[2],p[2]-.004);P[i]=q}
-    for(let i=0;i<N;i++){const a=P[i],b=P[(i+1)%N];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];S.quad([a[0],a[1]+r,a[2]],[a[0],a[1]-r,a[2]+.003],[b[0],b[1]-r,b[2]+.003],[b[0],b[1]+r,b[2]],28,CHEST);S.quad([a[0],a[1]+r,a[2]],[b[0],b[1]+r,b[2]],[b[0],b[1]-r,b[2]+.003],[a[0],a[1]-r,a[2]+.003],28,CHEST)}
+    for(let i=0;i<N;i++){const a=P[i],b=P[(i+1)%N];S.quad([a[0],a[1]+r,a[2]],[a[0],a[1]-r,a[2]+.003],[b[0],b[1]-r,b[2]+.003],[b[0],b[1]+r,b[2]],28,CHEST);S.quad([a[0],a[1]+r,a[2]],[b[0],b[1]+r,b[2]],[b[0],b[1]-r,b[2]+.003],[a[0],a[1]-r,a[2]+.003],28,CHEST)}
     const f=P[N/2];S.box(0,f[1]-(big?.022:.014),f[2]+.004,big?.036:.018,big?.042:.026,.008,28,CHEST)}
   else if(kind==='watch'){let y0=9,y1=-9,z0=9,z1=-9;const p=body.pos;for(let i=0;i<body.n;i++){const x=p[i*3];if(x>.66&&x<.7){y0=Math.min(y0,p[i*3+1]);y1=Math.max(y1,p[i*3+1]);z0=Math.min(z0,p[i*3+2]);z1=Math.max(z1,p[i*3+2])}}
     if(y0>y1){y0=1.41;y1=1.46;z0=.05;z1=.12}const cy=(y0+y1)/2,cz=(z0+z1)/2,ry=(y1-y0)/2+.005,rz=(z1-z0)/2+.005;S.grid(10,1,(u,v)=>{const a=u*2*PI;return[.668+v*.022,cy+cos(a)*ry,cz+sin(a)*rz]},30,WRL);S.grid(10,1,(u,v)=>{const a=u*2*PI;return[.668+v*.022,cy+cos(a)*ry,cz+sin(a)*rz]},30,WRL,true);S.box(.679,cy+ry+.004,cz,.034,.01,.034,31,WRL)}
@@ -72,7 +70,7 @@ function orient(S){const p=S.p,n=S.n;for(let i=0;i<p.length;i+=9){const cx=(p[i]
 const clone=q=>({...q,pos:q.pos.slice(),nor:q.nor,slot:q.slot.slice()});
 export function gloves(q,x=.69){const o=clone(q);for(let i=0;i<o.n;i++)if((o.slot[i]===2||o.slot[i]===0)&&Math.abs(o.pos[i*3])>x)o.slot[i]=32;return o}
 /** vest wrapped around the torso by ray casting the garment: 'tactical' (pouches), 'hivis' (reflective bands), 'armor' (plain) */
-export function shell(q,type,sex){const I=q.idx,p=q.pos,T=[];const lo=sex==='f'?1.12:1.06,CZt=-.0;
+export function shell(q,type,sex){const I=q.idx,p=q.pos,T=[];const lo=sex==='f'?1.12:1.06;
   for(let t=0;t<I.length;t+=3){let w=0;for(let k=0;k<3;k++){const v=I[t+k];for(let j=0;j<4;j++){const b=q.si[v*4+j];if(b>=2&&b<=5||b===8||b===31)w+=q.sw[v*4+j]}if(Math.abs(p[v*3])>.24)w-=9999}if(w>300)T.push(I[t]*3,I[t+1]*3,I[t+2]*3)}
   const ray=(o,d,m)=>{let best=0;for(let t=0;t<T.length;t+=3){const a=T[t],b=T[t+1],c=T[t+2];const e1=[p[b]-p[a],p[b+1]-p[a+1],p[b+2]-p[a+2]],e2=[p[c]-p[a],p[c+1]-p[a+1],p[c+2]-p[a+2]];const h=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],D=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];if(Math.abs(D)<1e-9)continue;const f=1/D,s=[o[0]-p[a],o[1]-p[a+1],o[2]-p[a+2]],u=f*(s[0]*h[0]+s[1]*h[1]+s[2]*h[2]);if(u<-.02||u>1.02)continue;const g=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],v=f*(d[0]*g[0]+d[1]*g[1]+d[2]*g[2]);if(v<-.02||u+v>1.02)continue;const k=f*(e2[0]*g[0]+e2[1]*g[1]+e2[2]*g[2]);if(k>best&&k<m)best=k}return best};
   const NA=20,Y=[lo,lo+.075,lo+.15,1.27,1.33,1.375,1.42,1.455],cz=.045,R=[];const rad=(a,y,m)=>ray([0,y,cz],[Math.sin(a),0,Math.cos(a)],m);

@@ -1,8 +1,8 @@
 // Plants, lamps, traffic lights and small things of the streamed tiles. The same prop types and instance buffers as in the old city (props.js):
 // `coarse` = everything that is seen from afar, `fine` = grass, ferns and flowers right around the camera. Deterministic: position decides.
-import {TX,TZ,OX,OZ,SEA,waterLevel,vn} from './land.js';
+import {TX,TZ,SEA,waterLevel,vn} from './land.js';
 import {clearance,latticeHeight,along} from './ground.js';import {RAMPS,VIEWS} from './regions/play.js';
-import {key,tileOf} from './tile-ground.js';
+import {key} from './tile-ground.js';
 import {zoneAt,woods,FIELDS,fieldAt} from './cover.js';
 import {HEADS} from './props-geo.js';
 import {footprint} from './landmarks.js';import {taken} from './house-forms.js';
@@ -17,7 +17,7 @@ const OPEN={forest:[.05,[['bush',4],['oak',1],['pine',1.4],['boulder',.9]]],farm
 const FINE={forest:[.3,[['fern',6],['flower',.4]]],farm:[.05,[['flower',3],['dune',1]]],suburb:[.025,[['flower',1]]],waste:[.1,[['dune',4],['fern',.5]]],airfield:[.02,[['dune',1]]],marsh:[.72,[['dune',6]]],dunes:[.5,[['dune',5]]],coast:[.12,[['dune',3],['flower',.6]]]};   // the grass itself: turf.js
 const pick=(w,r)=>{let s=0;for(const q of w)s+=q[1];r*=s;for(const q of w)if((r-=q[1])<0)return q[0];return w[0][0]};
 export function createPlants(G,index){
-  const nodes=G.city.nodes,buildings=G.city.buildings,ht=G.city.height,S=()=>G.props?.stream;
+  const nodes=G.city.nodes,ht=G.city.height,S=()=>G.props?.stream;
   const tier=()=>G.render?.quality?.tier??1,reach=()=>[330,430,560,660][tier()]||560,fineR=()=>[0,34,48,58][tier()]??48;
   /* ---- occupied ground of one tile in cells of 2 m: 1 = blocked, 2 = garden (no wild plants) ---- */
   function raster(t){const a=new Uint8Array(RI*RJ),rect=(x,z,hx,hz,yaw,v)=>{const c=Math.cos(yaw),s=Math.sin(yaw),ex=Math.abs(hx*c)+Math.abs(hz*s),ez=Math.abs(hx*s)+Math.abs(hz*c),i0=Math.max(0,Math.floor((x-ex-t.x0)/2)),i1=Math.min(RI-1,Math.floor((x+ex-t.x0)/2)),j0=Math.max(0,Math.floor((z-ez-t.z0)/2)),j1=Math.min(RJ-1,Math.floor((z+ez-t.z0)/2));
@@ -76,7 +76,7 @@ export function createPlants(G,index){
     /* wild land: a jittered grid of 6.4 m over the whole map */
     const i0=Math.ceil(t.x0/STEP),i1=Math.ceil((t.x0+TX)/STEP),j0=Math.ceil(t.z0/STEP),j1=Math.ceil((t.z0+TZ)/STEP);let w=0;
     for(let j=j0;j<j1;j++){for(let i=i0;i<i1;i++){const x=(i+hash(i,j,1)*.84)*STEP,z=(j+hash(i,j,2)*.84)*STEP,h=hash(i,j,3);if(!inTile(t,x,z)||cell(t,x,z))continue;const set=zoneAt(x,z);if(set==='airfield'&&h>.01)continue;
-        const f=woods(x,z,set),dens=f*.8;let ty=null,wood=false;if(h<dens){ty=pick(WOOD[set]||WOOD.farm,hash(i,j,4));wood=hash(i,j,5)<.34;if(f<.5&&hash(i,j,6)<.4)ty='bush'}else{const O=OPEN[set]||OPEN.coast;if(h-dens<O[0]*(1+f)*(set==='coast'||set==='waste'?2.2*vn(x/60+3,z/60):1))ty=pick(O[1],hash(i,j,4));else continue}
+        const f=woods(x,z,set),dens=f*.8;let ty,wood=false;if(h<dens){ty=pick(WOOD[set]||WOOD.farm,hash(i,j,4));wood=hash(i,j,5)<.34;if(f<.5&&hash(i,j,6)<.4)ty='bush'}else{const O=OPEN[set]||OPEN.coast;if(h-dens<O[0]*(1+f)*(set==='coast'||set==='waste'?2.2*vn(x/60+3,z/60):1))ty=pick(O[1],hash(i,j,4));else continue}
         const y=latticeHeight(x,z);if(y<waterLevel(x,z)+(set==='marsh'?.35:1.3)||fieldAt(x,z,2))continue;const c=clearance(x,z);if(c<(ty==='bush'?2.2:ty==='boulder'?3:3.8)||busy(x,z,1.2))continue;const s=slope(x,z);if(ty!=='boulder'&&s>.8){if(hash(i,j,7)<.35)ty='boulder';else continue}
         const q=hash(i,j,8);plant(ty,x,z,q*6.28,ty==='boulder'?.5+q*q*2.2:ty==='bush'?.75+q*.8:ty==='pine'?.95+q*.75:.9+q*.55,ty==='pine'?.9+hash(i,j,9)*.35:1,wood)}if(++w%2===0)yield}
     st.seal(b);t.planted=true}

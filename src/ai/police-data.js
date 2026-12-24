@@ -43,7 +43,7 @@ export const LINES={
   npc:['Waffe weg! Du da!','Polizei! Aufhören!'],
   idle:['Alles ruhig heute …','Noch vier Stunden bis Feierabend.','Zentrale, hier Streife zwölf.','Weitergehen, bitte.'],
 };
-export const pick=l=>l[Math.random()*l.length|0];
+import {pick} from '../core/util.js';export {pick};
 /** Clothing fingerprint: a new outfit makes officers unsure. */
 export const lookSig=l=>l?[l.sex,l.Head,l.Body,l.Legs,l.Feet,l.colors?JSON.stringify(l.colors):''].join('|'):'';
 export const carSig=v=>v?v.id+'|'+(v.paint??'')+'|'+(v.mods?.paint??'')+'|'+(v.mods?.livery??''):'';

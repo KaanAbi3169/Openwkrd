@@ -1,13 +1,13 @@
 // Street furniture, vegetation, signs, lamps, traffic lights: everything small that dresses the city. Placement: props-place.js, geometry: props-geo.js.
 // API: streetName(x,z) hitTest(x,z,r)->id|null knock(id,{x,y,z}) blast(pos,r,by) benches[] atms[]
 import * as THREE from 'three';
-import {V_NAMES,H_NAMES} from './props-names.js';import {GEO,MIXED,scanGeo,HEADS,glowGeo,lensGeo,jetGeo} from './props-geo.js';import {TYPES,ROOM} from './props-types.js';
+import {V_NAMES,H_NAMES} from './props-names.js';import {GEO,MIXED,scanGeo,glowGeo,lensGeo,jetGeo} from './props-geo.js';import {TYPES,ROOM} from './props-types.js';
 import {materials} from './props-mat.js';import {place} from './props-place.js';import {Instancer} from './props-inst.js';import {Bodies} from './props-phys.js';
 import {height,CURB,SEA} from './city.js';import {pathD,lakeE,plazaD,fieldD,lawnFree,PLAZA} from './terrain-park.js';
 const V3=THREE.Vector3,UP=new V3(0,1,0);
 export default function create(G){
   const city=G.city,A=G.assets,root=new THREE.Group();root.name='props';root.matrixAutoUpdate=false;G.scene.add(root);
-  const mat=materials(G),I=new Instancer(G,root),NI=A.meta.nature._imp,nat={_imp:{...NI,...A.meta.trees._imp,oak:NI.tree1,beech:NI.tree2}},RC=A.meta.signs;
+  const mat=materials(G),I=new Instancer(G,root),NI=A.meta.nature._imp,nat={_imp:{...NI,...A.meta.trees._imp}},RC=A.meta.signs;
   /* ---- targets ---- */
   const T={};let tid=0;
   for(const [id,d] of Object.entries(TYPES)){const [pk,nm]=d.src.split(':');const raw=pk==='geo'?GEO[nm]():A.geo(pk,nm),pack=n=>A.geo('scan',n);if(!raw)continue;const geo=d.scan?(d.scan[0]==='*'?MIXED[d.scan.slice(1)](pack):scanGeo(pack(d.scan))):pk==='scan'?scanGeo(raw):raw,sm=d.scan||pk==='scan';const t=T[id]={...d,id,geo,i:tid++};
@@ -17,7 +17,7 @@ export default function create(G){
   const gDecal=I.group(signs,46),gSign=I.group(signs,88),gBoard=I.group(boards,360),gGraf=I.group(signs,105);
   const glow=I.target('glow',glowGeo(),mat.glow,{ex:{aG:4,aC:4},order:6}),lens=I.target('lens',lensGeo(),mat.lens,{ex:{aS:2},order:6});const gGlow=I.group(glow,300),gLens=I.group(lens,210),gBeacon=I.group(glow,950);
   const impG={};for(const id in T)if(T[id].far)impG[id]=I.group(T[id].veg===2?imp2:imp,id==='bush'?120:id==='palm3'?100:270,T[id].dist);
-  const impFar={};for(const id of['pine','oak','beech'])if(T[id])impFar[id]=I.group(imp,620,270);   // every third tree of a wood, larger, up to the end of the streamed tiles
+  const impFar={};for(const id of['pine','oak','beech'])if(T[id])impFar[id]=I.group(imp2,620,270);   // every third tree of a wood, larger, up to the end of the streamed tiles
   for(const t of I.targets)t.room=ROOM[t.id.replace('~','')]||0;
   /* ---- items ---- */
   const items=[],hash=new Map(),HC=8,hk=(x,z)=>Math.floor(x/HC)*4096+Math.floor(z/HC);

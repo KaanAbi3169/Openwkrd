@@ -1,17 +1,17 @@
 // Vehicles: catalogue, spawning, simulation scheduling, damage, mods, sound. Rendering in view.js, dynamics in physics.js.
 // API: models, list, spawn(model,x,z,yaw,opts), remove(v), near(x,z,r,filter), repair(v), applyMods(v,mods), previewObject(model,opts), wheels/spoilers/liveries (id -> German label)
 import * as THREE from 'three';
-import {clamp,damp,wrap} from '../core/util.js';
+import {clamp,damp} from '../core/util.js';
 import {MODELS,WHEELS,SPOILERS,LIVERIES,perf} from './models.js';
 import {createView} from './view.js';
 import {createPhysics} from './physics.js';
 import {createDamage,SOUND,STRAIGHT,NONE} from './damage.js';
-import {BOUNDS} from '../world/city.js';
+
 const CAP=64;
 export default function create(G){
   const view=createView(G),list=[],models={};let nid=1,pcur=null;
   for(const [id,M] of Object.entries(MODELS)){M.topSpeed=M.kmh/3.6;M.accel=+(27.78/M.t100).toFixed(2);const m=view.meta[M.geo];M.length=+(m.max[2]-m.min[2]).toFixed(2);models[id]=M}
-  const T=new THREE.Vector3(),U=new THREE.Vector3(),E=new THREE.Euler(0,0,0,'YXZ'),Q1=new THREE.Quaternion(),R1=new THREE.Matrix4(),R2=new THREE.Matrix4();
+  const T=new THREE.Vector3(),U=new THREE.Vector3(),E=new THREE.Euler(0,0,0,'YXZ'),Q1=new THREE.Quaternion(),R1=new THREE.Matrix4();
   const fx=(n,...a)=>{try{G.fx?.[n]?.(...a)}catch{}},snd=(n,pos,vol=1,rate=1)=>{try{G.audio?.play?.(n,{pos,vol,rate})}catch{}};
   const local=(v,x,y,z,o)=>o.set(x,y,z).applyMatrix4(v.object.matrix);
   /* ---- physics callbacks ---- */

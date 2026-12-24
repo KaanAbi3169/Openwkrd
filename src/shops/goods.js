@@ -4,9 +4,9 @@ import {openPanel,Orbit} from './panel.js';
 import {buildSet,carShadow,studioLight} from './set.js';
 import {preview} from './empire.js';
 import {statBars} from './garage.js';
-import {money,clamp} from '../core/util.js';
+import {money,clamp,guarded} from '../core/util.js';
 export function createGoods(G,H){ // H: {respect(),drunk(n),stage}
-  const D=()=>E.ensure(G.state.d),safe=(f,v)=>{try{const r=f();return r===undefined?v:r}catch(e){console.warn('[shops]',e);return v}},T={},geoMat=()=>H.gunMat||(H.gunMat=new G.THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.35}));
+  const D=()=>E.ensure(G.state.d),safe=guarded('shops'),T={},geoMat=()=>H.gunMat||(H.gunMat=new G.THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.35}));
   const thumb=(pack,name,key,o)=>{const g=G.assets.packs[pack]?.[name];if(!g||!G.render.thumbnail)return null;const m=new G.THREE.Mesh(g,geoMat());return safe(()=>G.render.thumbnail(m,{w:148,h:76,yaw:Math.PI/2-.35,pitch:.12,key:'shop'+(key||name),...o}),null)||null};
   const P0=(b,o)=>openPanel(G,{full:true,title:b?.name||o.title,...o});
 
@@ -29,7 +29,6 @@ export function createGoods(G,H){ // H: {respect(),drunk(n),stage}
     P.tab('w');return P.result};
 
   /* ================= food & drink ================= */
-  let eatT=0;
   T.food=(b,kind)=>{const menu=E.FOOD[kind]||E.FOOD.kiosk;const kiosk=kind==='kiosk',tabs=[{id:'f',label:kind==='bar'||kind==='club'?'Karte':'Essen & Trinken'}];if(kiosk)tabs.push({id:'t',label:'Unterm Tresen'},{id:'b',label:'Geldautomat'});
     const P=openPanel(G,{title:b?.name||'Imbiss',sub:{bar:'Theke',club:'Bar',burger:'Seit immer schon fettig',kiosk:'Offen, solange Licht brennt'}[kind]||'Guten Appetit',tabs,hint:false,onTab:t=>tab(t),onClose:()=>H.stage.off()});H.stage.on(P,'body');
     const tab=(t,s)=>{P.ext();if(t==='b'){bankUI(P,true);return}if(t==='t'){tools(P,['lockpick'],s);return}const hp=()=>G.player.health/(G.player.maxHealth||100);
@@ -50,7 +49,7 @@ export function createGoods(G,H){ // H: {respect(),drunk(n),stage}
       P.actions(own?{label:'Zurückgeben (40 %)',fn:async()=>{const n=Math.round(j[2]*.4);if(!await P.confirm('Wirklich verkaufen?',`${j[1]} geht für ${money(n)} zurück.`,'Verkaufen'))return;d.jewels.splice(d.jewels.indexOf(j[0]),1);E.gain(G,n,j[2],'Juwelier');draw(j[0])}}:null,own?{label:d.jewelOff===j[0]?'Anlegen':'Ablegen',pri:true,fn:()=>{d.jewelOff=d.jewelOff===j[0]?null:j[0];draw(j[0])}}:{label:'Kaufen',price:j[2],pri:true,fn:()=>{if(!P.pay(j[2],j[1]))return;d.jewels.push(j[0]);draw(j[0]);P.note(`Respekt: ${H.respect()} von 100`,'ok')}})},s||E.JEWELS[0][0])};draw();return P.result};
 
   /* ================= bank ================= */
-  function bankUI(P,atm){const d=D();let mode=P._bm||'in',pct=P._bp??100;const draw=()=>{P._bm=mode;const src=mode==='out'?d.bank:d.cash,n=Math.floor(src*pct/100);const cap=mode==='oma'?Math.min(n,1e5):n;
+  function bankUI(P,atm){const d=D();let mode=P._bm||'in',pct=P._bp??100;const draw=()=>{P._bm=mode;
       const rows=[{id:'in',label:'Einzahlen',sub:'Klinik und Polizei holen sich nur Bargeld, das Konto ist sicher'},{id:'out',label:'Abheben',sub:atm?'Automat, bis 2.000 $ je Vorgang':'Am Schalter ohne Limit'}];if(!atm)rows.push({id:'oma',label:'Überweisung an Oma',sub:`Bisher ${money(d.flags.omaSum||0)}`});
       P.list(rows,i=>{if(!i)return;mode=i.id;const s2=mode==='out'?d.bank:d.cash;const amt=()=>{let q=Math.floor(s2*pct/100);if(mode==='out'&&atm)q=Math.min(2000,q);if(mode==='oma')q=Math.min(1e5,q);return q};const w=document.createElement('div');const upd=()=>P.actions({label:{in:'Einzahlen',out:'Abheben',oma:'Überweisen'}[mode]+' · '+money(amt()),pri:true,dis:amt()<1,fn:()=>{const q=amt();if(mode==='in'){d.cash-=q;d.bank+=q}else if(mode==='out'){d.bank-=q;d.cash+=q}else{if(!G.state.spend(q,'Oma'))return;const o=d.flags.omaSum||0,s=d.flags.omaSum=o+q;for(const [m,t] of [[1e3,'Oma: «Kind, woher hast du das? Egal. Iss was.»'],[1e4,'Oma hat jetzt neue Zähne und erzählt es allen.'],[1e5,'Oma verlässt die Gosse nicht. Aber der Aufzug geht wieder.']])if(o<m&&s>=m)safe(()=>G.ui.toast(t,{kind:'good',icon:'heart'}))}
           if(mode!=='oma')G.bus.emit('money',{delta:0,why:''});safe(()=>G.audio.play('cash'));P.money();draw();P.note('Gebucht.','ok')}});

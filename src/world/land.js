@@ -1,9 +1,9 @@
 // Natural ground of everything outside the old city: coast outlines, elevation, river, reservoir. Pure functions, no state, no rendering.
 // Roads, pads and tiles are laid over it in ground.js. Metres, x east, z south.
-import {makeRng} from '../core/util.js';
+import {makeRng,lerp} from '../core/util.js';
 export const SEA=-1.2,DEEP=-8;
 /** the old city: its ground, blocks and random sequence stay exactly as they are */
-export const CORE={x0:-430,x1:830,z0:-740,z1:700};
+export const CORE={x0:-430,x1:830,z0:-740,z1:700},inCore=(x,z)=>x>CORE.x0&&x<CORE.x1&&z>CORE.z0&&z<CORE.z1;
 /** tile grid of the streamed world; the old city covers 5 x 6 whole tiles */
 export const TX=252,TZ=240,OX=-430,OZ=-740,TI0=-9,TI1=10,TJ0=-7,TJ1=11;
 /** edge of the playable world (interiors start at x = 2500) */
@@ -15,7 +15,7 @@ export const vn=(x,z)=>{const i=Math.floor(x),j=Math.floor(z);let u=x-i,v=z-j;u=
 export const fbm=(x,z)=>vn(x,z)*.55+vn(x*2.1+17,z*2.1+5)*.28+vn(x*4.3+41,z*4.3+11)*.17;
 /** smooth step from a (0) to b (1); a may be the larger one */
 export const ss=(a,b,v)=>{v=(v-a)/(b-a);v=v<0?0:v>1?1:v;return v*v*(3-2*v)};
-const lerp=(a,b,t)=>a+(b-a)*t,smin=(a,b,k)=>{const h=Math.max(0,Math.min(1,.5+.5*(b-a)/k));return b+(a-b)*h-k*h*(1-h)};
+const smin=(a,b,k)=>{const h=Math.max(0,Math.min(1,.5+.5*(b-a)/k));return b+(a-b)*h-k*h*(1-h)};
 /** 1 inside the rectangle, fading to 0 over f metres outside */
 const box=(x,z,x0,x1,z0,z1,f)=>1-ss(0,f,Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1)));
 /* ---- coasts: outline, slope of the shore (rise per metre), roughness of the line in metres ---- */

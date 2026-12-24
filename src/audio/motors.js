@@ -1,7 +1,8 @@
 // Vehicle sound. Player: full engine (pulling and overrun layers by rpm), start, gears, limiter, turbo, pops, tyres by ground, wind, brakes, suspension, damage.
 // The nearest other vehicles: engine + tyre noise with Doppler from the mixer. Sirens by type of vehicle. Reads vehicle fields only, never writes.
+import {clamp} from '../core/util.js';
 import {CLASSES,classOf,engineMix} from './engines.js';import {hornOf} from './horns.js';
-const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,NONE={},R=Math.random;
+const NONE={},R=Math.random;
 const START={i3:'petrol',i4s:'petrol',i4:'petrol',i6:'petrol',v6t:'big',f6:'big',v8:'big',v8m:'big',v8b:'big',tdi:'diesel',hd:'hd',single:'bike',twin:'bike',four:'bike',boat:'boat'};
 const SOFT={grass:1,sand:1,dirt:1,gravel:1,mud:1,forest:1,field:1};
 export const NPC_SLOTS=5;
@@ -38,9 +39,9 @@ export function createMotors(G,E){
     for(const s of sir)if(s.v)s.l.set({pos:s.v===cur?null:s.v.pos,vol:s.v===cur?.4:.85})}
   /* ---------- the player's vehicle ---------- */
   function enter(v){for(const s of slots)if(s.v===v)rel(s);drop(M.layers);cur=v;gear=v&&v.gear||1;boost=0;wasOn=false;M.cls=v?classOf(v):null;tScan=0;pops=0;miss=0;stopped=true;quiet();if(v&&CLASSES[M.cls]){M.rpm=0;const n=M.cls;ahead(v);E.want([0,1,2,3].map(i=>`eng_${n}_l${i}`).concat(CLASSES[n].cyl?[`eng_${n}_o0`,`eng_${n}_o1`]:[],[START[n]?'start_'+START[n]:'','engine_off','gearshift','skid','wind','roll_asphalt']))}}
-  function drive(v,dt){const C=CLASSES[M.cls],sp=Math.abs(v.speed||0),c=v.controls||NONE,mod=v.mods||NONE,D=dmgOf(v),loose=v.loose||NONE,e=bad(v),kind=v.M?.kind||G.vehicles?.models?.[v.model]?.kind||'car',on=v.engineOn!==false&&!v.wrecked,thr=on?clamp(Math.max(c.throttle||0,sp<.5&&c.brake>0&&v.speed<0?c.brake:0)):0,P=(n,vol,o)=>E.play(n,{pos:v.pos,vol,...o}),pos=v.pos,wheels=kind==='car'||kind==='bike',air=v.grounded===false||v.wheelsOnGround===0;
+  function drive(v,dt){const C=CLASSES[M.cls],sp=Math.abs(v.speed||0),c=v.controls||NONE,mod=v.mods||NONE,D=dmgOf(v),loose=v.loose||NONE,e=bad(v),kind=v.M?.kind||G.vehicles?.models?.[v.model]?.kind||'car',on=v.engineOn!==false&&!v.wrecked,thr=on?clamp(Math.max(c.throttle||0,sp<.5&&c.brake>0&&v.speed<0?c.brake:0)):0,P=(n,vol,o)=>E.play(n,{pos:v.pos,vol,...o}),wheels=kind==='car'||kind==='bike',air=v.grounded===false||v.wheelsOnGround===0;
     if(on&&!wasOn&&C&&sp<2&&START[M.cls]){if(e>.55)P('start_fail',.9);P('start_'+START[M.cls],.9,{delay:e>.55?.9:0,wait:.6});M.rpm=0}if(!on&&wasOn&&C)P('engine_off',.8);wasOn=on;
-    M.load+=(thr-M.load)*Math.min(1,dt*9);const wet=(G.sky?.wet||0)>.4;
+    M.load+=(thr-M.load)*Math.min(1,dt*9);
     if(C){const top=(G.vehicles?.models?.[v.model]?.kmh||170)/3.6;let n;
       if(typeof v.rpm==='number'&&v.rpm<=1.6)n=v.rpm;else{const N=C.gears,gt=g=>top*Math.pow(g/N,.82);let g=clamp(gear,1,N)|0;if(sp>gt(g)*(.72+.24*thr)&&g<N)g++;else if(g>1&&sp<gt(g-1)*(.5+.16*thr))g--;if(g!==gear){gear=g;shift=.16}n=.13+.85*sp/gt(g)+(sp<2?thr*.4:0)}
       const petrol=!C.diesel&&C.cyl,hot=(C.pops||0)+.35*(mod.engine|0)+(mod.exhaust?.4:0),charged=mod.turbo||C.turbo,g=v.gear;

@@ -116,7 +116,7 @@ function lobby(c,o){const W=Math.min(c.W,14),D=Math.min(c.D,12),g='#c9a24e';
   c.rug(0,D/2-.6,2.4,D-3,o.acc,{border:g});for(const q of [-1,1])for(const z of [2.6,D-2.6])c.column(q*(W/2-1.1),z,0,{r:.26,h:4.4,color:'#efe6d6',mat:'marble'});for(const z of [D*.3,D*.68])c.light(0,null,z,'#ffd9a0',8,{fixture:'chandelier',size:1.25,int:1});
   for(const q of [-1,1]){c.box(q*(W/2-.12),3.3,D/2,.05,.12,D-1,g,{gloss:.9,...S});for(const z of [D*.2,D*.5,D*.8]){c.box(q*(W/2-.17),2.05,z,.1,.4,.16,'#ffe2a8',{emis:1,...S});c.light(q*(W/2-.5),2.3,z,'#ffcf8a',3,{int:.45,fixture:'none'})}}
   c.sign(o.title,0,3.55,D-.12,PI,{w:Math.min(4.5,W-4),h:.6,color:g,bg:'none',emis:.5,font:'700'});return{W,D}}
-function lux(c0){const r=c0.rng;c0.floors([{id:0,label:'Lobby'},{id:1,label:'Wohnung '+(10+c0.b.seed%30)+'A'}]);if(!c0.floor){const s=c0.rng.pick(STY.lux),{W,D}=lobby(c0,{acc:'#5a2a2a',title:c0.b.name||'THE WESTMARK'}),c=c0;
+function lux(c0){const r=c0.rng;c0.floors([{id:0,label:'Lobby'},{id:1,label:'Wohnung '+(10+c0.b.seed%30)+'A'}]);if(!c0.floor){c0.rng.pick(STY.lux);const{W,D}=lobby(c0,{acc:'#5a2a2a',title:c0.b.name||'THE WESTMARK'}),c=c0;
     c.elevator(-1.5,D-.22,PI);c.elevator(1.5,D-.22,PI);const X=W/2-2.1;c.at(-X,D*.46,H,()=>{c.box(0,0,0,2.6,1.05,.7,'#5a3a24',{mat:'woodpanel',gloss:.5,collide:true});c.box(0,1.05,0,2.75,.06,.82,'#e8e0d0',{mat:'marble',...S});P.tableLamp(c,-1,1.11,0,{});c.box(.5,1.11,.1,.36,.02,.26,'#7a2a2a',S);c.box(0,1.11,-.15,.2,.08,.16,'#d8b04e',{gloss:.9,...S})});
     worker(c,'waiter',-X-.75,D*.46,H,{name:'Portier',anim:'idle_cross',say:['Guten Tag. Aufzug geradeaus.','Post für 14B ist auch wieder da.','Der Park ist heute wunderschön.','Lieferungen bitte über den Hof.']});
     c.at(X,D*.46,-H,()=>{c.prop('sofa2',0,0,0,{tint:'#7a2f2a'});c.prop('coffeetable2',0,1.25,0,{});c.prop('vase',0,1.25,0,{y:.45,...NC})});P.bust(c,-W/2+.7,.9+.2,.6);for(const q of [-1,1])c.prop('plant6',q*(W/2-.7),D-.7,0,{scale:1.2});for(let i=0;i<20;i++)c.box(W/2-.16,1.62+(i>>2)*.2,D-1.9-(i&3)*.24,.05,.17,.21,'#b08d3e',{gloss:.9,...S});loot(c,'Briefkasten aufhebeln',W/2-.8,D-2.2,{min:15,max:140,secs:3,texts:['Bargeld in einem Glückwunschbrief','ein Scheckheft','Geschenkkarte']});for(const q of [[0,1.5],[1,D-2],[-1,D-2]])c.point('spawn[]',...q);return}
@@ -179,7 +179,7 @@ async function helipad(c){const G=c.G,b=c.b;if(G.police?.stars>=5){G.ui.toast('Z
 
 /* ---- hotel: lobby + room ---- */
 const SUITE=[{w:'#6a7f86',a:'#c08a34',n:'Hafenzimmer'},{w:'#8a4a3a',a:'#d8b25a',n:'Rotes Zimmer'},{w:'#d2c29c',a:'#2f5676',n:'Parkzimmer'}];
-function hotel(c){P.ticker(c);const G=c.G,rm=100+c.b.seed%80;c.floors([{id:0,label:'Lobby'},{id:1,label:'Zimmer '+rm},{id:2,label:'Suite '+(rm+700)}]);
+function hotel(c){P.ticker(c);const rm=100+c.b.seed%80;c.floors([{id:0,label:'Lobby'},{id:1,label:'Zimmer '+rm},{id:2,label:'Suite '+(rm+700)}]);
   if(!c.floor){const {W,D}=lobby(c,{acc:c.rng.pick(['#5a2a2a','#2a4a5a','#3a4f34']),title:(c.b.name||'HOTEL MERIDIAN').toUpperCase()});const X=W/2;
     c.at(0,D-1.9,PI,()=>{c.counter(0,.6,0,{w:3.6,color:'#4b2f1f',top:'#e8e0d0',mat:'woodpanel'});P.tableLamp(c,-1.5,1.05,.6,{});c.register(1.2,.6,0,{})});for(let i=0;i<24;i++){c.box(-1.4+(i%8)*.4,1.5+(i>>3)*.36,D-.14,.34,.3,.06,'#5a3a24',{mat:'woodpanel',...S});if((i*5)%3)c.box(-1.4+(i%8)*.4,1.58+(i>>3)*.36,D-.19,.04,.12,.02,'#d8b04e',{gloss:.9,...S})}c.clock(-2.4,2.6,D-.12,PI);c.clock(2.4,2.6,D-.12,PI);
     c.clerk(0,D-1.15,PI,{role:'clerk',name:'Rezeption'});c.point('desk',0,D-3.4,0);

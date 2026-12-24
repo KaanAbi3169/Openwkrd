@@ -1,6 +1,6 @@
 // Suspension bridges from city.bridges: arched deck, sidewalks, railings (collision), towers (0 masonry, 1 steel), main cables, hangers.
 import {CURB,SIDEWALK as SW} from './city.js';
-import {Builder,L,K} from './terrain-geo.js';
+import {L,K} from './terrain-geo.js';
 const STONE={A:L.slabs,kind:K.kerb,tint:[.95,.84,.68],wear:.2},TRIM={A:L.concrete,kind:K.kerb,tint:[1.08,.99,.84]};
 /** ctx {B, strip, steps, slab, col}. Returns {bulbs:[x,y,z...], cable(b,x)->y} */
 export function buildBridges(C,{B,strip,steps,col}){const bulbs=[];

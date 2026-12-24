@@ -2,7 +2,7 @@
 // Self-contained factory (see forge.js): no outside references.
 export function hornKit(def){
   /** electromagnetic disc / trumpet horns: the armature hits the core once per cycle -> hard pulse, then the tone disc or snail rings around 2-3.5 kHz */
-  function* electric(D,R,tones,{disc=1,ring=[2350,3150],rq=2.6,body=700,rough=.02,att=.035,buzz=0,hp=260,low=.35}={}){const {SR,TAU,filt,eq}=D,A=.16,L=1,n=Math.round((A+L)*SR),out=new Float32Array(n);
+  function* electric(D,R,tones,{disc=1,ring=[2350,3150],rq=2.6,body=700,rough=.02,att=.035,buzz=0,hp=260,low=.35}={}){const {SR,TAU,filt}=D,A=.16,L=1,n=Math.round((A+L)*SR),out=new Float32Array(n);
     for(let q=0;q<tones.length;q++){const [f0,g]=tones[q];const f=Math.round(f0),b=new Float32Array(n),ph=R();let p=ph,flut=Math.round(R.r(5,9)),fl2=Math.round(R.r(13,23));const fa=R.r(0,6);
       for(let i=0;i<n;i++){const t=i/SR,on=Math.min(1,t/(att*(1+q*.4)));const settle=1-.09*Math.exp(-t/(att*.7));p+=f*settle/SR;const u=p-Math.floor(p);
         // asymmetrical flux wave, clamped by the core: flat top + sharp return stroke
@@ -51,7 +51,6 @@ export function hornKit(def){
   H('monster',(D,R)=>air(D,R,[[185,.7],[220,.85],[247,1],[294,1],[370,1]],{att:.1,bright:1.6,hiss:.12,growl:.3,bell:950,duty:.24}),-9,{air:1,ref:16});
   H('boat',(D,R)=>air(D,R,[[233,1],[294,.7]],{att:.09,bright:.8,hiss:.07,growl:.2,bell:640,rough:.03}),-10,{air:1,ref:16});
   /* ---------- sirens. German two-tone from an electronic horn speaker: a' 435 Hz / d'' 580 Hz ---------- */
-  const speaker=(D,b,lo=420,hi=5200)=>{D.filt(b,'hp',lo,.8);D.filt(b,'lp',hi,.7);D.eq(b,'pk',1700,6,1);D.eq(b,'pk',3100,4,1.6);return b};
   const tone=(D,b,f,amp)=>{const {SR,TAU}=D;let p=0;for(let i=0;i<b.length;i++){const t=i/SR;p+=f(t)/SR;const u=p-Math.floor(p);b[i]+=(Math.tanh(4*(Math.sin(TAU*u)+.18))+.3*Math.sin(TAU*3*u))*amp(t)}return b};
   function* hiLo(D,f1,f2,half){const b=D.buf(half*2),r=.012,A=t=>{const u=t%half;return Math.min(1,u/r,(half-u)/r)};tone(D,b,t=>t<half?f1:f2,A);yield;const e=D.wrapFilt(b,'hp',380,.8),g=D.wrapFilt(e,'lp',5200,.7);yield;const x=D.wrapFilt(g,'bp',1750,1.1),y=D.wrapFilt(g,'bp',3000,1.6);for(let i=0;i<g.length;i++)g[i]=g[i]*.7+x[i]*.8+y[i]*.55;return D.sat(D.norm(g,1),1.3)}
   function* sweep(D,f0,f1,T,shape){const N=Math.round(T*D.SR),b=new Float32Array(N);let s=0;for(let i=0;i<N;i++)s+=shape(i/N);const mean=f0+(f1-f0)*s/N,k=Math.round(mean*T)/(mean*T);tone(D,b,t=>(f0+(f1-f0)*shape(t/T))*k,()=>1);yield;const g=D.wrapFilt(D.wrapFilt(b,'hp',420,.8),'lp',5500,.7);yield;const x=D.wrapFilt(g,'bp',1500,1),y=D.wrapFilt(g,'bp',2900,1.5);for(let i=0;i<g.length;i++)g[i]=g[i]*.7+x[i]*.9+y[i]*.5;return D.sat(D.norm(g,1),1.4)}

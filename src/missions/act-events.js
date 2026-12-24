@@ -1,5 +1,6 @@
 // Random street events: mugging, getaway car, breakdown, rich drunk. One at a time, never during jobs.
-export default function(G,A,K){const pick=a=>a[Math.random()*a.length|0];let e=null,next=50,last='';const P=()=>G.player;
+import {pick} from '../core/util.js';
+export default function(G,A,K){let e=null,next=50,last='';const P=()=>G.player;
  const near=(a,b)=>{for(let k=0;k<12;k++){const s=G.city.sidewalkNear(P().pos.x,P().pos.z,a,b);if(s&&(k>8||!K.safe(()=>G.collision.clear(P().pos,{x:s.x,y:K.ground(s.x,s.z),z:s.z}),false)))return s}return null};
  const open=(type,x,z,label)=>{const S=K.scope();e={type,S,t:0,x,z,st:0,life:75};e.mk=S.marker({x,z,color:'#7ad0ff',label,blip:'info',world:false});return e};
  const end=(msg,kind,pay,rep)=>{const q=e;if(!q)return;e=null;next=G.time+80+Math.random()*70;if(pay)G.state.earn(pay,'Straße');if(rep)G.state.d.rep=Math.max(0,G.state.d.rep+rep);if(msg)K.toast(msg,kind||'info');q.S.dispose();if(pay)K.stat('events');G.bus.emit('streetEvent',{type:q.type,ok:!!pay})};

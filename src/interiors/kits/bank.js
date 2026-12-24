@@ -2,7 +2,7 @@
 // manager's office, security room, staff corridor, laser corridor, animated round vault door, vault with deposit boxes, cash and gold.
 // Anchors: counter register teller[] vaultDoor vault safe drill[] securityPanel exit backExit spawn[] guard[] manager loot[] depositBox[] camera[] laser[] atm hostage[]
 // Doors:   'staff' 'security' 'back' 'vault' (G.interiors.door('vault').open())
-import {clamp} from '../../core/util.js';
+
 const PI=Math.PI,L=-PI/2,R=PI/2;
 const TIER={
  1:{w:12,ld:9,h:3.5,floor:'bigtile',fc:'#cfc6b4',wall:'plaster',wc:'#e9e1cf',wa:{h:1.1,color:'#7a5236'},ac:'#b8322a',frame:'#8f2820',top:'#d9d4c8',body:'#7a5236',mat:'woodpanel',n:3,vw:5.4,vd:4.6,gold:0,cash:3,guards:1,title:'KIEZKASSE ALTSTADT'},

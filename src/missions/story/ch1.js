@@ -5,11 +5,11 @@ export const CH1=[
  desc:'Kein Dach, kein Job, vierzig Dollar. Immerhin: Oma hat Kaffee.',
  phases:[
  {id:'intro',async run(m){const G=m.G,p=G.player;m.hour(5.7);G.sky?.setWeather?.('clear',1);m.quiet();
-   const H=home(m),b=m.bld(H.door.x+78,H.door.z+70,q=>q.district==='gosse'&&!q.poi&&q.kind.startsWith('apartment')&&m.G.city.path(H.door.x,H.door.z,q.door.x,q.door.z).length>2)||m.bld(H.x+80,H.z+62,q=>!q.poi),d=m.door(b,2.6),sx=Math.sin(b.door.yaw),cz=Math.cos(b.door.yaw);const at=(f,s,h)=>({...m.door(b,f,s),h});
+   const H=home(m),b=m.bld(H.door.x+78,H.door.z+70,q=>q.district==='gosse'&&!q.poi&&q.kind.startsWith('apartment')&&m.G.city.path(H.door.x,H.door.z,q.door.x,q.door.z).length>2)||m.bld(H.x+80,H.z+62,q=>!q.poi),d=m.door(b,2.6);const at=(f,s,h)=>({...m.door(b,f,s),h});
    p.teleport(d.x,d.z,b.door.yaw);await m.fade(true,.01);
    const t1=m.npc('thug',{...m.door(b,.9,.9),yaw:b.door.yaw}),t2=m.npc('thug2',{...m.door(b,.9,-1),yaw:b.door.yaw},{role:'gang'});t1._cast='thug';
    const ry=b.door.yaw+Math.PI/2,mid=m.door(b,8,0),A=(k)=>m.lane(mid.x+Math.sin(ry)*k,mid.z+Math.cos(ry)*k,ry);const lane=A(-34),end=A(-2);const limo=m.crewCar('limo',lane,{friend:true,crew:1,speed:11,paint:'#0d0d10',endR:5});limo.d.pts=[lane,end];limo.d.i=1;limo.d.stop=true;
-   const tw=m.poi('penthouse');const box=m.prop('street','boxes',{...m.door(b,1.9,3.6),yaw:.5});let tv=null;
+   const tw=m.poi('penthouse');const box=m.prop('street','boxes',{...m.door(b,1.9,3.6),yaw:.5});
    await m.talk([
     {cam:[{...at(9,0,0),y:62},{...tw.door,y:tw.h*.55},{fov:38}]},{do:()=>m.fade(false,1.4)},{cam:[{...at(9,-6,0),y:44},{...tw.door,y:tw.h*.5},{fov:34,dur:6,ease:'inout'}]},
     ['radio','Fünf Uhr vierzig in Port Varro. Achtzehn Grad, leichte Brise, und in der Gosse riecht es wieder nach Zukunft. Oder nach Kanal.'],{cam:[at(9.4,-44,21),at(5,0,2),{fov:40}]},{cam:[at(9.4,-26,8),at(3,0,1.5),{fov:38,dur:6,ease:'inout'}]},
@@ -17,7 +17,7 @@ export const CH1=[
     {do:()=>{p.knockDown?.(2.2);m.sfx('punch',{pos:p.pos});m.sfx('door_open');G.fx.dust?.(m.p3(p.pos,.2))}},{cam:[at(6.5,2.6,.6),at(1.4,0,1.1),{fov:44}]},{wait:.9},
     ['thug','Und Tschüss! Miete ist wie Atmen, Brandt: Einmal aussetzen fällt noch keinem auf. Dreimal schon.'],
     {cam:[at(3.2,-2.6,1.5),at(3.6,1.3,.5),{fov:42}]},
-    {do:()=>{tv=m.prop('furniture','trashcan',{...m.door(b,4.3,.4),yaw:1});m.sfx('crash_s',{pos:p.pos});G.fx.dust?.(m.p3(m.door(b,4.3,.4),.2))}},
+    {do:()=>{m.prop('furniture','trashcan',{...m.door(b,4.3,.4),yaw:1});m.sfx('crash_s',{pos:p.pos});G.fx.dust?.(m.p3(m.door(b,4.3,.4),.2))}},
     ['mika','Der Toaster war noch ganz!'],['thug','War.'],
     {do:()=>{limo.d.stop=false}},{cam:[at(4.6,6.5,1.1),at(8.5,-9,1),{fov:46}]},{wait:2.6},{do:()=>m.until(()=>m.skip||limo.d.done||Math.abs(limo.v.speed)<.5||m.t>60)},
     {cam:[at(2.6,2.2,1.7),at(8,-.5,1),{fov:38}]},
@@ -64,12 +64,12 @@ export const CH1=[
  phases:[
  {id:'auftrag',async run(m){const k=m.npc('kralle',m.home('kralle'));await m.talk([['kralle','Kannst du Burger ausfahren?'],['mika','Ich dachte, ich bin jetzt kriminell.'],['kralle','Bist du. Fettes Brötchen, zwei Straßen weiter. Drei Tüten. In der dritten liegt etwas für einen Freund. Nicht reinschauen.'],['mika','Was, wenn ich reinschaue?'],['kralle','Dann weißt du, dass es keine Zwiebeln sind.']],{with:k})}},
  {id:'laden',async run(m){const b=m.poi('burger');await m.enter(b,'Hol die Bestellung bei Fettes Brötchen.');const c=m.point('counter')||m.point('register')||m.indoor(1)[0];await m.use(c,'Tüten nehmen',{text:'Nimm die drei Tüten vom Tresen.',r:2.6});m.chat(['mika','Riecht nach Fett und Vorstrafe.']);await m.leave('Der Roller steht draußen.')}},
- {id:'tour',async run(m){const G=m.G,b=m.poi('burger'),v=m.car('moped','bike1',()=>m.kerb(b.door.x,b.door.z),{paint:'#ffb21a'});m.protect(v,'Der Lieferroller ist Schrott');await m.getIn(v,'Steig auf den Lieferroller.');
+ {id:'tour',async run(m){const b=m.poi('burger'),v=m.car('moped','bike1',()=>m.kerb(b.door.x,b.door.z),{paint:'#ffb21a'});m.protect(v,'Der Lieferroller ist Schrott');await m.getIn(v,'Steig auf den Lieferroller.');
    const D=[[110,-10],[150,-120],[-90,-150]].map(([x,z])=>m.bld(b.x+x,b.z+z,q=>q.district==='gosse'&&!q.poi));m.timer(m.par(D.map(q=>q.door),8,45),'Warm bis');
    const T=['Endlich! Ist das … noch warm? Wer sind Sie und was haben Sie mit dem alten Fahrer gemacht?','Ich hatte ohne Gurke bestellt. Aber ich bewundere Ihren Fahrstil.'];
    for(let i=0;i<2;i++){const q=m.door(D[i],1.2);const c=m.npc('guest'+i,{...q,yaw:D[i].door.yaw});c._cast='guest';await m.goto(m.road(D[i].door.x,D[i].door.z),{v,r:7,stop:true,text:'Lieferung '+(i+1)+' von 3.',label:'Kundschaft'});m.chat(['guest',T[i]]);m.sfx('cash');m.addTime(25)}
    await m.goto(m.road(D[2].door.x,D[2].door.z),{v,r:7,stop:true,text:'Die dritte Tüte.',label:'„Freund“'});m.timer(null)}},
- {id:'kontrolle',async run(m){const G=m.G;const v=m.car('moped','bike1',()=>m.kerb(m.G.player.pos.x,m.G.player.pos.z),{paint:'#ffb21a'});m.chat(['cop','Halt, Polizei! Was ist da in der Tüte?'],['mika','Zwiebeln! Extra viel!'],['kralle','Brandt? Wenn du Sirenen hörst: Das sind keine Komplimente.']);
+ {id:'kontrolle',async run(m){const v=m.car('moped','bike1',()=>m.kerb(m.G.player.pos.x,m.G.player.pos.z),{paint:'#ffb21a'});m.chat(['cop','Halt, Polizei! Was ist da in der Tüte?'],['mika','Zwiebeln! Extra viel!'],['kralle','Brandt? Wenn du Sirenen hörst: Das sind keine Komplimente.']);
    m.toast('Raus aus dem Suchkreis und außer Sicht bleiben, bis die Sterne verschwinden.',{kind:'hint'});await m.loseCops('Häng die Polizei ab.',{stars:1})}},
  {id:'uebergabe',async run(m){const b=m.poi('kiosk'),p=m.door(b,1.8,1.6);await m.goto(p,{r:4,text:'Übergib die Tüte am Späti 24.',label:'Übergabe'});m.G.player.exitVehicle?.();const f=m.npc('debtor',{...p,yaw:b.door.yaw});await m.wait(.8);
    await m.talk([['debtor','Kralles neue Zwiebel, was?'],['mika','Bordstein. Der Burger geht aufs Haus.'],['debtor','Falkenhorst zahlt Leuten viel Geld, die ihm sagen, was Kralle verschickt.'],['mika','Und?'],['debtor','Nichts und. Ich sag nur: In dieser Stadt hat jede Tüte zwei Böden.'],

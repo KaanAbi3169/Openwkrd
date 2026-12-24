@@ -4,6 +4,7 @@ const SLOTS_OF={Body:[8,9,10,11,12],Legs:[13,14,15,16],Feet:[17,18,19],Bag:[20,2
 const MAIN={Body:8,Legs:13,Feet:17,Bag:20,Hat:24,Glasses:26,Chain:28,Mask:29,Watch:30,Gloves:32,Vest:35};
 /** garments whose visible main colour is not the first slot of the part */
 export const MAINOF={m_Legs_adventurer:14,m_Legs_worker:14,m_Feet_casual:18,m_Feet_adventurer:18,m_Feet_worker:18,m_Feet_hoodie:18,m_Feet_farmer:18,f_Feet_adventurer:18,f_Feet_punk:18,f_Feet_soldier:18,f_Legs_soldier:14};
+import {pick} from '../core/util.js';
 import {castRandom} from './people.js';
 const ITEMS=[];
 const add=(sex,part,list)=>{for(const [val,name,tier,price,set,alts,slot] of list){const s=slot??MAINOF[`${sex}_${part}_${val}`]??MAIN[part],color=set[s]||null;const base=`${sex||'x'}_${part}_${val}`;let id=base,n=2;while(ITEMS.some(i=>i.id===id))id=base+n++;ITEMS.push({id,part,val,sex,name,tier,price,slot:s,color,set,colors:color?[color,...(alts||[])]:alts||[]})}};
@@ -145,7 +146,7 @@ export const defaults=()=>DEF;
 const DEF={24:'#22252b',25:'#15171b',26:'#0a0b0e',27:'#1b1b1d',28:'#d9a520',29:'#141518',30:'#1a1a1c',31:'#d8dade',32:'#17181a',34:'#e0b13a',35:'#1d2430',36:'#141a24'};
 
 /* ---- people ---- */
-const R=Math.random,pick=a=>a[R()*a.length|0],ch=p=>R()<p;
+const R=Math.random,ch=p=>R()<p;
 const SKIN=['#f0c8a4','#e6b48c','#d9a077','#c68a5e','#a86f46','#8a5534','#6b3f26','#4e2c1b'];
 const HAIR=['#17110d','#17110d','#2a1a10','#3b2416','#5a3820','#8a5a30','#c49a58','#8d9096'];
 const JEANS=['#2b3a54','#45566e','#1c1e24','#5c6b80','#33302c'],DULL=['#5a564c','#3b3f47','#6a4a3a','#40503e','#7a7468','#2a3346','#6e2a28'],

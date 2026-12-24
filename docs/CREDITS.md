@@ -49,7 +49,7 @@
 - "bateau RIVA boat" by **maxipub** (sketchfab.com/3d-models/91f0f11ba42b4000abf788d54d73b9b1), CC BY 4.0, modified (own colours, lettering, flag and maker's marks removed, simplified, cockpit lining added)
 - Facades and shop signs (assets/facade*.webp, tools/facades.mjs): photo textures from Poly Haven (CC0); lettering rasterised from Fontsource web fonts (SIL Open Font License).
 - Scanned street props (assets/scan*.webp, scan.glb, tools/build-street.mjs): **Poly Haven**, CC0 1.0: barrel_03, cardboard_box_01, concrete_road_barrier, fire_hydrant, metal_trash_can, korean_public_payphone_01, old_tyre, utility_box_01, planter_box_01, trashbag, street_lamp_01, modular_street_seating, plastic_crate_01
-- Trees (assets/trees.*, tools/build-trees.mjs): **Poly Haven**, CC0 1.0: tree_small_02, island_tree_01
+- Trees (assets/trees.*, tools/build-trees.mjs): **Poly Haven**, CC0 1.0: tree_small_02, island_tree_01, fir_sapling_medium, grass_medium_01
 - Workshop props (assets/shop.*, tools/build-shop.mjs): **Poly Haven**, CC0 1.0: metal_tool_chest, tool_cart, steel_frame_shelves_01, metal_toolbox, bench_vice_01, metal_jerrycan_green, oil_tin, spray_paint_bottles_02, korean_fire_extinguisher_01, metal_stool_01, portable_welding_cart, old_drill_press, hand_truck, Barrel_01, old_tyre, combination_wrench, adjustable_wrench, cross_pein_hammer, pipe_wrench
 - "Low Poly Palms Pack" by **Rusoski** (sketchfab.com/3d-models/low-poly-palms-pack-bf1cadd21a704739bc19d535ae741728), CC BY 4.0, modified
 - Street and yard props (street and props packs): **Quaternius**, CC0 1.0, recoloured

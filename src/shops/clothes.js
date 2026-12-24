@@ -1,7 +1,8 @@
 // Clothing store (3 tiers), wardrobe with outfit slots, barber. Live try-on on the real player model; nothing is kept unless paid for.
+import {guarded} from '../core/util.js';
 import * as E from './economy.js';
 import {openPanel} from './panel.js';
-import {money} from '../core/util.js';
+
 /* Item: {id,part,val,sex?,name,tier,price,main:slot,color,colors?,cat}. Own list is only used while characters.ITEMS is empty. */
 const SLOT={Head:1,Body:8,Legs:13,Feet:17,Hat:24,Glasses:26,Mask:29,Chain:28,Watch:30,Gloves:32,Vest:35,Bag:20};
 const CAT={Body:'top',Legs:'legs',Feet:'shoes',Hat:'head',Glasses:'acc',Mask:'acc',Chain:'acc',Watch:'acc',Gloves:'acc',Bag:'acc',Vest:'acc'};
@@ -24,7 +25,7 @@ const FALLBACK=[
 const HAIRCOL=['#1a120c','#3b2416','#6b4226','#a5673f','#d9b46a','#efe3c0','#8d9096','#f2efe8','#b3161d','#d8488f','#1f6fd6','#2f7d3b'];
 const HEADNAME={casual:'Kurz',suit:'Scheitel',hoodie:'Sportlich',beach:'Strandmatte',punk:'Irokese',adventurer:'Wild',farmer:'Strohkopf',worker:'Feierabend',dress:'Offen',soldier:'Zopf'};
 export function createClothes(G,H){
-  const D=()=>E.ensure(G.state.d),safe=(f,v)=>{try{const r=f();return r===undefined?v:r}catch(e){console.warn('[clothes]',e);return v}};
+  const D=()=>E.ensure(G.state.d),safe=guarded('clothes');
   const C=()=>G.characters,parts=()=>G.assets.meta.chars.parts,sex=()=>D().look.sex==='f'?'f':'m';
   let cache=null,from=null,crime=0;
   /** Catalogue: the characters module owns the real one; normalise whatever fields it uses. */
@@ -73,7 +74,6 @@ export function createClothes(G,H){
     const bare=l=>{const q={...l,colors:{...l.colors}};delete q.Hat;delete q.Mask;return q};
     const tab=(c,s)=>{const d=D();P.ext();show(bare(d.look));H.stage.focus('head');
       if(c==='cut'){P.list(cuts().map(h=>({id:h,label:HEADNAME[h]||h,price:h===d.look.Head?null:35,tag:h===d.look.Head?'trägst du':''})),r=>{if(!r)return;show({...bare(d.look),Head:r.id});const same=r.id===d.look.Head;P.actions({label:same?'Passt schon':'Schneiden',price:same?0:35,pri:true,dis:same,fn:()=>{if(!P.pay(35,'Friseur'))return;commit({...d.look,Head:r.id});snip();tab(c,r.id);P.note('Frisch.','ok')}})},s||d.look.Head);return}
-      const slot=c==='col'?1:'Beard';
       if(c==='col'){let col=cur({main:1,part:'Head'},d.look);const was=col;P.text('Zieh dir eine Farbe. Augenbrauen gehen mit.');P.ext(P.colors(col,v=>{col=v;show(tint(bare(d.look),v));act()},HAIRCOL));const act=()=>P.actions({label:'Färben',price:col===was?0:25,pri:true,dis:col===was,fn:()=>{if(!P.pay(25,'Friseur'))return;commit(tint(d.look,col));snip();tab(c);P.note('Einwirken, auswaschen, fertig.','ok')}});act();return}
       const B=[['none','Glatt rasiert',12],['stubble','Dreitagebart',15],['goatee','Kinnbart',25],['full','Vollbart',30]],now=d.look.Beard||'none';if(sex()==='f'){P.text('Hier gibt es für dich nichts zu rasieren.');P.actions();return}
       P.list(B.map(q=>({id:q[0],label:q[1],price:q[0]===now?null:q[2],tag:q[0]===now?'trägst du':''})),r=>{if(!r)return;const l=v=>({...v,Beard:r.id==='none'?undefined:r.id});show(l(bare(d.look)));const q=B.find(z=>z[0]===r.id);P.actions({label:r.id===now?'Passt schon':'Rasieren',price:r.id===now?0:q[2],pri:true,dis:r.id===now,fn:()=>{if(!P.pay(q[2],'Friseur'))return;commit(l(d.look));snip();tab(c,r.id)}})},s||now)};

@@ -1,13 +1,14 @@
 // Driving jobs: taxi shift, food delivery, parcel tour, ambulance.
+import {pick} from '../core/util.js';
 export default function(G,A,K){
- const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],P=()=>G.player;
+ const P=()=>G.player;
  const limit=len=>Math.round(20+len/9.5);                       // seconds for a road distance at relaxed city pace
  const need=(J,models,dt)=>{const v=P().vehicle,ok=v&&(!models||models.includes(v.model));if(ok){if(J.out){J.out=0;K.objective(J.txt)}return true}J.out=(J.out||0)+dt;if(J.out>.5&&!J.said){J.said=1;K.objective('Steig wieder ein, sonst ist die Schicht vorbei.')}if(J.out>25)J.finish?J.finish():J.end(false,{sub:'Schicht abgebrochen'});return false};
  const ride=(S,model,o={})=>{const p=P();if(p.vehicle&&(p.vehicle.model===model||o.any))return p.vehicle;const k=K.kerb(p.pos.x,p.pos.z),s=K.freeSpot(k.x,k.z,2.6,20);const v=S.vehicle(model,s.x,s.z,k.yaw,{owner:'player',role:'job',...o.v});if(v){v.locked=false;K.safe(()=>p.enterVehicle(v,0,{instant:true}))}return v};
 
  /* ---------------- taxi */
  const TALK=['Zum Club. Und keine Fragen zur Perücke.','Fahren Sie, als wäre meine Frau hinter uns. Ist sie nämlich.','Ich hab’s eilig, aber mein Magen nicht.','Früher war hier alles Wasser. Bald wieder.','Wenn Sie hupen, zahl ich extra.','Kurz halten? Nein, bloß nicht. Weiter!','Riecht das hier nach Pommes oder nach Verzweiflung?','Mein Chef glaubt, ich sei krank. Bin ich auch. Von ihm.'];
- function taxi(){const J=A.begin('taxi','Taxischicht');if(!J)return false;const v=ride(J.S,'taxi');let n=0,sum=0,ps=null,stage='',dst=null,hp=0,walk=0;J.stats=()=>({n,sum,stage,dst,ps});
+ function taxi(){const J=A.begin('taxi','Taxischicht');if(!J)return false;ride(J.S,'taxi');let n=0,sum=0,ps=null,stage='',dst=null,hp=0,walk=0;J.stats=()=>({n,sum,stage,dst,ps});
   const next=()=>{stage='pick';const p=P().pos;let s=null;for(let k=0;k<8&&!s;k++)s=G.city.sidewalkNear(p.x,p.z,70,240);s=s||G.city.sidewalkNear(p.x,p.z,40,400)||{x:p.x+20,z:p.z};const q=K.kerb(s.x,s.z);ps=J.S.actor({kind:'ped',role:'civ',x:s.x,z:s.z,yaw:Math.atan2(q.x-s.x,q.z-s.z)});if(ps){ps.brain=K.statue();ps.job=true;K.safe(()=>ps.play('Wave',{loop:true}))}J.txt='Hol den Fahrgast ab.';J.goal(q.x,q.z,J.txt,{label:'Fahrgast',blip:'person',r:3.5,color:'#f7b500'});J.left=null;K.timer(null)};
   J.finish=()=>{J.end(n>0,{title:'Schichtende',sub:`${n} ${n===1?'Fahrt':'Fahrten'}, ${K.money(sum)} verdient`});};
   J.update=dt=>{if(!need(J,['taxi'],dt))return;const car=P().vehicle;

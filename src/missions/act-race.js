@@ -12,7 +12,7 @@ export default function(G,A,K){const C=G.city,P=()=>G.player;const R={routes:[],
   const n=Math.max(4,Math.round(L.len/(o.gap||120))),cps=[];for(let i=1;i<=n;i++){const s=i===n?(o.loop?0:L.len):L.len*i/n;let k=0;while(k<L.length-1&&L[k].s<s)k++;cps.push({x:L[k].x,z:L[k].z,s:i===n?L.len:L[k].s})}
   R.routes.push({id,name,desc,L,laps,total,cps,prize:o.prize,unlock:o.unlock||0,par:[t0*1.32,t0*1.55,t0*1.9],cls:o.cls||0})};
  // anchors
- const park=C.blocks.find(b=>b.open==='park'),sq=C.blocks.find(b=>b.open==='square'),I=ISLAND,E=EAST,mx=(I.x0+I.x1)/2,ex=(E.x0+E.x1)/2,b0=BRIDGES[0],b1=BRIDGES[1];
+ const park=C.blocks.find(b=>b.open==='park'),sq=C.blocks.find(b=>b.open==='square'),I=ISLAND,E=EAST,mx=(I.x0+I.x1)/2,b0=BRIDGES[0],b1=BRIDGES[1];
  const w=q=>[I.x0+(I.x1-I.x0)*q[0],I.z0+(I.z1-I.z0)*q[1]],e=q=>[E.x0+(E.x1-E.x0)*q[0],E.z0+(E.z1-E.z0)*q[1]];
  if(park)add('park','Parkrunde','Einmal um den Volkspark, zwei Runden',[[park.x0,park.z0],[park.x1,park.z0],[park.x1,park.z1],[park.x0,park.z1]],{loop:true,laps:2,prize:600});
  if(sq)add('neon','Neonkarussell','Enge Kurven rund um den Neonplatz',[[sq.x0-92,sq.z0-62],[sq.x1,sq.z0-62],[sq.x1,sq.z1+62],[sq.x0-92,sq.z1+62]],{loop:true,laps:3,prize:900,unlock:2000});
@@ -37,7 +37,7 @@ export default function(G,A,K){const C=G.city,P=()=>G.player;const R={routes:[],
   if(!car||p.vehicle!==car){J.end(false,{sub:'Kein Fahrzeug'});return false}
   const den=G.traffic?.density;K.safe(()=>{G.traffic.density=.3;G.traffic.clear?.()});const grid=i=>L.loop?-7-i*4.2:4+(AI-i)*4.2;
   const start=poseAt(L,grid(AI),AI%2?1.9:-1.9);const field=[];for(let i=0;i<AI;i++){const [name,m,paint,sk]=RIV[(i+r.cls)%RIV.length],q=poseAt(L,grid(i),i%2?1.9:-1.9);const v=J.S.vehicle(r.cls?m:['hatchback','coupe','muscle'][i%3],q.x,q.z,q.yaw,{paint,role:'racer'});if(!v)continue;const d=J.S.actor({kind:'npc',role:'racer',x:q.x,z:q.z,name});if(d){d.brain=null;d.sitIn(v,0)}const ap=K.autopilot(v,L,{speed:30+r.cls*4,skill:sk*(.9+r.cls*.05),ghost:4});ap.hold=true;ap.lap=0;field.push({name,v,ap,sk,done:0,s0:grid(i),q})}
-  const cur=R.cur=J;const me={i:0,lap:0,cp:0,prog:0};let cd=3.6,shown=4,t=0,rank=AI+1,mk=null,mk2=null,out=0,finished=false;J.race={r,me,field,car,get t(){return t},get rank(){return rank},mode};
+  R.cur=J;const me={i:0,lap:0,cp:0,prog:0};let cd=3.6,shown=4,t=0,rank=AI+1,mk=null,mk2=null,out=0,finished=false;J.race={r,me,field,car,get t(){return t},get rank(){return rank},mode};
   const cpMark=()=>{mk?.remove();mk2?.remove();mk2=null;const last=me.lap===r.laps-1&&me.cp===r.cps.length-1,c=r.cps[me.cp];mk=J.S.marker({x:c.x,z:c.z,r:7,color:last?'#34c759':'#ffb21a',label:last?'Ziel':'Kontrollpunkt',blip:last?'race':'flag'});if(!last){const n=r.cps[(me.cp+1)%r.cps.length];mk2=J.S.marker({x:n.x,z:n.z,r:4,color:'#7d8590',label:'Danach',blip:'dot',world:false})}K.route({x:c.x,z:c.z})};
   K.putVehicle(car,start.x,start.z,start.yaw);cpMark();K.objective(mode==='race'?`${r.name}: Platz 1 holen`:`${r.name}: Gold unter ${fmt(r.par[0])}`);K.banner(r.name,r.laps>1?r.laps+' Runden':'Von Start bis Ziel','race');
   J.onEnd=()=>{K.safe(()=>{if(den!==undefined)G.traffic.density=den});for(const f of field){f.v.autopilot=null;K.stopCar(f.v)}};

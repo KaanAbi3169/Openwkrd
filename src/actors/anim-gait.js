@@ -2,8 +2,9 @@
 // The step cycle comes from the real speed (cadence and contact length measured on people), so starting, stopping, turning on the spot, side steps and
 // recovery steps all use the same machinery. Far away the same path is evaluated without memory (feet follow the body, cheap).
 // A foot is described by its flat frame G (where the ankle would be if the sole lay flat) plus a pitch that rolls over the heel (toe up) or the ball (heel up).
-import {PB,PL,PR,qeuler} from './anim-rig.js';
-const PI=Math.PI,TAU=PI*2,D2R=PI/180,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=t=>{t=clamp(t);return t*t*(3-2*t)},ang=a=>{a=(a+PI)%TAU;return a<0?a+PI:a-PI},frac=x=>x-Math.floor(x);
+import {clamp,ease} from '../core/util.js';
+import {PL,PR,qeuler} from './anim-rig.js';
+const PI=Math.PI,TAU=PI*2,D2R=PI/180,ang=a=>{a=(a+PI)%TAU;return a<0?a+PI:a-PI},frac=x=>x-Math.floor(x);
 const BALL=.13,TIP=.19,HEEL=.07,ANK=.023,CZ=.05;   // sole measured from the ankle: ball, toe tip (1.3 cm higher), heel, sole depth
 const HZ=[[0,.66],[.6,.76],[1.2,.93],[1.75,1.08],[2.6,1.25],[4.3,1.42],[5.6,1.62],[7,1.9],[8.2,2.08]];
 /** step cycles per second (left and right step) at speed v */

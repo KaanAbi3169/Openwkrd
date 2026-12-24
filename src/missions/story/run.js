@@ -43,7 +43,7 @@ export class Run{
   restore(){const G=this.G,s=this.snap;this._reset();this.data=JSON.parse(JSON.stringify(s.data));this.attempts++;const p=G.player;
     if(p.vehicle)p.exitVehicle?.({instant:true});if(G.interiors?.current)G.interiors.exit?.({instant:true});G.police?.clear?.();
     let x=s.x,z=s.z,yaw=s.yaw,y=s.y;if(s.door!==null){const d=G.city.buildings[s.door].door;x=d.x+Math.sin(d.yaw)*1.6;z=d.z+Math.cos(d.yaw)*1.6;yaw=d.yaw;y=d.y}
-    if(!s.veh&&Math.abs(y-G.collision.groundAt(x,z))>6&&x<2000)y=undefined;
+    if(!s.veh&&Math.abs(y-G.collision.groundAt(x,z))>6&&x<2400)y=undefined;
     G.traffic?.clear?.(x,z,14);p.teleport(x,z,yaw,y);p.health=Math.max(p.health||0,p.maxHealth||100);p.stamina!==undefined&&typeof p.stamina==='number'&&(p.stamina=Math.max(p.stamina,1));
     if(s.veh){const h=s.veh;let v=h.ref&&G.vehicles.list.includes(h.ref)&&!h.ref.wrecked?h.ref:null;if(v){place(G,v,h.x,h.z,h.yaw);G.vehicles.repair?.(v)}else{v=this._veh(h.model,{x:h.x,z:h.z,yaw:h.yaw},{paint:h.paint,mods:h.mods,owner:h.owner});if(h.name&&v)this.named[h.name]=v}if(v)p.enterVehicle?.(v,0,{instant:true})}}
   /** Remove everything. keep=true (success): the vehicle the player sits in and living friends stay for a moment and are collected by the host. */
@@ -62,7 +62,7 @@ export class Run{
   /** Lane point near (x,z) facing along the road. dir -1 flips the direction. */
   road(x,z,dir=1,off=0){const C=this.G.city,q=C.nearestEdge(x,z),e=q.edge,from=dir>0?e.a:e.b,t=clamp(dir>0?q.t:e.len-q.t,15,e.len-15);return C.lanePoint(e,from,clamp(t+off,12,e.len-12),0,{})}
   /** Lane point on the nearest road that runs roughly along yaw, facing that way. */
-  lane(x,z,yaw){const C=this.G.city,ax=Math.abs(Math.sin(yaw))>.7071?'x':'z',sg=ax==='x'?Math.sin(yaw)>0:Math.cos(yaw)>0;let b=null,d=1e9,t=0;for(const e of C.edges){if(e.axis!==ax)continue;const A=C.nodes[e.a],B=C.nodes[e.b],u=clamp(((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/(e.len*e.len)),q=Math.hypot(A.x+(B.x-A.x)*u-x,A.z+(B.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}
+  lane(x,z,yaw){const C=this.G.city,ax=Math.abs(Math.sin(yaw))>.7071?'x':'z',sg=ax==='x'?Math.sin(yaw)>0:Math.cos(yaw)>0;let b=null,d=1e9,t=0;for(const e of C.core.edges){if(e.axis!==ax)continue;const A=C.nodes[e.a],B=C.nodes[e.b],u=clamp(((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/(e.len*e.len)),q=Math.hypot(A.x+(B.x-A.x)*u-x,A.z+(B.z-A.z)*u-z);if(q<d){d=q;b=e;t=u*e.len}}
     const A=C.nodes[b.a],B=C.nodes[b.b],fwd=(ax==='x'?B.x>A.x:B.z>A.z)===sg;return C.lanePoint(b,fwd?b.a:b.b,clamp(fwd?t:b.len-t,10,b.len-10),0,{})}
   /** Crossing nearest to a place plus an offset in metres. */
   cross(p,dx=0,dz=0){const n=this.G.city.nearestNode(p.x+dx,p.z+dz);return{x:n.x,z:n.z,id:n.id}}
@@ -75,8 +75,8 @@ export class Run{
   /** Fair time limit for driving via all points (seconds). */
   par(pts,mps=11,slack=25){let d=0,q=this.G.player.pos;for(const p of pts){const r=this.G.city.path(q.x,q.z,p.x,p.z);for(let i=1;i<r.length;i++)d+=flat(r[i-1],r[i]);q=p}return Math.round(d/mps+slack)}
   /** Pavement route of n corners leading away from the player. */
-  flee(p,n=8){const C=this.G.city,o=[];let c=C.nearestNode(p.x,p.z),prev=null;const q0=this.G.player.pos;for(let i=0;i<n;i++){o.push({x:c.x+c.hw+2.2,z:c.z+c.hd+2.2});let b=null,bs=-1e9;for(const ei of c.edges){const e=C.edges[ei],k=C.nodes[C.other(e,c.id)];if(k===prev||e.bridge)continue;const s=flat(k,q0)+((k.id*37+i*53)%60);if(s>bs){bs=s;b=k}}if(!b)break;prev=c;c=b}return o}
-  parking(x,z,n=0){const l=this._pk||(this._pk=[]);const s=this.G.city.parking.map(p=>[Math.hypot(p.x-x,p.z-z),p]).sort((a,b)=>a[0]-b[0]);return s[n]?s[n][1]:this.road(x,z)}
+  flee(p,n=8){const C=this.G.city,o=[];let c=C.nearestNode(p.x,p.z),prev=null;const q0=this.G.player.pos;for(let i=0;i<n;i++){o.push({x:c.x+c.hw+2.2,z:c.z+c.hd+2.2});let b=null,bs=-1e9;for(const ei of c.edges){const e=C.edges[ei],k=C.nodes[C.other(e,c.id)];if(k===prev||e.bridge||e.pts)continue;const s=flat(k,q0)+((k.id*37+i*53)%60);if(s>bs){bs=s;b=k}}if(!b)break;prev=c;c=b}return o}
+  parking(x,z,n=0){const l=this._pk||(this._pk=[]);const s=this.G.city.core.parking.map(p=>[Math.hypot(p.x-x,p.z-z),p]).sort((a,b)=>a[0]-b[0]);return s[n]?s[n][1]:this.road(x,z)}
   /** Parking bay by a place for a car the player picks up: standing in a lane, it would be boxed in by queueing traffic. */
   kerb(x,z,max=45){const own=[...this.ents].filter(e=>e._isVeh);let b=null,d=max;for(const p of this.G.city.parking){const q=Math.hypot(p.x-x,p.z-z);if(q<d&&!own.some(v=>flat(v.pos,p)<8)){d=q;b=p}}return b||this.road(x,z)}
   walkway(x,z,a=10,b=25){return this.G.city.sidewalkNear(x,z,a,b)||{x,z}}
@@ -92,7 +92,7 @@ export class Run{
   /** Camera anchor: metres above the roof of b (absolute y, for cam()). */
   roof3(b,ox,oz,h){const t=this._top(b);return{x:t.x+ox*t.kx,z:t.z+oz*t.kz,y:b.y+b.h+h,h:0}}
   /** Up to n free spots inside the current interior, far ones first. */
-  indoor(n){const c=this.G.interiors?.current,p=this.G.player.pos,L=[];const put=q=>{if(finite(q)&&q.x>2000&&!L.some(o=>flat(o,q)<1.2))L.push({x:q.x,z:q.z,y:q.y??p.y,yaw:q.yaw||0,exact:false})};for(const k in c?.points||{}){if(k==='exit')continue;const q=c.points[k];Array.isArray(q)?q.forEach(put):put(q)}
+  indoor(n){const c=this.G.interiors?.current,p=this.G.player.pos,L=[];const put=q=>{if(finite(q)&&q.x>2400&&!L.some(o=>flat(o,q)<1.2))L.push({x:q.x,z:q.z,y:q.y??p.y,yaw:q.yaw||0,exact:false})};for(const k in c?.points||{}){if(k==='exit')continue;const q=c.points[k];Array.isArray(q)?q.forEach(put):put(q)}
     {const F=flood(this.G,p);for(let i=L.length;i--;){const c=F.near(L[i],1.4);if(c){L[i].x=c.x;L[i].z=c.z}else L.splice(i,1)}} // never put anybody into a room without a way in
     L.sort((a,b)=>flat(b,p)-flat(a,p));const o=L.filter(q=>flat(q,p)>3.5).slice(0,n);for(let i=0;o.length<n&&i<40;i++){const a=i*2.4,r=3.5+(i%4),q={x:p.x+Math.sin(a)*r,y:p.y+.1,z:p.z+Math.cos(a)*r};if(this.G.collision.clear(p,q))o.push({x:q.x,z:q.z,y:p.y,yaw:a+Math.PI})}return o}
   /** No police interest (remote places, bribed precinct) for the rest of the phase. */
@@ -182,7 +182,7 @@ export class Run{
     const end=this._step({type:'goto',p,r,v:o.v,car:o.car,foot:o.foot,stop:o.stop});const pl=G.player;
     if(o.v)this._board(o.v);
     await this.until(()=>{const v=pl.vehicle;if(o.v&&v!==o.v){back();return false}if(!tm)main();
-      const q=v?v.pos:pl.pos;if(pl.pos.x>2000&&p.x<2000)return false;if(Math.hypot(q.x-p.x,q.z-p.z)>r)return false;if(o.car&&!v||o.foot&&v)return false;if(p.y!==undefined&&!o.air&&Math.abs(q.y-p.y)>4)return false;if(o.stop&&v&&Math.abs(v.speed)>3)return false;if(o.land&&q.y-G.collision.floorAt(q.x,q.z)>3)return false;return true});
+      const q=v?v.pos:pl.pos;if(pl.pos.x>2400&&p.x<2400)return false;if(Math.hypot(q.x-p.x,q.z-p.z)>r)return false;if(o.car&&!v||o.foot&&v)return false;if(p.y!==undefined&&!o.air&&Math.abs(q.y-p.y)>4)return false;if(o.stop&&v&&Math.abs(v.speed)>3)return false;if(o.land&&q.y-G.collision.floorAt(q.x,q.z)>3)return false;return true});
     this.unmark(tm);this.unmark(vm);end()}
   /** Extra "Einsteigen" interaction so boats, helicopters and trucks can always be entered. */
   _board(v){if(v._bid&&this.points.has(v._bid))return;const o={run:true,x:v.pos.x,z:v.pos.z,y:undefined,r:v.model==='boat'?12:6.5,label:'Einsteigen',when:()=>!v.wrecked&&!this.dead&&!G.player.vehicle&&v._force,fn:()=>{v.locked=false;G.player.enterVehicle(v,0)}};const G=this.G;v._bid=G.interact.add(o);this.points.add(v._bid);this.loop(()=>{o.x=v.pos.x;o.z=v.pos.z;o.y=G.player.pos.y})}
@@ -204,7 +204,7 @@ export class Run{
   /** Kill or knock out all targets. */
   async eliminate(list,text,o={}){const G=this.G;const all=[...list];const ms=new Map();for(const a of all)ms.set(a,this.mark(a.pos,{color:RED,world:false,label:'',route:false}));const end=this._step({type:'eliminate',list:all});let n=-1,lt=0,far=0;
     await this.until(dt=>{let left=0,near=1e9;const upd=this.t-lt>.2;if(upd)lt=this.t;for(const a of all){
-      if(upd&&!a._isVeh&&!a.dead&&!a.vehicle&&a.pos.x<2000&&a.pos.y<G.city.SEA+.2&&G.player.pos.x<2000){a._wet=(a._wet||0)+1;if(a._wet>15){a._wet=0;const s=G.city.sidewalkNear(G.player.pos.x,G.player.pos.z,14,30);if(s){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.groundAt(s.x,s.z)+.1}}} /* fell into the river: back ashore */
+      if(upd&&!a._isVeh&&!a.dead&&!a.vehicle&&a.pos.x<2400&&a.pos.y<G.city.SEA+.2&&G.player.pos.x<2400){a._wet=(a._wet||0)+1;if(a._wet>15){a._wet=0;const s=G.city.sidewalkNear(G.player.pos.x,G.player.pos.z,14,30);if(s){a.pos.x=s.x;a.pos.z=s.z;a.pos.y=G.collision.groundAt(s.x,s.z)+.1}}} /* fell into the river: back ashore */
       const gone=a._isVeh?(a.wrecked||a.health<=0||!G.vehicles.list.includes(a)):(a.dead||!G.actors.list.includes(a)||a.pos.y<-25);if(gone){if(ms.has(a)){this.unmark(ms.get(a));ms.delete(a)}continue}left++;const d=this.dist(a.pos);if(d<near)near=d;if(upd)this.move(ms.get(a),a.pos)}
       if(left!==n){n=left;far=0;if(text)this.obj(text+(all.length>1?' ('+(all.length-left)+'/'+all.length+')':''))}
       // nobody reachable for a long time -> bring the rest back into play
@@ -225,7 +225,7 @@ export class Run{
       return u.d.done});G.ui.progress?.(null,null);this.unmark(m);end()}
   /** Chase and stop a vehicle: wreck it below pct or kill the driver. */
   async hunt(u,text,o={}){const G=this.G,m=this.mark(u.v.pos,{color:RED,world:false,label:'Ziel'}),max=u.v.maxHealth||1000;let lost=0,last=0,slow=0;this.obj(text);const end=this._step({type:'hunt',u});
-    await this.until(dt=>{const d=this.dist(u.v.pos);if(this.t-last>.2){last=this.t;this.move(m,u.v.pos)}u.d.mult=d>130?.45:d>70?.7:d<18?1.12:1;if(u.d.done&&!u.d.o.target){const n=G.city.nodes[Math.floor(Math.random()*G.city.nodes.length)];u.d.to(n.x,n.z)}
+    await this.until(dt=>{const d=this.dist(u.v.pos);if(this.t-last>.2){last=this.t;this.move(m,u.v.pos)}u.d.mult=d>130?.45:d>70?.7:d<18?1.12:1;if(u.d.done&&!u.d.o.target){const n=G.city.nodes[Math.floor(Math.random()*G.city.core.nodes.length)];u.d.to(n.x,n.z)}
       if(d>(o.max||230)*(1+.25*(G.missions?.ease||0)))lost+=dt;else lost=0;if(lost>9){this.fail('Ziel verloren');return false}const h=clamp((u.v.health/max-(o.pct??.45))/(1-(o.pct??.45)));G.ui.progress?.(o.label||'Fluchtwagen',h);
       if(Math.abs(u.v.speed)<1.5&&d<9)slow+=dt;else slow=0;return h<=0||u.v.wrecked||u.crew[0]&&u.crew[0].dead||slow>2.5});
     G.ui.progress?.(null,null);u.d.stop=true;this.unmark(m);end()}

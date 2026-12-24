@@ -11,7 +11,7 @@ export default function create(G){
  // 1 at the start of the game, up to 2.2 for the rich, so side jobs stay worth a detour
  A.scale=()=>1+Math.min(1.2,Math.log10(1+G.state.d.earned/4000)*.45);
  // random front door whose road distance from p is inside [min,max]
- A.door=(p,min,max,R=Math.random,filter)=>{const B=G.city.buildings;let best=null,bd=1e9;for(let k=0;k<60;k++){const b=B[Math.floor(R()*B.length)];if(filter&&!filter(b))continue;const e=Math.abs(b.door.x-p.x)+Math.abs(b.door.z-p.z);if(e<min*.55||e>max)continue;const f=K.front(b,2.6),q=K.kerb(f.x,f.z);if(Math.hypot(q.x-f.x,q.z-f.z)>24)continue;const l=A.pathLen(p,q);const m=l<min?min-l:l>max?l-max:0;if(m<bd){bd=m;best={b,x:q.x,z:q.z,yaw:q.yaw,fx:f.x,fz:f.z,y:f.y,len:l};if(!m)break}}return best};
+ A.door=(p,min,max,R=Math.random,filter)=>{const B=G.city.inCore(p.x,p.z)?G.city.core.buildings:G.city.buildings;let best=null,bd=1e9;for(let k=0;k<60;k++){const b=B[Math.floor(R()*B.length)];if(filter&&!filter(b))continue;const e=Math.abs(b.door.x-p.x)+Math.abs(b.door.z-p.z);if(e<min*.55||e>max)continue;const f=K.front(b,2.6),q=K.kerb(f.x,f.z);if(Math.hypot(q.x-f.x,q.z-f.z)>24)continue;const l=A.pathLen(p,q);const m=l<min?min-l:l>max?l-max:0;if(m<bd){bd=m;best={b,x:q.x,z:q.z,yaw:q.yaw,fx:f.x,fz:f.z,y:f.y,len:l};if(!m)break}}return best};
  A.begin=(id,name,o={})=>{if(job||K.busy()&&!o.force)return null;const S=K.scope();
   const J=job={id,name,type:id,S,t:0,left:null,mk:null,over:false,update:null,
    time(s,label){J.left=s;J.tl=label;K.timer(s,label)},addTime(s){if(J.left!=null)J.time(J.left+s,J.tl)},

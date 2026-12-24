@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {FOG} from './shading.js';
 const CELL=1.25,PAD=70;
 export function createCitySun(G,r){
-  const B=G.city.buildings;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of B){x0=Math.min(x0,b.x-b.hx);x1=Math.max(x1,b.x+b.hx);z0=Math.min(z0,b.z-b.hz);z1=Math.max(z1,b.z+b.hz)}x0-=PAD;z0-=PAD;x1+=PAD;z1+=PAD;
+  const B=G.city.core.buildings;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of B){x0=Math.min(x0,b.x-b.hx);x1=Math.max(x1,b.x+b.hx);z0=Math.min(z0,b.z-b.hz);z1=Math.max(z1,b.z+b.hz)}x0-=PAD;z0-=PAD;x1+=PAD;z1+=PAD;
   const W=Math.ceil((x1-x0)/CELL),H=Math.ceil((z1-z0)/CELL),h=new Float32Array(W*H);
   for(const b of B){const s=.9,t=(b.y||0)+b.h,a=Math.max(0,Math.round((b.x-b.hx+s-x0)/CELL)),c=Math.min(W,Math.round((b.x+b.hx-s-x0)/CELL)),d=Math.max(0,Math.round((b.z-b.hz+s-z0)/CELL)),e=Math.min(H,Math.round((b.z+b.hz-s-z0)/CELL));   // slightly smaller: the sunny foot of a wall must stay lit
     for(let j=d;j<e;j++)for(let i=a;i<c;i++)if(h[j*W+i]<t)h[j*W+i]=t}

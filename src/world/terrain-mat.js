@@ -60,11 +60,11 @@ float park(vec2 w,float e,out float plz){float d=abs(e-6.);
   plz=length(w-vec2(8.,-226.))-13.;return min(d-1.8,plz);}
 float fieldD(vec2 w,out vec2 q){q=vec2(-14.-w.x+(-168.-w.y),w.x+14.+(-168.-w.y))*.7071;float fan=max(length(q)-24.,max(-q.x-1.5,-q.y-1.5));vec2 a=abs(q-9.5);return max(fan,6.5-max(a.x,a.y));}
 float green(vec2 q){return min(min(abs(q.y-5.*sin(q.x*.06))-1.7,abs(q.x)-1.7),min(length(q)-8.,abs(abs(q.x)-abs(q.y)*1.3-14.)-1.3));}
-`;
 // open land of the regions (kind 12): weights of grass, rock, sand, earth; the two strongest are blended
 vec2 land(vec3 q,float n1,float n2,out float t){vec4 a=vec4(.42+(n1-.5)*.25,q.x+(n2-.5)*.5,q.y+(n2-.5)*.22,q.z+(n1-.5)*.6);vec4 id=vec4(7.,11.,8.,9.);
  vec2 A=a.x>a.y?vec2(a.x,id.x):vec2(a.y,id.y),B=a.x>a.y?vec2(a.y,id.y):vec2(a.x,id.x);if(a.z>A.x){B=A;A=vec2(a.z,id.z);}else if(a.z>B.x)B=vec2(a.z,id.z);if(a.w>A.x){B=A;A=vec2(a.w,id.w);}else if(a.w>B.x)B=vec2(a.w,id.w);
  t=clamp(.5-(A.x-B.x)*2.6,0.,.5);return vec2(A.y,B.y);}
+`;
 const FRAG=`
 {
  vec2 w=vWP.xz;vec3 an=abs(vWN);vec2 uv=an.y>.55?w:(an.x>an.z?vWP.zy:vWP.xy);if(vM.w<3.5&&vP.x>.5&&vM.w<.5)uv=uv.yx;

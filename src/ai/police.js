@@ -154,7 +154,7 @@ export default function create(G){
     dispatch(dt);B.update(dt);C.update(dt);K.update(dt);arrest(dt);bribes(dt)};
   P.lateUpdate=()=>H.lateUpdate();
   P.onStart=()=>{ended=false;disguised=false;P.clear(true)};
-  P.init=()=>{const E=G.city.edges;for(let i=0;i<E.length;i+=17){const e=E[(i*7)%E.length];if(e.bridge||e.lanes>1)continue;const A=G.city.nodes[e.a],o=e.w/2+2.6,t=e.len*.5;const x=e.axis==='x'?A.x+t:A.x+o,z=e.axis==='x'?A.z+o:A.z+t;if(!spots.some(s=>dist2(s.x,s.z,x,z)<90))spots.push({x,z,until:0})}};
+  P.init=()=>{const E=G.city.core.edges;for(let i=0;i<E.length;i+=17){const e=E[(i*7)%E.length];if(e.bridge||e.lanes>1)continue;const A=G.city.nodes[e.a],o=e.w/2+2.6,t=e.len*.5;const x=e.axis==='x'?A.x+t:A.x+o,z=e.axis==='x'?A.z+o:A.z+t;if(!spots.some(s=>dist2(s.x,s.z,x,z)<90))spots.push({x,z,until:0})}};
   G.bus.on('interiorEnter',onEnter);G.bus.on('interiorExit',onExit);
   G.bus.on('playerDied',()=>{ended=true;stopBust();while(calls.length)dropCall(0)});G.bus.on('busted',()=>{ended=true;stopBust()});
   G.bus.on('playerRespawn',()=>{ended=false;P.clear(true)});

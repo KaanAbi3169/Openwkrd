@@ -12,11 +12,15 @@ const MIX={
  gartenstadt:{minivan:4,wagon:3,suv:2.6,hatchback:2,sedan:2,compact:1.5,bus:.3},
  suedpier:{truck:2.5,van:2.5,pickup:2.5,sedan:1.5,hatchback:1.5,offroad:.8},
  strand:{coupe:3,sport:2,compact:2,suv:2,sedan:2,taxi:1.6,bus:.5,bike2:.8,offroad:1},
- neon:{taxi:9,sport:2.6,coupe:2.6,sedan:2,suv:2,limo:.8,compact:1.4,bike2:.8,bus:.4}};
+ neon:{taxi:9,sport:2.6,coupe:2.6,sedan:2,suv:2,limo:.8,compact:1.4,bike2:.8,bus:.4},
+ // regions around the city
+ industrie:{truck:5,van:4,pickup:3,wagon:1.5,hatchback:1,offroad:1},birkenfeld:{minivan:4,wagon:3.5,hatchback:3,compact:2,suv:2,sedan:2,bike1:.6,bus:.4},farmland:{pickup:4,truck:2,wagon:2.5,offroad:2.5,hatchback:2,sedan:1.5,bike2:.6},
+ kliff:{sport:2.5,suv:3,offroad:3,coupe:2,sedan:2,wagon:1.5,bike2:2},airport:{taxi:6,sedan:3,bus:1.4,van:2.5,minivan:2,suv:2,limo:1,truck:1},suedbucht:{compact:3,wagon:2.5,pickup:2,coupe:1.5,sedan:2,minivan:1.5,bike1:1,bus:.5},marsch:{pickup:3,wagon:2,truck:1.5,sedan:2,offroad:2,suv:1.5,bike2:1},
+ brackenau:{pickup:4,wagon:3,sedan:2.5,hatchback:2,offroad:2,truck:1,bus:.3,bike1:.6},hinterland:{truck:2.5,pickup:4,offroad:3,wagon:2,sedan:1.5,suv:1.5,bike2:1},bucht:{sedan:3,suv:2,truck:2,van:2,wagon:2,coupe:1.5,sport:1,bike2:.8}};
 const PAINT=['#d9d8d2','#b4b6b6','#8b8f92','#5c6165','#2b2d31','#17181b','#101113','#1c1f24','#4c1a1c','#6e2420','#1d2c47','#33475c','#2a3a30','#6f6450','#9a8a68','#3f4a4c'];
 const SHADY=['#7a5a3c','#6d6f5a','#8b8e86','#7d2a22','#4a5f72','#a59a78','#5c5148','#9a9da0'];
 const FLASH=['#d81e2c','#f2c200','#f4f4f4','#0f1012','#ff6a13','#0c8f8f','#1446c8','#6b1fb0'];
-const BUSY={gosse:.75,altstadt:.85,sonnenberg:.45,hafen:.7,downtown:1.1,gartenstadt:.65,suedpier:.65,strand:.85,neon:.9};
+const BUSY={gosse:.75,altstadt:.85,sonnenberg:.45,hafen:.7,downtown:1.1,gartenstadt:.65,suedpier:.65,strand:.85,neon:.9,industrie:.7,birkenfeld:.6,farmland:.4,kliff:.4,airport:.8,suedbucht:.6,marsch:.45,brackenau:.6,hinterland:.4,bucht:.65};
 const MOVING=[11,16,21,23],PARKED=[10,18,28,34],DRIVERS=[2,3,5,7];
 const S=14,SMP=3;                                   // path samples ahead / spacing in m
 
@@ -73,11 +77,11 @@ export default function create(G){
     if(c.e.lanes>1&&Math.random()<.4&&!isBig(c)){const w=L.pick(L.options(c.e,to,c.lane,true));if(w.l1!==c.lane)c.next=w}}
   const isBig=c=>c.v.hz>3.4;
   function spawnCar(near){const p=G.player.pos,sp=G.player.vehicle?Math.abs(G.player.vehicle.speed||0):0;
-    for(let k=0;k<(near?30:18);k++){const front=near&&Math.random()<.55,a=Math.random()*6.283,r=front?26+Math.random()*75:near?30+Math.random()*120:70+Math.random()*(90+sp*1.2);let x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(!front&&Math.random()<.5){const h=city.nearestEdge(p.x,p.z).edge,o=(Math.random()<.5?-1:1)*(near?r:70+Math.random()*80),n=nodes[h.a];if(h.axis==='x'){x=p.x+o;z=n.z}else{x=n.x;z=p.z+o}}  // half of them on the player's own street
-      if(x<B0.x0||x>B0.x1||z<B0.z0||z>B0.z1||city.height(x,z)<city.SEA)continue;
+    for(let k=0;k<(near?30:18);k++){const front=near&&Math.random()<.55,a=Math.random()*6.283,r=front?26+Math.random()*75:near?30+Math.random()*120:70+Math.random()*(90+sp*1.2);let x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(!front&&Math.random()<.5){const h=city.nearestEdge(p.x,p.z).edge,o=(Math.random()<.5?-1:1)*(near?r:70+Math.random()*80),n=nodes[h.a];if(h.pts){const w=clamp(city.nearestEdge(p.x,p.z).t+o*1.3,0,h.len);city.edgePoint(h,w,0,Q);x=Q.x;z=Q.z}else if(h.axis==='x'){x=p.x+o;z=n.z}else{x=n.x;z=p.z+o}}  // half of them on the player's own street
+      if(x<B0.x0||x>B0.x1||z<B0.z0||z>B0.z1||(city.inCore(x,z)&&city.height(x,z)<city.SEA))continue;
       if(front&&!eye.inCone(x,z,0))continue;
-      const q=city.nearestEdge(x,z),e=q.edge,toA=(nodes[e.a].x-p.x)**2+(nodes[e.a].z-p.z)**2<(nodes[e.b].x-p.x)**2+(nodes[e.b].z-p.z)**2,from=Math.random()<.68===toA?e.b:e.a,to=city.other(e,from),lane=e.lanes>1&&Math.random()<.5?1:0;
-      const lo=L.across(nodes[from],e.axis)+7,hi=e.len-L.across(nodes[to],e.axis)-13;const t=clamp(from===e.a?q.t:e.len-q.t,lo,hi);city.lanePoint(e,from,t,lane,P);
+      const q=city.nearestEdge(x,z),e=q.edge;if(L.quiet[e.id]||e.pts&&q.dist>60)continue;const toA=(nodes[e.a].x-p.x)**2+(nodes[e.a].z-p.z)**2<(nodes[e.b].x-p.x)**2+(nodes[e.b].z-p.z)**2,from=Math.random()<.68===toA?e.b:e.a,to=city.other(e,from),lane=e.lanes>1&&Math.random()<.5?1:0;
+      const lo=L.across(nodes[from],e)+7,hi=e.len-L.across(nodes[to],e)-13;const t=clamp(from===e.a?q.t:e.len-q.t,lo,hi);city.lanePoint(e,from,t,lane,P);
       const d=Math.hypot(P.x-p.x,P.z-p.z);if(d<(near?24:62)||d>210)continue;if(!near&&eye.seen(P.x,P.z)&&d<(sp>16?150:135))continue;
       const di=city.districtAt(P.x,P.z);let id=model(di);if(!id)return null;if(Math.random()<.012&&G.vehicles.models.ambulance)id='ambulance';if((id==='bus'||id==='truck')&&e.lanes<2&&Math.random()<.6)continue;
       if(!free(P.x,P.z,id==='bus'||id==='truck'?13:9))continue;
@@ -92,7 +96,7 @@ export default function create(G){
     if(c.m){const s=c.s+ds;if(s<=c.m.len)L.moveAt(c.m,s,o);else city.lanePoint(c.m.e2,c.m.n,c.m.t1+s-c.m.len,c.m.l2,o)}
     else{const t=c.t+ds,m=c.next;if(t<=m.t0||m.l1!==c.lane)city.lanePoint(c.e,c.from,Math.min(t,c.e.len),c.lane,o);else if(t-m.t0<=m.len)L.moveAt(m,t-m.t0,o);else city.lanePoint(m.e2,m.n,m.t1+t-m.t0-m.len,m.l2,o)}
     if(lat){o.x+=Math.cos(o.yaw)*lat;o.z-=Math.sin(o.yaw)*lat}return o}
-  const limit=c=>{const d=city.districtAt(c.v.pos.x,c.v.pos.z);let s=c.e.lanes>1?14.5:d==='sonnenberg'||d==='gartenstadt'?9.5:11;if(isBig(c))s*=.8;if(G.sky?.wet>.5)s*=.88;return s*c.fac};
+  const limit=c=>{const d=city.districtAt(c.v.pos.x,c.v.pos.z);let s=c.e.pts?Math.min(c.e.spd,c.bend||99):c.e.lanes>1?14.5:d==='sonnenberg'||d==='gartenstadt'?9.5:11;if(isBig(c))s*=.8;if(G.sky?.wet>.5)s*=.88;return s*c.fac};
   function place(c,dt){ahead(c,0,c.lat,P);const v=c.v,yaw=wrap(P.yaw+c.yo);let r=dt>0?wrap(yaw-c.wyaw)/dt:0;
     const vx=dt>0?(P.x-c.wx)/dt:0,vz=dt>0?(P.z-c.wz)/dt:0;v.pos.x=P.x;v.pos.z=P.z;v.pos.y=gy(P.x,P.z);v.yaw=yaw;v.speed=c.spd;if(v.vel&&dt>0){v.vel.x=vx;v.vel.z=vz;if(v.vel.y)v.vel.y=0}
     if(v.angVel!==undefined&&typeof v.angVel==='number')v.angVel=r;c.steer=damp(c.steer,c.spd>.5?clamp(-r*2.7*v.hz*.7/Math.max(2,c.spd),-1,1):c.steer,10,dt||.03);
@@ -115,24 +119,25 @@ export default function create(G){
   const toNode=c=>city.other(c.e,c.from);
   // may the car enter the junction ahead? reserves it on success
   function enter(c,dist){const m=c.next,n=nodes[m.n],l=occ[m.n];if(m.l1!==c.lane)return false;
-    const hurry=c.panic>0||c.siren;if(!hurry){const s=city.signal(n,c.e.axis,G.time);if(s==='r'||(s==='y'&&dist>c.spd*c.spd/7)){c.wait=1;return false}}
+    const hurry=c.panic>0||c.siren;if(!hurry){const s=city.signal(n,c.e.axis,G.time,c.e);if(s==='r'||(s==='y'&&dist>c.spd*c.spd/7)){c.wait=1;return false}}
     for(let i=0;i<l.length;i++)if(l[i]!==c&&L.conflict(m,turnOf(l[i])))return hurry&&dist<4&&c.block>1?take(c,m):false;
     // keep the box clear
     for(let i=0;i<cars.length;i++){const o=cars[i];if(o===c||o.mode!=='rail')continue;if(o.m?(o.m.e2===m.e2&&o.m.n===m.n&&o.m.l2===m.l2&&o.spd<2&&o.m!==m&&o.block>.5):(o.e===m.e2&&o.from===m.n&&o.lane===m.l2&&o.spd<2.2&&o.t-o.v.hz-m.t1<c.v.hz*2+2.5))return false}
     if(!hurry){const s=Math.sin(c.v.yaw),k=Math.cos(c.v.yaw),pat=2.5+(c.id%7)*.7;
       if(c.held<pat)for(let i=0;i<cars.length;i++){const o=cars[i];if(o===c||o.m||o.res>=0||o.mode!=='rail'||o.next.n!==m.n||o.e===c.e)continue;const od=o.next.t0-o.t;if(od>9+o.spd*2.2||od<-1)continue;if(!L.conflict(m,o.next))continue;
         const oy=o.v.yaw,os=Math.sin(oy),ok=Math.cos(oy),opp=os*s+ok*k<-.5;
-        if(opp){if(m.turn===-1&&o.next.turn!==-1&&city.signal(n,o.e.axis,G.time)!=='r'&&o.gap>4)return false}
+        if(opp){if(m.turn===-1&&o.next.turn!==-1&&city.signal(n,o.e.axis,G.time,o.e)!=='r'&&o.gap>4)return false}
         else if(!n.signal&&os*-(-k)+ok*-(s)>.5&&o.spd+.1>=0&&o.held<=c.held+1.5)return false}}
     return take(c,m)}
   function take(c,m){c.res=m.n;occ[m.n].push(c);return true}
 
   function thinkCar(c,dt){const v=c.v,p=G.player.pos;c.wait=0;c.v0=c.panic>0?Math.max(17,limit(c)*1.75):c.siren?limit(c)*1.45:limit(c);
     const range=clamp(8+c.spd*2.1,10,S*SMP-4);scan(c,c.latT,range,true);
+    if(c.e.pts){let b=99;for(let i=2;i<Math.min(S,2+Math.ceil(range/SMP));i++){const k=Math.abs(wrap(syaw[i]-syaw[i-2]))/(2*SMP);if(k>.012)b=Math.min(b,Math.sqrt(3.4/k+i*SMP*2.4))}c.bend=Math.max(5,b)}else c.bend=0;   // brake for the bends of country roads
     if(c.dest&&!c.arrived){const q=c.dest;c.age=(c.age||0)+dt;if(c.age>75)T.resume(c);else if(!c.m&&c.e===q.e){const t=c.from===c.e.a?q.t:c.e.len-q.t;if(c.t>t-7||Math.hypot(v.pos.x-q.x,v.pos.z-q.z)<11){c.arrived=true;c.arrT=G.time;c.spd=Math.min(c.spd,4);try{c.onArrive&&c.onArrive(c,v)}catch(e){console.error('[traffic arrive]',e)}}}}
     if(c.arrived){c.yield=false;c.block=0;c.halt=1;c.haltAt=-1;if(G.time-c.arrT>45)T.resume(c);return}
     // junction
-    c.stopGap=99;if(!c.m){const m=c.next,n=nodes[m.n],stop=c.e.len-L.across(n,c.e.axis)-4.7-v.hz,dist=stop-c.t;
+    c.stopGap=99;if(!c.m){const m=c.next,n=nodes[m.n],stop=c.e.len-L.across(n,c.e)-4.7-v.hz,dist=stop-c.t;
       if(c.res<0){if(dist<Math.max(9,c.spd*c.spd/5+6)&&dist>-3.5){if(!enter(c,dist)){c.stopGap=Math.max(.05,dist);if(dist<3&&!c.wait)c.held+=dt}}
         else if(dist<=-3.5&&!enter(c,0)){c.stopGap=.05;c.held+=dt}}else c.held=0;
       // wrong lane for the planned turn: change lane, otherwise re-plan
@@ -167,7 +172,7 @@ export default function create(G){
     for(let i=0;i<cars.length;i++){const q=cars[i];if(q===c||q.e!==c.e)continue;if(q.from!==c.from){const at=q.m?(q.m.e1===c.e?99:-99):c.e.len-q.t;if(at>c.t-4&&at<c.t+need+30)return false}}
     for(const lat of [2.4,3.3,3.9,-1.3]){if(lat>0&&city.laneOffset(c.e,c.lane)-lat<-(c.e.w/2-c.v.hx-.3))continue;if(scan(c,lat,Math.min(need+4,36),false)>need){c.latT=lat;c.pass=need;c.block=.5;return true}}
     return false}
-  function startU(c){const w=c.e.w;if(c.t<c.v.hz+L.across(nodes[c.from],c.e.axis)+2||c.next.t0-c.t<c.v.hz+6||isBig(c)||Math.abs(c.lat)>.6)return false;
+  function startU(c){const w=c.e.w;if(c.t<c.v.hz+L.across(nodes[c.from],c.e)+2||c.next.t0-c.t<c.v.hz+6||isBig(c)||Math.abs(c.lat)>.6)return false;
     const off=city.laneOffset(c.e,c.lane),opp=c.e.len-c.t;city.lanePoint(c.e,c.from,c.t+2.5,c.lane,P);const cx=P.x+Math.cos(P.yaw)*off*1.6,cz=P.z-Math.sin(P.yaw)*off*1.6;
     for(const o of G.vehicles.list)if(o!==c.v&&o!==c.obs&&(o.pos.x-cx)**2+(o.pos.z-cz)**2<(o.hz+c.v.hz+.6)**2&&!isParkedSide(c,o))return false;
     for(let i=0;i<cars.length;i++){const q=cars[i];if(q!==c&&q.e===c.e&&q.from!==c.from&&!q.m){const at=c.e.len-q.t;if(at>c.t-14&&at<c.t+22)return false}}
@@ -192,19 +197,19 @@ export default function create(G){
     if(c.m){c.s+=ds;if(c.s>=c.m.len){const m=c.m;c.e=m.e2;c.from=m.n;c.lane=m.l2;c.t=m.t1+c.s-m.len;c.m=null;c.held=0;plan(c);if(/^(bus|taxi)$/.test(c.v.model)&&Math.random()<.3)c.haltAt=c.t+15+Math.random()*45}}
     else{c.t+=ds;if(c.res>=0&&c.next.n!==c.res&&c.t>nodeOut(c)+c.v.hz+1)freeNode(c);if(c.t>=c.next.t0){if(c.next.l1!==c.lane)if(c.dest)planTo(c);else c.next=L.pick(L.options(c.e,toNode(c),c.lane,false));if(c.res<0){take(c,c.next)}c.m=c.next;c.s=c.t-c.next.t0}}
     place(c,dt)}
-  const nodeOut=c=>L.across(nodes[c.from],c.e.axis)+1;
+  const nodeOut=c=>L.across(nodes[c.from],c.e)+1;
 
   /* ---------- physics driven phase (after impacts, ramming) ---------- */
   function toDyn(c,why){if(c.mode==='dyn')return;c.mode='dyn';c.dynT=0;c.why=why;c.v.kinematic=false;c.stuckT=0;c.rev=0;T.stats.dyn++;freeNode(c)}
   function relocate(c){ // express the current pose as edge + t + lat. returns the yaw error
-    const v=c.v,q=city.nearestEdge(v.pos.x,v.pos.z),e=q.edge,A=nodes[e.a],B=nodes[e.b],fwd=(B.x-A.x)*Math.sin(v.yaw)+(B.z-A.z)*Math.cos(v.yaw)>=0,from=fwd?e.a:e.b,t=fwd?q.t:e.len-q.t;
+    const v=c.v,q=city.nearestEdge(v.pos.x,v.pos.z),e=q.edge,D=city.edgePoint(e,q.t,0,Q),fwd=D.dx*Math.sin(v.yaw)+D.dz*Math.cos(v.yaw)>=0,from=fwd?e.a:e.b,t=fwd?q.t:e.len-q.t;
     city.lanePoint(e,from,t,0,P);const right=-((v.pos.x-P.x)*Math.cos(P.yaw)-(v.pos.z-P.z)*Math.sin(P.yaw));let lane=0;if(e.lanes>1&&right<-1.8)lane=1;   // right>0: right of lane 0
     const lat=-right-(city.laneOffset(e,0)-city.laneOffset(e,lane));c.rE=e;c.rFrom=from;c.rT=t;c.rLane=lane;c.rLat=lat;c.rYo=wrap(v.yaw-P.yaw);return c.rYo}
   function toRail(c){c.e=c.rE;c.from=c.rFrom;c.t=c.rT;c.lane=c.rLane;c.lat=c.rLat;c.yo=c.rYo;c.m=null;c.latT=0;c.pass=0;c.block=0;c.held=0;c.haltAt=-1;c.halt=0;c.spd=Math.max(0,c.v.speed||0);c.mode='rail';c.v.kinematic=true;c.steer=0;c.wx=c.v.pos.x;c.wz=c.v.pos.z;c.wyaw=c.v.yaw;plan(c);if(c.v.controls)c.v.controls.handbrake=0}
   function stepDyn(c,dt){const v=c.v,k=v.controls,p=G.player.pos;c.dynT+=dt;c.spd=Math.abs(v.speed||0);if(!k)return;
     if(c.why==='ram'){const d=Math.hypot(p.x-v.pos.x,p.z-v.pos.z);if(c.dynT>9||d>70||G.player.dead){c.why='recover';c.dynT=2}else{drive(c,p.x,p.z,22,dt);return}}
     if(c.dynT<c.calm){k.throttle=0;k.brake=.7;k.steer=0;k.handbrake=c.spd<1?1:0;if(c.dynT+dt>=c.calm)aftermath(c);return}
-    c.rt=(c.rt||0)-dt;if(c.rt<=0){c.rt=.15;const ye=Math.abs(relocate(c)),lo=L.across(nodes[c.rFrom],c.rE.axis)+2,hi=c.rE.len-L.across(nodes[city.other(c.rE,c.rFrom)],c.rE.axis)-2;
+    c.rt=(c.rt||0)-dt;if(c.rt<=0){c.rt=.15;const ye=Math.abs(relocate(c)),lo=L.across(nodes[c.rFrom],c.rE)+2,hi=c.rE.len-L.across(nodes[city.other(c.rE,c.rFrom)],c.rE)-2;
       const side=c.rE.w/2-city.laneOffset(c.rE,c.rLane)-v.hx;                        // free space to the kerb
       if(ye<.5&&c.rLat>-side-.4&&c.rLat<4.6&&c.rT>lo&&c.rT<hi-4&&c.spd<14&&Math.abs(v.pos.y-gy(v.pos.x,v.pos.z))<1.2&&clearRail(c)){toRail(c);return}
       const t=clamp(c.rT+7,lo,hi);city.lanePoint(c.rE,c.rFrom,t,c.rLane,Q);if(c.rT>hi-6){const m=L.options(c.rE,city.other(c.rE,c.rFrom),c.rLane,false)[0];Q.x=m.bx;Q.z=m.bz}c.gx=Q.x;c.gz=Q.z}
@@ -234,7 +239,7 @@ export default function create(G){
       else if(d<20&&c.spd<2&&(c.gap<4||Math.random()<.35))leave(c,'flee',source||null);
       else if(front&&d<32&&!c.m&&c.res<0)startU(c)}};
   /** Send a car to a place: {model,x,z,siren,onArrive(car,vehicle)}. The car waits there until T.resume(car). */
-  T.dispatch=o=>{const p=G.player.pos,g=city.nearestEdge(o.x,o.z);for(let k=0;k<24;k++){const a=Math.random()*6.283,r=85+Math.random()*70,q=city.nearestEdge(o.x+Math.sin(a)*r,o.z+Math.cos(a)*r),e=q.edge;const lo=L.across(nodes[e.a],e.axis)+7,hi=e.len-L.across(nodes[e.b],e.axis)-13;const ta=clamp(q.t,lo,hi),A=nodes[e.a],B=nodes[e.b],fw=(B.x-A.x)*(o.x-A.x)+(B.z-A.z)*(o.z-A.z)>ta*e.len,from=fw?e.a:e.b,t=fw?ta:e.len-ta;city.lanePoint(e,from,t,0,P);
+  T.dispatch=o=>{const p=G.player.pos,g=city.nearestEdge(o.x,o.z);for(let k=0;k<24;k++){const a=Math.random()*6.283,r=85+Math.random()*70,q=city.nearestEdge(o.x+Math.sin(a)*r,o.z+Math.cos(a)*r),e=q.edge;const lo=L.across(nodes[e.a],e)+7,hi=e.len-L.across(nodes[e.b],e)-13;const ta=clamp(q.t,lo,hi),D=city.edgePoint(e,ta,0,Q),fw=D.dx*(o.x-D.x)+D.dz*(o.z-D.z)>0,from=fw?e.a:e.b,t=fw?ta:e.len-ta;city.lanePoint(e,from,t,0,P);
       if(Math.hypot(P.x-p.x,P.z-p.z)<50||eye.seen(P.x,P.z)||!free(P.x,P.z,8))continue;const v=G.vehicles.spawn(o.model,P.x,P.z,P.yaw,{role:'service'});if(!v)return null;const c=mk(v,e,from,0,t);v._tr=c;v.kinematic=true;v.engineOn=true;c.dest={x:o.x,z:o.z,e:g.edge,t:g.t};c.onArrive=o.onArrive;c.siren=!!o.siren;if(v.controls)v.controls.siren=c.siren;plan(c);c.v0=limit(c);c.spd=c.v0*.8;cars.push(c);place(c,0);return c}return null};
   T.resume=c=>{if(!c||c.gone)return;c.dest=null;c.arrived=false;c.halt=0;c.siren=false;if(c.v.controls)c.v.controls.siren=false;c.block=0;if(!c.m)plan(c)};
   T.clear=(x,z,r=20)=>{for(let i=cars.length-1;i>=0;i--){const v=cars[i].v;if((v.pos.x-x)**2+(v.pos.z-z)**2<r*r)kill(cars[i])}
@@ -244,7 +249,7 @@ export default function create(G){
   T.release=v=>{if(v&&v._tr)release(v._tr)};
   T.eject=v=>{const c=v&&v._tr;return c?leave(c,'flee',G.player):null};   // carjacking without a visible driver
   // block a road with standing cars (missions): returns the vehicles
-  T.roadblock=(x,z,models=['van','truck'])=>{const q=city.nearestEdge(x,z),e=q.edge,out=[];T.clear(x,z,18);city.lanePoint(e,e.a,q.t,0,P);const yaw=P.yaw+Math.PI/2,n=Math.max(2,Math.round(e.w/5.5));for(let i=0;i<n;i++){const o=(i+.5)/n*e.w-e.w/2,A=nodes[e.a],B=nodes[e.b],dx=(B.x-A.x)/e.len,dz=(B.z-A.z)/e.len;const v=G.vehicles.spawn(models[i%models.length],A.x+dx*q.t-dz*o,A.z+dz*q.t+dx*o,yaw,{role:'roadblock',persistent:true});if(v)out.push(v)}return out};
+  T.roadblock=(x,z,models=['van','truck'])=>{const q=city.nearestEdge(x,z),e=q.edge,out=[];T.clear(x,z,18);city.lanePoint(e,e.a,q.t,0,P);const yaw=P.yaw+Math.PI/2,n=Math.max(2,Math.round(e.w/5.5));for(let i=0;i<n;i++){const o=(i+.5)/n*e.w-e.w/2,D=city.edgePoint(e,q.t,o,Q);const v=G.vehicles.spawn(models[i%models.length],D.x,D.z,yaw,{role:'roadblock',persistent:true});if(v)out.push(v)}return out};
 
   /* ---------- parked cars ---------- */
   function park(near){const n=spots.length,p=G.player.pos;for(let k=0;k<90;k++){const s=spots[scanSpot=(scanSpot+1)%n];if(s.v||s.until>G.time)continue;const d=Math.hypot(s.x-p.x,s.z-p.z);if(d>105||d<(near?6:18))continue;if(!near&&eye.seen(s.x,s.z,14))continue;if(!free(s.x,s.z,3.2))continue;
@@ -269,7 +274,7 @@ export default function create(G){
 
   T.update=dt=>{const p=G.player&&G.player.pos;if(!p||!T.enabled||!G.vehicles.spawn)return;hornGap-=dt;
     for(let i=alarms.length-1;i>=0;i--){const a=alarms[i];if(a.v.alarmUntil<G.time||a.v.wrecked){try{a.s&&a.s.stop()}catch{}alarms.splice(i,1)}}
-    if(p.x>2500||p.x<-2500)return;                                        // player is in an interior: the street is frozen
+    if(p.x>2400)return;                                        // player is in an interior: the street is frozen
     if(Math.hypot(p.x-lastPX,p.z-lastPZ)>60){fill=1;burst=3}lastPX=p.x;lastPZ=p.z;fill=Math.max(0,fill-dt);
     if((tSiren-=dt)<0){tSiren=.4;sirens.length=0;for(const v of G.vehicles.list)if(v.controls&&v.controls.siren&&(Math.abs(v.speed||0)>3||v===G.player.vehicle))sirens.push(v)}
     // population

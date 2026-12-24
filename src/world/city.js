@@ -84,11 +84,11 @@ export function buildCity(){
   // kerbside parking spots, along 2-lane roads
   for(const e of city.edges){if(e.lanes>1||e.bridge)continue;const A=city.nodes[e.a],B=city.nodes[e.b];for(const sd of [-1,1]){const n=Math.floor((e.len-32)/7.5);for(let k=0;k<n;k++){if(hash(e.id,k,sd+7)>.33)continue;const t=16+k*7.5+3;const x=e.axis==='x'?A.x+t:A.x+sd*(e.w/2-1.15),z=e.axis==='x'?A.z+sd*(e.w/2-1.15):A.z+t;city.parking.push({x,z,yaw:e.axis==='x'?(sd>0?Math.PI/2:-Math.PI/2):(sd>0?Math.PI:0)*1,edge:e.id})}}}
   /* ---- everything outside the old city is appended (outland.js); city.core keeps the old part for code that builds only that ---- */
-  city.core={nodes:city.nodes.slice(),edges:city.edges.slice(),blocks:city.blocks,buildings:city.buildings.slice(),parking:city.parking.slice(),rect:CORE};
+  city.core={nodes:city.nodes.map(n=>({...n,edges:n.edges.slice()})),edges:city.edges.slice(),blocks:city.blocks,buildings:city.buildings.slice(),parking:city.parking.slice(),rect:CORE};
   extendCity(city);
   // where the new roads leave the old city: openings in quay walls, pavements and railings
   city.exits=[{side:'w',x0:-262,x1:-239,z0:-70,z1:-54},{side:'n',x0:38,x1:54,z0:-655,z1:-628},{side:'e',x0:693,x1:716,z0:-70,z1:-54},{side:'s',x0:130,x1:146,z0:566,z1:592}];
-  Object.assign(city,roadApi(city));return city}
+  city.inCore=inCore;Object.assign(city,roadApi(city));return city}
 
 // Right-hand traffic. Lane centre for travelling edge e from node `from`; lane 0 = right-most.
 function roadApi(city){const {nodes,edges}=city,NE=city.core.edges.length,Q={};
@@ -131,4 +131,10 @@ function roadApi(city){const {nodes,edges}=city,NE=city.core.edges.length,Q={};
   // random point on a sidewalk within [rmin,rmax] of (x,z): {x,z,edge,side}
   const sidewalkNear=(x,z,rmin,rmax,rng=Math.random)=>{for(let k=0;k<24;k++){const a=rng()*Math.PI*2,r=rmin+(rmax-rmin)*rng(),px=x+Math.sin(a)*r,pz=z+Math.cos(a)*r;const q=nearestEdge(px,pz),e=q.edge,A=nodes[e.a];const sd=rng()<.5?-1:1,o=e.w/2+SIDEWALK*.55;let X,Z,t;
       if(e.pts){if(!e.sw)continue;t=clamp(q.t,e.cut[0]+3,e.len-e.cut[1]-3);edgePoint(e,t,sd*o,Q2);X=Q2.x;Z=Q2.z}else{t=clamp(q.t,12,e.len-12);X=e.axis==='x'?A.x+t:A.x+sd*o;Z=e.axis==='x'?A.z+sd*o:A.z+t}const d=Math.hypot(X-x,Z-z);if(d>=rmin*.8&&d<=rmax*1.2)return{x:X,z:Z,edge:e,side:sd,t}}return null},Q2={};
-  return{other,laneOffset,lanePoint,edgePoint,nearestNode,nearestEdge,onRoad,path,signal,sidewalkNear}}
+  // which pavement: side of point (x,z) on the edge of a nearestEdge result; same sign convention as sidewalkNear
+  const sideOf=(q,x,z)=>{const e=q.edge;if(e.pts){edgePoint(e,q.t,0,Q2);return(x-Q2.x)*-Q2.dz+(z-Q2.z)*Q2.dx>=0?1:-1}const A=nodes[e.a];return(e.axis==='x'?z-A.z:x-A.x)>=0?1:-1};
+  /** point o metres beside the centre line on `side`: yaw = driving direction on that side, face = looking at the road */
+  const sidePoint=(e,t,side,o,out={})=>{const f=e.pts||e.axis==='x'?side:-side;edgePoint(e,t,f*o,out);out.face=Math.atan2(f*out.dz,-f*out.dx);if(f<0)out.yaw=Math.atan2(-out.dx,-out.dz);return out};
+  // distance from node n to the mouth of edge e: the crossing area ends there
+  const mouth=(n,e)=>e.cut?e.cut[e.a===n.id?0:1]:e.axis==='x'?n.hw:n.hd;
+  return{other,laneOffset,lanePoint,edgePoint,sideOf,sidePoint,mouth,nearestNode,nearestEdge,onRoad,path,signal,sidewalkNear}}

@@ -11,8 +11,8 @@ const SHOP=new Set(['pawnshop','kiosk','bar','restaurant','clothing','cafe','bar
 const HOME=new Set(['apartment','apartment_poor','house','home_start','villa']);
 const AWN=['#7d3029','#36523f','#2f4358','#8f7040','#573241','#3a3a3e'],NEON=['#ff2f7d','#22d3ff','#ffb21a','#a24dff','#2bff9a','#ff5a2a'];
 /** gap to the next building on each side (0 front,1 right,2 back,3 left) and its height */
-export function neighbours(city){const by=new Map();for(const b of city.buildings){(by.get(b.block)||by.set(b.block,[]).get(b.block)).push(b)}
-  for(const b of city.buildings){b._nb=[0,1,2,3].map(k=>{const a=b.yaw+k*H,nx=round(sin(a)),nz=round(cos(a)),ex=nx?b.hx:b.hz,wx=nx?b.hz:b.hx;let g=99,h=0;for(const o of by.get(b.block)){if(o===b)continue;const dx=o.x-b.x,dz=o.z-b.z,al=dx*nx+dz*nz,la=abs(dx*nz)+abs(dz*nx),oe=nx?o.hx:o.hz,ow=nx?o.hz:o.hx;if(al<=0||la>wx+ow-.5)continue;const q=al-ex-oe;if(q<g-.1){g=q;h=o.h}else if(q<g+.1)h=min(h,o.h)}return{g:max(0,g),h}})}}
+export function neighbours(city){const by=new Map();for(const b of city.core.buildings){(by.get(b.block)||by.set(b.block,[]).get(b.block)).push(b)}
+  for(const b of city.core.buildings){b._nb=[0,1,2,3].map(k=>{const a=b.yaw+k*H,nx=round(sin(a)),nz=round(cos(a)),ex=nx?b.hx:b.hz,wx=nx?b.hz:b.hx;let g=99,h=0;for(const o of by.get(b.block)){if(o===b)continue;const dx=o.x-b.x,dz=o.z-b.z,al=dx*nx+dz*nz,la=abs(dx*nz)+abs(dz*nx),oe=nx?o.hx:o.hz,ow=nx?o.hz:o.hx;if(al<=0||la>wx+ow-.5)continue;const q=al-ex-oe;if(q<g-.1){g=q;h=o.h}else if(q<g+.1)h=min(h,o.h)}return{g:max(0,g),h}})}}
 export function makeSpec(b){
   const R=makeRng(b.seed^0x5bd1),k=b.kind,d=b.look||b.district,s={R:b.seed,kind:k,shop:SHOP.has(k),home:HOME.has(k),h:b.h,fh:b.fh,w:b.w,d:b.d,trim:'#cfc6b4',roofC:'#8a8782',bay:2.8,alt:0,vols:[],fire:false,crown:'cornice'};
   s.det=b._nb[1].g>1.8&&b._nb[3].g>1.8;s.awn=R.pick(AWN);s.neon=R.pick(NEON);s.neon2=R.pick(NEON);

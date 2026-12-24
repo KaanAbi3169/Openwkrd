@@ -12,7 +12,7 @@ export function createMap(G,ui){
   const edgeName=e=>e.bridge?e.bridge.name:e.axis==='x'?rowName(nodes[e.a].j,nodes[e.a].x):VS[nodes[e.a].i]||'';
   M.street=(x,z)=>{const q=c.nearestEdge(x,z);return !q.edge||q.dist>26?'':edgeName(q.edge)};
   const DN=k=>DISTRICTS[k]?.name||'';M.district=(x,z)=>{const s=c.statue;if(s&&Math.hypot(x-s.x,z-s.z)<s.r+8)return'Statueninsel';return DN(c.districtAt(x,z))};
-  const place=()=>{const p=G.player,cur=G.interiors?.current;if(p&&p.pos.x>1500){const b=cur&&(cur.building||cur);const d=b&&b.door;return d?{x:d.x,z:d.z,yaw:d.yaw,inside:true}:{x:M.lx||0,z:M.lz||0,yaw:0,inside:true}}const v=p.vehicle;M.lx=p.pos.x;M.lz=p.pos.z;return{x:p.pos.x,z:p.pos.z,yaw:v?v.yaw:p.yaw,inside:false}};M.place=place;
+  const place=()=>{const p=G.player,cur=G.interiors?.current;if(p&&p.pos.x>2400){const b=cur&&(cur.building||cur);const d=b&&b.door;return d?{x:d.x,z:d.z,yaw:d.yaw,inside:true}:{x:M.lx||0,z:M.lz||0,yaw:0,inside:true}}const v=p.vehicle;M.lx=p.pos.x;M.lz=p.pos.z;return{x:p.pos.x,z:p.pos.z,yaw:v?v.yaw:p.yaw,inside:false}};M.place=place;
   /* land and water from baseHeight */
   const Q=3,NX=Math.round(SX/Q),NZ=Math.round(SZ/Q),coast=document.createElement('canvas');coast.width=NX;coast.height=NZ;{const g=coast.getContext('2d'),im=g.createImageData(NX,NZ),d=im.data;for(let j=0,k=0;j<NZ;j++)for(let i=0;i<NX;i++,k+=4){const x=X0+(i+.5)*Q,z=Z0+(j+.5)*Q,h=c.baseHeight(x,z);let C;if(h<c.SEA)C=h<c.SEA-3?[20,48,61]:[29,66,82];else if(x>315&&z>EAST.z1&&h<-.05)C=[150,130,92];else if(h>1.2)C=[44+h*.9,56+h*1.1,42+h*.7];else C=[42,44,47];d[k]=C[0];d[k+1]=C[1];d[k+2]=C[2];d[k+3]=255}g.putImageData(im,0,0)}
   const widths=[...new Set(c.edges.filter(e=>!e.bridge).map(e=>e.w))].sort((a,b)=>a-b),br=c.edges.filter(e=>e.bridge);
@@ -44,7 +44,7 @@ export function createMap(G,ui){
   /* ---- GPS ---- */
   const full=M.full={dirty:true,open:false},routes={mission:null,way:null};M.routes=routes;
   const plan=(r,pl)=>{r.px=pl.x;r.pz=pl.z;try{r.pts=c.path(pl.x,pl.z,r.x,r.z);const e=r.pts[r.pts.length-1];if(Math.hypot(e.x-r.x,e.z-r.z)<130)r.pts.push({x:r.x,z:r.z});let l=0;for(let i=1;i<r.pts.length;i++)l+=Math.hypot(r.pts[i].x-r.pts[i-1].x,r.pts[i].z-r.pts[i-1].z);r.len=l}catch{r.pts=null}};
-  M.setRoute=t=>{if(t&&!(t.x<1500))t=null;const o=routes.mission;if(t&&o&&o.x===t.x&&o.z===t.z)return;routes.mission=t?{x:t.x,z:t.z,color:t.color||'#ffd23f'}:null;if(t)plan(routes.mission,place());full.dirty=true};
+  M.setRoute=t=>{if(t&&!(t.x<2400))t=null;const o=routes.mission;if(t&&o&&o.x===t.x&&o.z===t.z)return;routes.mission=t?{x:t.x,z:t.z,color:t.color||'#ffd23f'}:null;if(t)plan(routes.mission,place());full.dirty=true};
   M.setWaypoint=t=>{routes.way=t?{x:t.x,z:t.z,color:'#6fb1ff',label:t.label}:null;if(t)plan(routes.way,place());full.dirty=true;G.bus.emit('waypoint',t)};
   const drawRoute=(g,r,w)=>{if(!r||!r.pts)return;g.beginPath();r.pts.forEach((p,i)=>i?g.lineTo(p.x,p.z):g.moveTo(p.x,p.z));g.lineJoin=g.lineCap='round';g.strokeStyle='#0c0d10';g.lineWidth=w*1.6;g.stroke();g.strokeStyle=r.color;g.lineWidth=w;g.stroke()};
   let gt=0;M.gps=dt=>{gt-=dt;if(gt>0)return;gt=.7;const pl=place();for(const k of ['mission','way']){const r=routes[k];if(!r)continue;const d=Math.hypot(r.x-pl.x,r.z-pl.z);if(k==='way'&&d<16&&!pl.inside){M.setWaypoint(null);ui.toast('Ziel erreicht',{icon:'pin',kind:'ok'});continue}if(Math.hypot(pl.x-r.px,pl.z-r.pz)>9)plan(r,pl)}};
@@ -71,7 +71,7 @@ export function createMap(G,ui){
     drawRoute(g,routes.mission,4.2/zoom);drawRoute(g,routes.way,4.2/zoom);g.setTransform(1,0,0,1,0,0);
     const bs=Math.round(17*D),hw=cv.width/2,put=(m,edge,size=bs)=>{let x=A*m.x+C*m.z+ex,y=B*m.x+E*m.z+ey;const dx=x-cx,dy=y-cy,l=Math.hypot(dx,dy),lim=hw-7*D-size/2;if(l>lim){if(!edge)return;x=cx+dx/l*lim;y=cy+dy/l*lim}g.drawImage(sprite(m.blip||'dot',m.color,size),x-size/2,y-size/2)};
     for(const p of pois)if(Math.abs(p.x-pl.x)<150&&Math.abs(p.z-pl.z)<150)put(p,false,Math.round(14*D));
-    for(const m of marks.values())if(m.blip!==false&&m.x<1500&&(m.edge||Math.abs(m.x-pl.x)<260&&Math.abs(m.z-pl.z)<260))put(m,m.edge);
+    for(const m of marks.values())if(m.blip!==false&&m.x<2400&&(m.edge||Math.abs(m.x-pl.x)<260&&Math.abs(m.z-pl.z)<260))put(m,m.edge);
     if(routes.way)put({x:routes.way.x,z:routes.way.z,color:'#6fb1ff',blip:'pin'},true);
     drawPolice(g,A,B,C,E,ex,ey,s,D);
     const fx=Math.sin(pl.yaw),fz=Math.cos(pl.yaw);arrow(g,cx,cy,Math.atan2(A*fx+C*fz,-(B*fx+E*fz)),8*D);
@@ -91,7 +91,7 @@ export function createMap(G,ui){
     const node=el('div.fmap',null,can,ov,el('div.bar',null,el('button.sq',{html:icon('back'),'aria-label':'Zurück','data-snd':'ui_back',onclick:()=>F.close()}),el('div.chips',null,chips)),el('div.zm',null,el('button.sq',{html:icon('target'),'aria-label':'Zu mir',onclick:()=>{const p=place();v.x=p.x;v.z=p.z;lim()}}),el('button.sq',{html:icon('plus'),'aria-label':'Näher',onclick:()=>zoomBy(1.5)}),el('button.sq',{html:icon('minus'),'aria-label':'Weiter weg',onclick:()=>zoomBy(1/1.5)})));
     full.open=true;full.dirty=true;F=ui.scr.open(node,{pause:true,kind:'map'});F.onClose=()=>{full.open=false;full.draw=null;removeEventListener('resize',size)};full.close=()=>F.close();
     const size=()=>{const d=Math.min(2,window.devicePixelRatio||1);can.width=ov.width=innerWidth*d;can.height=ov.height=innerHeight*d;lim()};size();addEventListener('resize',size);
-    const vis=()=>{const o=[];for(const p of pois)if(!hide.has(p.group))o.push(p);for(const m of marks.values())if(m.blip!==false&&m.x<1500&&!hide.has(m.group||'mission'))o.push(m);return o};
+    const vis=()=>{const o=[];for(const p of pois)if(!hide.has(p.group))o.push(p);for(const m of marks.values())if(m.blip!==false&&m.x<2400&&!hide.has(m.group||'mission'))o.push(m);return o};
     const sx=x=>(x-v.x)*v.s+innerWidth/2,sy=z=>(z-v.z)*v.s+innerHeight/2;
     const select=(t)=>{sel=t;card?.remove();card=null;full.dirty=true;if(!t)return;const dist=Math.hypot(t.x-pl.x,t.z-pl.z),isWay=routes.way&&Math.hypot(routes.way.x-t.x,routes.way.z-t.z)<2;const dd=M.district(t.x,t.z),nm=t.label||M.street(t.x,t.z)||dd;
       card=el('div.card',null,el('div.kerb'),el('b',{textContent:nm}),el('span',{textContent:[t.sub,dd!==nm&&dd,dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1).replace('.',',')+' km'].filter(Boolean).join(' · ')}),el('div.rw',null,ui.btn(isWay?'Route löschen':'Route setzen',()=>{M.setWaypoint(isWay?null:t);if(isWay)select(null);else F.close()},{cls:'pri',icon:'pin'}),ui.btn('Taxi '+money(M.taxiFare(t.x,t.z)),()=>M.taxi(t.x,t.z,t.label),{icon:'taxi'})));node.append(card)};

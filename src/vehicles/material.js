@@ -1,8 +1,8 @@
 // One Phong-based material for every vehicle part. Per-vehicle data lives in a float texture (W texels per row):
-// 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, nDents, decal cell | 5 hx, y0, y1, hz | 6..9 dents xyz+depth | 10 blink left, blink right, plate cell, scratches | 11 windscreen normal y, plane distance, wiper phase, cabin attached (glass dropped) | 12 tyre type, door opening z0, z1, open doors (1 left, 2 right)
+// 0 paint rgb, finish | 1 paint2 rgb, livery | 2 rim rgb, tint | 3 head, brake, reverse, siren | 4 dirt, burnt, bent, decal cell | 5 hx, y0, y1, hz | 6 cage origin | 7 1/cage size, mask of parts not drawn with the body | 8 glass 0..1 cracked, 2 gone (front, rear, left, right) | 9 broken lamps (front left, front right, rear left, rear right) | 10 blink left, blink right, plate cell, scratches | 11 windscreen normal y, plane distance, wiper phase, cabin attached (glass dropped) | 12 tyre type | 13 centre of the cracks in the windscreen, seed, bullet holes | 14..21 bullet holes xyz + radius. The shape of a bent body is in uDef (deform.js)
 // slot 13 = wiper: uv = pivot x, sweep angle; colour rg = pivot y (packed by tools/build-cars.mjs)
-import * as THREE from 'three';import {PROBE_GLSL} from '../render/probe.js';
-export const W=13,ROWS=128,PREVIEW0=112;
+import * as THREE from 'three';import {PROBE_GLSL} from '../render/probe.js';import {BEND_GLSL,CRACK_GLSL,NODES} from './deform.js';
+export const W=22,ROWS=128,PREVIEW0=112;
 export const FINISH={gloss:0,matte:1,metal:2,pearl:3};
 export const LIV={none:0,police:1,medic:2,taxi:3,company:4,bus:5,racing:6,side:7,twotone:8,checker:9,flames:10};
 const VP=/*glsl*/`
@@ -10,29 +10,32 @@ uniform highp sampler2D uVeh;
 #ifndef USE_BATCHING
 uniform vec2 uRow;
 #endif
-flat varying vec4 vT0;flat varying vec4 vT4;flat varying vec4 vT5;flat varying vec2 vRK;varying vec4 vLP;varying vec3 vCol;flat varying float vSlot;varying vec2 vTx;
+flat varying vec4 vT0;flat varying vec4 vT4;flat varying vec4 vT5;flat varying vec2 vRK;varying vec4 vLP;varying vec2 vDm;varying vec3 vCol;flat varying float vSlot;varying vec2 vTx;
 vec4 vd(int r,int i){return texelFetch(uVeh,ivec2(i,r),0);}
-`;
+${BEND_GLSL}`;
 const VC=/*glsl*/`
 #ifdef USE_BATCHING
 vec3 bdc=getBatchingColor(getIndirectIndex(gl_DrawID));vec2 rk=bdc.rg;
 #else
 vec2 rk=uRow;
 #endif
-int vr=int(rk.x+.5);vRK=rk;vT0=vd(vr,0);vT4=vd(vr,4);vT5=vd(vr,5);vSlot=floor(vcol.a*255.+.5);float dside=floor(vSlot/64.);vSlot-=dside*64.;vCol=vcol.rgb;vTx=uv;
+int vr=int(rk.x+.5);vRK=rk;vT0=vd(vr,0);vT4=vd(vr,4);vT5=vd(vr,5);vSlot=floor(vcol.a*255.+.5);float dside=floor(vSlot/32.);vSlot-=dside*32.;vCol=vcol.rgb;vTx=uv;
 `;
+// kinds (rk.y): 0 body, 1 wheel, 2 add-on, 3 part in body space (doors, bonnet, engine bay), 4 low-poly body
 const VB=/*glsl*/`
-vec3 transformed=vec3(position);vLP=vec4(position,0.);bool gone=dside>.5&&rk.y<.5&&mod(floor(vd(vr,12).w/dside),2.)>.5;   // the open door is drawn on its own
-if(vSlot>12.5&&vSlot<13.5){vec4 w=vd(vr,11);float nz=sqrt(max(.01,1.-w.x*w.x));vec3 n=vec3(0.,w.x,nz),pv=vec3(uv.x*4.-2.,(vcol.r*65280.+vcol.g*255.)/65535.*4.,0.);pv.z=(w.y-w.x*pv.y)/nz;float a=(uv.y*4.-2.)*w.z,c=cos(a),s=sin(a);vec3 q=position-pv;transformed=pv+q*c+cross(n,q)*s+n*(dot(n,q)*(1.-c)+.012*smoothstep(0.,.08,w.z));}
-if(vT4.z>.5&&(rk.y<.5||rk.y>2.5)){float dn=0.;for(int i=0;i<4;i++){if(float(i)>=vT4.z)break;vec4 d=vd(vr,6+i);vec3 q=position-d.xyz;float w=d.w*(1.-smoothstep(0.,1.15,length(q*vec3(1.,1.25,1.))));if(w>0.){vec3 dir=normalize(vec3(-d.x*vT5.w/vT5.x*.6,-.12,-d.z*.6)+vec3(0.,0.,1e-4));float n=sin(position.x*13.+position.y*9.)*sin(position.z*11.+position.y*15.);transformed+=dir*w*(1.+n*.45);dn+=w;}}vLP.w=min(dn*3.,1.);}
-if(gone)transformed=vec3(0.);
+vec3 objectNormal=vec3(normal),bdP=vec3(position);vLP=vec4(position,0.);vDm=vec2(0.);bool gone=false,sheet=rk.y<.5||rk.y>2.5;
+if(sheet&&dside>.5){int t=int(dside+.5);if(t>6)t=position.x>0.?7:8;gone=((int(vd(vr,7).w+.5)>>(t-1))&1)==1;if(gone&&rk.y>3.5){gone=false;vDm.y=1.;}}
+if(vSlot>12.5&&vSlot<13.5){vec4 w=vd(vr,11);float nz=sqrt(max(.01,1.-w.x*w.x));vec3 n=vec3(0.,w.x,nz),pv=vec3(uv.x*4.-2.,(vcol.r*65280.+vcol.g*255.)/65535.*4.,0.);pv.z=(w.y-w.x*pv.y)/nz;float a=(uv.y*4.-2.)*w.z,c=cos(a),s=sin(a);vec3 q=position-pv;bdP=pv+q*c+cross(n,q)*s+n*(dot(n,q)*(1.-c)+.012*smoothstep(0.,.08,w.z));}
+if(sheet&&vT4.z>.5){vec2 b=bend(bdP,objectNormal,vr,vd(vr,6).xyz,vd(vr,7).xyz);vDm.x=b.x;vLP.w=min(1.,b.y+b.x*.2);}
+if(gone)bdP=vec3(0.);
 `;
 const FP=/*glsl*/`
 uniform highp sampler2D uVeh;uniform sampler2D uAtlas;uniform sampler2D uAtlasM;uniform sampler2D uAtlas2;uniform sampler2D uDecal;uniform samplerCube uEnv;uniform float uEnvOn;uniform float uT;uniform float uNight;uniform float uWet;uniform vec3 uSkyTop;uniform vec3 uSkyHor;uniform vec3 uGnd;
-flat varying vec4 vT0;flat varying vec4 vT4;flat varying vec4 vT5;flat varying vec2 vRK;varying vec4 vLP;varying vec3 vCol;flat varying float vSlot;varying vec2 vTx;
+flat varying vec4 vT0;flat varying vec4 vT4;flat varying vec4 vT5;flat varying vec2 vRK;varying vec4 vLP;varying vec2 vDm;varying vec3 vCol;flat varying float vSlot;varying vec2 vTx;
 float bdAO,bdRefl,bdF0,bdSpec,bdShin,bdMetal;vec3 bdPaint;
 vec4 vd(int i){return texelFetch(uVeh,ivec2(i,int(vRK.x+.5)),0);}
 ${PROBE_GLSL}
+${CRACK_GLSL}
 float bdTread=0.;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -64,12 +67,15 @@ const FM=/*glsl*/`
  vec3 ln=cross(dFdx(p),dFdy(p));ln/=max(length(ln),1e-12);if(dot(ln,p-vec3(0.,.8,p.z*.8))<0.)ln=-ln;
  bdAO=1.;float ao=vCol.r;
  if(s<.5){vec3 pc=vT0.rgb;float L=vd(1).a;if(L>.5&&(vRK.y<.5||vRK.y>2.5))livery(pc,p,ln,L);bdAO=ao;isP=1.;alb=pc*ao;bdPaint=pc;}
- else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=.22;bdShin=1400.;if(vd(11).w>.5)discard;}
+ else if(s<1.5){float tn=vd(2).a;alb=mix(vec3(.045,.055,.065),vec3(.004),tn);alb*=.6+.6*smoothstep(.2,1.,(p.y-vT5.y)/(vT5.z-vT5.y));bdAO=ao;bdRefl=1.;bdF0=.1;bdSpec=.22;bdShin=1400.;if(vd(11).w>.5)discard;
+  if(vT4.z>.5){float pn=floor(vCol.g*7.083+.5);vec4 G=vd(8);float g=pn<.5?G.x:pn<1.5?G.y:pn<2.5?G.z:pn<3.5?G.w:pn<4.5?min(G.z,.9):pn<5.5?min(G.w,.9):0.;
+   if(g>1.5){alb=vec3(.006);bdRefl=0.;bdSpec=0.;}else if(g>.01){vec4 k=vd(13);float ck=pn<.5?cracks(vec2(p.x,p.y*1.4),k.xy*vec2(1.,1.4),g,k.z):cracks(pn<1.5?p.xy:p.zy,pn<1.5?vec2(k.z*.6-.3,vT5.z*.8):vec2(k.z*.5-.1,vT5.z*.78),g,k.z+pn*.13);alb=mix(alb,vec3(.5,.55,.57),ck*.85);bdRefl*=1.-ck*.75;}}}
  else if(s>7.5&&s<8.5||s>19.5&&s<23.5){bool tx=s>19.;vec3 t=tx?texture2D(uAtlas,vTx).rgb:vCol;alb=t*(tx?1.1:.4);bdAO=tx?.35+.65*ao:1.;bdRefl=.55;bdF0=.07;bdSpec=.9;bdShin=140.;vec4 l=vd(3),b=vd(10);float lum=dot(t,vec3(.34));float bl=p.x>0.?b.x:b.y;vec3 e=vec3(0.);
   float warm=step(t.b*2.2,t.r)*step(.12,t.r),red=step(t.g*2.6,t.r)*step(.06,t.r)*step(p.z,0.),org=(1.-red)*warm,wh=(1.-red)*(1.-org);
   if(s>22.5)e=vec3(1.,.36,.02)*bl*(1.+lum*4.);else if(s>21.5)e=vec3(l.z*(.8+lum*3.));else if(s>19.5&&s<20.5)e=l.x*vec3(1.,.95,.85)*(.55+lum*5.);
   else{if(p.z>0.)e+=wh*l.x*vec3(1.,.95,.85)*(1.+lum*5.);else e+=wh*l.z*(.4+lum*2.);
-  e+=red*vec3(1.,.035,.02)*(l.x*.45+l.y*2.6)*(.35+lum*4.);e+=org*vec3(1.,.36,.02)*bl*3.;}totalEmissiveRadiance+=e*(1.-vT4.y);}
+  e+=red*vec3(1.,.035,.02)*(l.x*.45+l.y*2.6)*(.35+lum*4.);e+=org*vec3(1.,.36,.02)*bl*3.;}
+  if(vT4.z>.5){vec4 B=vd(9);float bk=p.z>0.?(p.x>0.?B.x:B.y):(p.x>0.?B.z:B.w);if(bk>.5){float q=step(.5,vn(p.xy*42.+p.z*20.));e*=.0;alb=mix(alb*.5,vec3(.012),q);bdRefl*=.15+.5*(1.-q);bdSpec*=1.-q;}}totalEmissiveRadiance+=e*(1.-vT4.y);}
  else if(s<3.5){vec3 t=texture2D(uAtlas,vTx).rgb,k=texture2D(uAtlasM,vTx).rgb;vec4 r=vd(2);float m=smoothstep(.35,.75,k.b)*smoothstep(.04,.2,t.r),disc=step(length((vTx-vec2(.3672,.1592))*vec2(1.,1.)),.046);bdAO=ao;alb=mix(t*1.15+.004,mix(t.r*r.rgb*1.7,t,disc),m)*ao;bdRefl=mix(.12*(1.-k.g),.95,m);bdF0=mix(.04,.45,m);bdMetal=m*.85;bdPaint=mix(r.rgb,vec3(.6),disc);bdSpec=m*.9+.05;bdShin=mix(10.,60.,m);
   if(vCol.g>.6&&m<.5){float q=vCol.g;alb=mix(vec3(.017),vec3(.026,.025,.024),smoothstep(.9,.97,q))*mix(.55,1.,ao);bdTread=1.;bdRefl=.05;bdSpec=.16;bdShin=14.;}}
  else if(s>15.5&&s<16.5){float q=vCol.g;float ring=.5+.5*sin(q*900.);alb=vec3(.42,.42,.43)*(.8+.2*ring)*mix(.5,1.,ao);bdPaint=vec3(.6);bdMetal=.8;bdRefl=.55;bdF0=.5;bdSpec=.8;bdShin=40.;if(q<.36){alb=vec3(.07,.065,.06);bdMetal=0.;bdRefl=.05;bdF0=.04;}
@@ -90,13 +96,16 @@ const FM=/*glsl*/`
  if(isP>.01){float R=fin<.5?.9:fin<1.5?.07:fin<2.5?.85:1.;bdRefl=mix(bdRefl,R,isP);bdF0=mix(bdF0,fin<.5?.055:fin<1.5?.03:fin<2.5?.2:.12,isP);bdMetal=mix(bdMetal,fin<1.5?0.:fin<2.5?.6:.35,isP);bdSpec=mix(bdSpec,fin>.5&&fin<1.5?.1:1.1,isP);bdShin=mix(bdShin,fin>.5&&fin<1.5?9.:150.,isP);
   if(fin>1.5&&fin<2.5)alb*=.86+.28*vn(p.zy*90.+p.x*70.);}
  float low=1.-smoothstep(.0,.55,(p.y-vT5.y)/max(.3,vT5.z-vT5.y));float d=vT4.x*(.35+.75*low)*(.45+.8*vn(p.zy*5.+p.x*4.));if(s>.5&&s<1.5)d*=.45;d=clamp(d,0.,.85);alb=mix(alb,vec3(.16,.12,.075),d);bdRefl*=1.-d;bdSpec*=1.-d;
- float sc=vLP.w*step(.42,vn(p.zy*9.+p.x*8.))*isP;alb=mix(alb,vec3(.22,.21,.2),sc*.6);bdRefl*=1.-vLP.w*.4;
+ float sc=0.;if(vLP.w>.01){vec3 an=abs(ln);vec2 g=an.y>.7?vec2(p.x,p.z):an.x>an.z?vec2(p.z,p.y):vec2(p.x,p.y);   // dragged along the other surface: streaks, bare metal only where it is worst
+  float st=vn(vec2(g.x*2.6,g.y*74.))*.62+vn(vec2(g.x*11.,g.y*190.))*.38,pt=vn(g*3.1+4.)*.55+vn(g*8.3)*.45;sc=vLP.w*smoothstep(.42,.75,st*.6+pt*.55)*isP;alb=mix(alb,mix(alb*.42+.05,vec3(.27,.265,.26),smoothstep(.62,.78,st)*vLP.w),sc*.8);bdRefl*=1.-max(sc*.85,vLP.w*.3);bdSpec*=1.-sc*.6;}
  // key marks and scrapes: a few hair-thin lines, denser around dents, plus dull scuffed patches
  float sx=vd(10).w;if(sx>.01&&isP>.3){float hz=abs(ln.y)>.7?p.x:p.y,amt=clamp(sx*.5+vLP.w*.5,0.,.9),fw=length(vViewPosition);
   float L1=0.;for(int k=0;k<2;k++){float s1=k==0?1.:-1.;vec2 g=vec2(p.z*(2.3+float(k)),hz*31.+p.z*s1*(1.5+float(k)*2.)+vn(vec2(p.z*2.5,hz*3.+float(k)*9.))*1.5);float row=floor(g.y),x=g.x+h21(vec2(row,3.+float(k)))*9.,rn=h21(vec2(row,floor(x)));float f=abs(fract(g.y)-.5),e=fract(x),w=.01+.022*h21(vec2(row,floor(x)+5.)),aa=fwidth(g.y);
    L1=max(L1,smoothstep(w+aa,w*.4,f)*smoothstep(.02,.3,e)*smoothstep(.75,.5,e)*step(1.-amt*.15,rn));}
   L1*=smoothstep(16.,5.,fw);float sc2=smoothstep(.6,.8,vn(vec2(p.z*2.6,hz*7.)+7.))*smoothstep(.3,.9,amt)*(.25+.55*vn(vec2(p.z*22.,hz*190.)))*.55;
   alb=mix(alb,mix(alb*.45+.16,alb*.35,step(.45,bdPaint.g)),L1*.7*isP);alb=mix(alb,vec3(.2,.195,.19),sc2*isP);bdRefl*=1.-max(L1*.6,sc2);}
+ if(vT4.z>.5){float nh=vd(13).w;if(nh>.5&&length(vViewPosition)<30.)for(int i=0;i<8;i++){if(float(i)>=nh)break;vec4 h=vd(14+i);float r=length(p-h.xyz)/h.w;if(r<3.2){alb=mix(alb,vec3(.42,.42,.43),smoothstep(2.6,1.5,r+vn(p.zy*160.)*.8));alb=mix(alb,vec3(.004),smoothstep(1.25,1.,r));bdRefl*=smoothstep(1.,3.2,r);bdSpec*=smoothstep(.9,1.4,r);}}}
+ if(vDm.y>.5){alb=vec3(.012);bdRefl=0.;bdSpec=.02;isP=0.;}
  float bu=vT4.y;if(bu>.01){float k=vn(p.zy*6.+p.x*5.);alb=mix(alb,mix(vec3(.012),vec3(.09,.045,.025),k*k),bu);bdRefl*=1.-bu;bdSpec*=1.-bu*.9;}
  alb*=mix(1.,.82,uWet*isP);if(isP>.5||s<1.5)bdRefl=min(1.2,bdRefl+uWet*.25*(1.-bu));
  diffuseColor.rgb=alb*(1.-bdMetal*.55);}
@@ -111,7 +120,8 @@ if(bdTread>.5){float q=vCol.g,dist=length(vViewPosition);if(dist<9.){vec3 p=vLP.
   float t=smoothstep(.93,.96,q);h=mix(rg+bd,tr*1.6,t);float k=smoothstep(9.,3.,dist)*.0035;
   vec3 sX=dFdx(-vViewPosition),sY=dFdy(-vViewPosition),r1=cross(sY,normal),r2=cross(normal,sX);float dt=dot(sX,r1);vec3 gd=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2)*k;normal=normalize(abs(dt)*normal-gd);
   diffuseColor.rgb*=mix(1.,mix(.35,1.05,tr),t*smoothstep(9.,4.,dist));}}
-if(vLP.w>.01){vec3 q=vLP.xyz*9.;normal=normalize(normal+(vec3(vn(q.zy+3.),vn(q.xz),vn(q.yx+7.))-.5)*vLP.w*1.5);}
+if(vDm.x>.02){vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(fn,normal)<0.)fn=-fn;normal=normalize(mix(normal,fn,clamp(vDm.x*1.5,0.,.7)));}   // creased metal shows its facets
+if(vLP.w>.01){vec3 q=vLP.xyz*9.;normal=normalize(normal+(vec3(vn(q.zy+3.),vn(q.xz),vn(q.yx+7.))-.5)*vLP.w*.55);}
 `;
 const FE=/*glsl*/`
 {vec3 V=normalize(vViewPosition);vec3 Rw=inverseTransformDirection(reflect(-V,normal),viewMatrix);float nv=clamp(dot(normal,V),0.,1.);float fr=bdF0+(1.-bdF0)*pow(1.-nv,5.);vec3 wp=(-vViewPosition)*mat3(viewMatrix)+cameraPosition;float isC=step(vSlot,.5)+step(10.5,vSlot)*step(vSlot,11.5)+step(23.5,vSlot);float rough=isC>.5?(vT0.a>.5&&vT0.a<1.5?4.5:0.):clamp(4.-bdShin*.02,0.,4.);vec3 e=envC(Rw,wp,rough);
@@ -123,9 +133,9 @@ const FE=/*glsl*/`
 export function makeMaterial(G,U){
   const m=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:80});m.name='vehicle';
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,m.userData.u||{});
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 vcol;\n').replace('#include <batching_pars_vertex>','#include <batching_pars_vertex>\n'+VP).replace('#include <color_vertex>',VC).replace('#include <begin_vertex>',VB);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 vcol;\n').replace('#include <batching_pars_vertex>','#include <batching_pars_vertex>\n'+VP).replace('#include <color_vertex>',VC).replace('#include <beginnormal_vertex>',VB).replace('#include <begin_vertex>','vec3 transformed=bdP;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vViewPosition;\n'+FP).replace('#include <map_fragment>',FM).replace('#include <color_fragment>','').replace('#include <normal_fragment_maps>',FN).replace('#include <lights_phong_fragment>','#include <lights_phong_fragment>\nmaterial.specularColor=vec3(.05+bdF0)*bdSpec;material.specularShininess=bdShin;').replace('#include <envmap_fragment>',FE).replace('#include <specularmap_fragment>','float specularStrength=1.;').replace('#include <lights_phong_pars_fragment>',THREE.ShaderChunk.lights_phong_pars_fragment.replace('varying vec3 vViewPosition;',''))};
-  m.customProgramCacheKey=()=>'vehicle7';return m}
+  m.customProgramCacheKey=()=>'vehicle8';return m}
 
 /* ---- decals: 16 text cells 512x64 (top half) and 128 plate cells 128x32 (bottom half) ---- */
 const LET='ABCDEFGHKLMNPRSTUVWXYZ';
@@ -139,3 +149,9 @@ export function makeDecals(){const c=document.createElement('canvas');c.width=c.
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;t.anisotropy=4;t.minFilter=THREE.LinearMipmapLinearFilter;
   const custom=new Map();let nx=112;return{tex:t,names,/** cell for a custom text (16 slots, oldest reused) */cell(s){s=String(s).toUpperCase().slice(0,10);if(custom.has(s))return custom.get(s);const i=nx;nx=nx>=127?112:nx+1;for(const [k,v] of custom)if(v===i)custom.delete(k);custom.set(s,i);plate(i,s);t.needsUpdate=true;return i}}}
 export function makeData(){const d=new Float32Array(W*ROWS*4),t=new THREE.DataTexture(d,W,ROWS,THREE.RGBAFormat,THREE.FloatType);t.needsUpdate=true;return t}
+/** displacement cages, one row per vehicle */
+export function makeCages(){const t=new THREE.DataTexture(new Float32Array(NODES*ROWS*4),NODES,ROWS,THREE.RGBAFormat,THREE.FloatType);t.needsUpdate=true;return t}
+/** depth material of the shadow proxies: they bend like the bodies they stand for */
+export function makeShadowDepth(U){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});m.name='vehicle-shadow-depth';m.onBeforeCompile=s=>{s.uniforms.uVeh=U.uVeh;s.uniforms.uDef=U.uDef;
+    s.vertexShader=s.vertexShader.replace('#include <batching_pars_vertex>',`#include <batching_pars_vertex>\nuniform highp sampler2D uVeh;\nvec4 vd(int r,int i){return texelFetch(uVeh,ivec2(i,r),0);}\n${BEND_GLSL}`).replace('#include <begin_vertex>','vec3 transformed=vec3(position);\n#ifdef USE_BATCHING_COLOR\n{int r=int(getBatchingColor(getIndirectIndex(gl_DrawID)).r+.5);if(vd(r,4).z>.5){vec3 n=vec3(normal);bend(transformed,n,r,vd(r,6).xyz,vd(r,7).xyz);}}\n#endif')};
+  m.customProgramCacheKey=()=>'vehshadow1';return m}

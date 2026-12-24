@@ -6,7 +6,7 @@ import {key,tileOf} from './tile-ground.js';import {REGIONS} from './outland.js'
 import {along,latticeHeight} from './ground.js';
 import {Geo} from './building-geo.js';import {W,F,T} from './building-mat.js';
 import {makeRng} from '../core/util.js';
-import {createFx} from './landmarks-fx.js';
+import {createFx} from './landmarks-fx.js';import {createSigns} from './worldsigns.js';
 const PI=Math.PI,CONT=['#b4432f','#2d5d8c','#3c7a55','#c98a2b','#7d868c','#8c3a56','#d9d4c6','#285866'];
 export function marksOf(){const M=new Map();for(const r of REGIONS)for(const m of r.marks||[]){if(m.x===undefined)continue;const[i,j]=tileOf(m.x,m.z),k=key(i,j);(M.get(k)||M.set(k,[]).get(k)).push(m)}return M}
 /** ground that belongs to a landmark (no plants, no furniture): list of {x,z,hx,hz,yaw} */
@@ -134,7 +134,7 @@ export function createMarks(G,parent){const A=G.buildings;if(!A||!A.material)ret
   const group=new THREE.Group();group.name='landmarks';group.matrixAutoUpdate=false;parent.add(group);let tris=0;const near=[];
   const mesh=(g,cast)=>{tris+=g.ni/3;const q=new THREE.Mesh(g.build(),mat);q.castShadow=cast;q.receiveShadow=true;q.matrixAutoUpdate=false;group.add(q);return q};
   for(const g of big.values())near.push(mesh(g,true));for(const g of small.values()){const q=mesh(g,true);q.userData.small=true;near.push(q)}
-  const fx=createFx(G,group,all);
-  return{group,tris,marks:all,ms:performance.now()-t0,fx,
+  G._marks=all;const fx=createFx(G,group,all),signs=createSigns(G,group);delete G._marks;
+  return{group,tris,marks:all,ms:performance.now()-t0,fx,signs,
     look(p){const R=G.render?.quality?.drawDist||400;for(const q of near){const s=q.geometry.boundingSphere,d=Math.hypot(s.center.x-p.x,s.center.z-p.z)-s.radius;q.castShadow=d<60;if(q.userData.small)q.visible=d<Math.max(420,R*.9)}},
     update(dt){fx.update(dt)}}}

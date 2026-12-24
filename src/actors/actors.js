@@ -55,7 +55,7 @@ export default function create(G){
       this.health=this.maxHealth=o.maxHealth||o.health||100;if(o.health)this.health=o.health;this.armor=o.armor||0;this.dead=false;
       this.radius=.32;this.height=1.8;this.accel=o.accel||16;this.weapon=o.weapon||'fists';this.aiming=false;this.crouch=false;
       this.downUntil=0;this.isDown=false;this.getUpUntil=0;this.stunUntil=0;this.invulnerable=!!o.invulnerable;
-      this.vehicle=null;this.seat=-1;this.brain=o.brain||null;this.grounded=true;this.airT=0;this.swimming=false;this.fallV=0;this.stepOff=0;this.motion=null;
+      this.vehicle=null;this.seat=-1;this.brain=o.brain||null;this.grounded=true;this.airT=0;this.swimming=false;this.fallV=0;this.stepV=0;this.stepOff=0;this.motion=null;
       this.hitCd=0;this.painCd=0;this.bumpCd=0;this.diedAt=0;this.dist=0;this.visible=true;this.lod=-1;this.acc=0;this.brainAcc=0;this.anim=null;this.standOn=null;this.removed=false;this.bal=null;this.tw=0;this.riseT=0;
       for(const k in o)if(!(k in this)&&k!=='x'&&k!=='y'&&k!=='z')this[k]=o[k];
       this.pos.y=G.collision.floorAt(this.pos.x,this.pos.z,o.y!=null?o.y+.6:1e9);if(o.y==null&&this.pos.y>G.collision.groundAt(this.pos.x,this.pos.z)+3)this.pos.y=G.collision.groundAt(this.pos.x,this.pos.z);
@@ -273,11 +273,17 @@ export default function create(G){
   const TM=[0,0];const toModel=(a,x,z)=>{const c=Math.cos(a.yaw),s=Math.sin(a.yaw);TM[0]=x*c-z*s;TM[1]=x*s+z*c;return TM};
 
   /* ---------------- visuals ---------------- */
+  /** visible height of the body: a spring that aims at the floor a little ahead, so the pelvis starts to rise or sink before the step and never jerks */
+  const HW=15,LEAD=2/HW;
+  function height(a,dt){if(a.grounded&&a.dist<26&&!a.isDown&&!a.dead&&!a.motion&&!a.vehicle&&dt>0){let y=a.pos.y;const mv=a.speed>.25;if(!mv&&Math.abs(a.stepOff)+Math.abs(a.stepV)<.002){a.stepOff=a.stepV=0;return}
+      if(mv&&!a.vehStand){const h=floor(a.pos.x+a.vel.x*LEAD,a.pos.z+a.vel.z*LEAD,y+STEP);if(Math.abs(h-y)<.66)y=h}
+      a.stepV+=((y-a.pos.y-a.stepOff)*HW*HW-2*HW*a.stepV)*dt;a.stepOff+=a.stepV*dt}
+    else{a.stepV=0;a.stepOff=damp(a.stepOff,0,13,dt)}}
   function visual(a,dt){const dx=a.pos.x-camP.x,dy=a.pos.y+1-camP.y,dz=a.pos.z-camP.z,d=Math.hypot(dx,dy,dz);a.dist=d;const pl=a.kind==='player';
     const far=Math.min(150,(G.render?.quality?.drawDist||300)*.5);const front=dx*camF.x+dy*camF.y+dz*camF.z;
     let vis=pl||(d<far&&(d<4||front>-1.5&&front>d*.35));if(a.vehicle&&!pl&&(d>42||a.vehicle.hideOccupants&&!a.vehicle.cab))vis=false;a.visible=vis;a.object.visible=vis&&!a.hidden;
     const lod=pl||d<16?0:d<42?1:2;if(vis&&lod!==a.lod){a.lod=lod;say(()=>a.model.setLOD?.(lod))}
-    a.stepOff=damp(a.stepOff,0,13,dt);
+    height(a,dt);
     if(!a.vehicle){a.object.position.set(a.pos.x,a.pos.y+a.stepOff-(a.sink||0),a.pos.z);const o=a.object.rotation;o.y=a.yaw;
       // tumble while thrown (the model leans into turns by itself)
       let rz=0,rx=0;if((a.isDown||a.dead)&&!a.grounded&&a.airT>.08&&a.model.down!=='rag')rx=clamp(-a.vel.y*.12,-.9,.9);o.z=damp(o.z,rz,8,dt);o.x=damp(o.x,rx,8,dt)}

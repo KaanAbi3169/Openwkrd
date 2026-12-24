@@ -15,7 +15,7 @@ export class Anim{
   constructor(rig){this.rig=rig;this.S=new Solver(rig);this.out=new Float32Array(FS);this.snap=new Float32Array(FS);this.fade=0;this.fadeT=1;
     this.loco={speed:0,strafe:0,aiming:false,aimPitch:0,aimYaw:0,crouch:false,air:false,swim:false,drive:false,steer:0,sit:false,seatY:null,pose:null,combat:false,drunk:0,injured:0,look:null,panic:false};
     this.R=new Float64Array([0,0,0,1]);this.key='';this.keyT=0;this.ph=Math.random();this.time=Math.random()*20;this.act=null;this.up=null;this.v=0;this.th=0;this.rev=1;this.aw=0;this.gw=0;this.cw=0;this.ap=0;this.ay=0;this.lean=0;this.pit=0;this.vp=0;this.sq=0;this.sv=0;this.ly=0;this.lp=0;this.yaw=null;this.yr=0;this.kick=0;this.fx=0;this.fxv=0;this.fz=0;this.fzv=0;this.steer=0;
-    this.gun=null;this.gk=null;this.rl=0;this.rlD=1;this.rag=null;this.down=null;this.idleClip='idle';this.first=true;this.trig=0;this.onStep=null;this.gq=new Float32Array(4);this.gp=new Float32Array(3);this.prop=null;this.yOff=0;this.poseClip=null;this.g=new Gait();this.sp=new Float32Array(14);this.mv=0;this.rw=0;this.sw2=0;this.vz=0;this.vx=0;this.af=0;this.al=0;this.effort=0;this.armK=1;this.posture=0;this.shrug=0;this.wob=0;this.drop=0;this.ic='';this.io='';this.ib=1}
+    this.gun=null;this.gk=null;this.rl=0;this.rlD=1;this.rag=null;this.down=null;this.idleClip='idle';this.first=true;this.trig=0;this.onStep=null;this.gq=new Float32Array(4);this.gp=new Float32Array(3);this.prop=null;this.yOff=0;this.poseClip=null;this.g=new Gait();this.sp=new Float32Array(14);this.mv=0;this.rw=0;this.sw2=0;this.vz=0;this.vx=0;this.af=0;this.al=0;this.effort=0;this.armK=1;this.posture=0;this.shrug=0;this.wob=0;this.drop=0;this.dv=0;this.ic='';this.io='';this.ib=1}
   /* ---- public ---- */
   setLoco(o){Object.assign(this.loco,o)}
   play(name,o={}){if(!name){this.stop();return 0}name=ALIAS[name]||name;if(name==='reload')return this.reload(o.dur||1.6);if(name==='shoot'||name==='Gun_Shoot'){this.fire();return .1}
@@ -159,9 +159,9 @@ export class Anim{
     if(key==='bike'&&Math.abs(L.speed)<.6&&this.keyT>.35){const y=this.yOff;B[PL]=.33;B[PL+1]=.05-Math.min(0,-y*0);B[PL+2]=.1;Q[0]=Q[1]=Q[2]=0;Q[3]=1;qlerp(B,68,B,68,Q,0,1)}
     this.ground(B,P,dt,key);{const b=L.bal,g=this.g,w=b&&b.on&&key==='stand'?Math.sin(Math.PI*clamp(b.u)):0;S.soft[0]=g.st[0]===3?w:0;S.soft[1]=g.st[1]===3?w:0}S.legs(B);this.gl=gl;this.gr=gr}
   /** the pelvis sits only as high as the legs that carry it can reach (kerbs, stairs, slopes and long strides all end up here) */
-  ground(B,P,dt,key){const g=this.g,k=1-Math.exp(-13*dt);let lim=0;
+  ground(B,P,dt,key){const g=this.g;let lim=0;
     if(key==='stand'&&!this.yOff){const D=this.S.D,o=this.rig.off,L=this.rig.leg[0]+this.rig.leg[1]-.004,w=this.act?1-ease(this.act.w):1;if(w>.01)for(let s=0;s<2;s++){const c=g.contact[s],sl=c?0:g.st[s]?(g.u[s]>.65?(1-g.u[s])*.9:9):9;if(sl>1)continue;const j=s?54:45,p=s?PR:PL;qrot(V,20,D,0,o[j],o[j+1],o[j+2]);const x=B[p]-P[0]-V[20],z=B[p+2]-P[2]-V[22],q=L*L-x*x-z*z,top=B[p+1]+Math.sqrt(Math.max(.09,q))-P[1]-V[21]+sl;if(top*w<lim)lim=top*w}lim=Math.max(lim,-.42)}
-    if(lim<this.drop)this.drop=Math.max(lim,this.drop-3.2*dt);else this.drop+=(lim-this.drop)*k;if(this.drop>-.0015)return;for(let j=0;j<15;j++)P[j*3+1]+=this.drop}
+    if(dt>0){const e=lim-this.drop,v=e<0?Math.max(-3.2,e*26):e*13;this.dv+=clamp(v-this.dv,-60*dt,60*dt);this.drop=Math.min(0,this.drop+this.dv*dt)}if(this.drop>-.0015)return;for(let j=0;j<15;j++)P[j*3+1]+=this.drop}
   write(M){this.S.write(M,GM(this.gl||0),GM(this.gr||0),(this.gk&&!this.gk.melee&&!this.prop)?.45-this.trig:0);
     // hand frame of the held object
     const S=this.S,D=S.D;qmul(this.gq,0,D,56,GUNQ,0);const tl=!this.prop&&this.gk&&this.gk.tilt;if(tl){qeuler(Q,0,tl,0,0);qmul(this.gq,0,this.gq,0,Q,0)}S.palm(1,this.gp,0)}

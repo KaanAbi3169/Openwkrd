@@ -57,7 +57,7 @@ export default function create(G){
     // aim magnetism for touch: strong while snapping on, then soft; any look input wins
     if(aim&&!scoped&&a.autoAim&&I.lastDevice!=='kb'&&moved<.02*dt*60){if(a.autoAim!==lastAim){lastAim=a.autoAim;aimIn=.4}G.actors.bodyPos(a.autoAim,V);V.sub(cam.position);const ty=Math.atan2(V.x,V.z),tp=-Math.atan2(V.y,Math.hypot(V.x,V.z));const k=aimIn>0?11:3.2;aimIn=Math.max(0,aimIn-dt);const e=1-Math.exp(-k*dt);C.yaw=wrap(C.yaw+wrap(ty-C.yaw)*e);C.pitch+=(clamp(tp,-1,1.1)-C.pitch)*e}
     else if(!aim&&!manual&&a.speed>1.2&&!a.lock&&!a.dead){ // gentle drift behind the runner
-      const r=wrap(a.yaw-C.yaw),k=(I.lastDevice==='kb'?.35:1)*(sprint?1.5:1);C.yaw=wrap(C.yaw+Math.sin(r)*k*dt*clamp(a.speed/5));C.pitch=damp(C.pitch,.16,.5*k,dt)}
+      const r=wrap(a.yaw-C.yaw),k=(I.lastDevice==='kb'?.35:1)*(sprint?1.5:1);C.yaw=wrap(C.yaw+Math.sin(r)*k*dt*clamp(a.speed/5));C.pitch=damp(C.pitch,.1,.5*k,dt)}
     else if(a.lock&&!manual){const r=wrap(Math.atan2(a.lock.pos.x-a.pos.x,a.lock.pos.z-a.pos.z)-C.yaw);if(Math.abs(r)>.5)C.yaw=wrap(C.yaw+r*1.6*dt)}
     back=I.is('lookback')&&!aim;
     if(scoped){piv.set(a.pos.x+Math.sin(C.yaw)*.25,a.pos.y+(a.crouch?1.1:1.62),a.pos.z+Math.cos(C.yaw)*.25);cam.position.copy(piv);const sw=.0022;cam.rotation.set(-C.pitch+Math.sin(t*1.1)*sw,wrap(C.yaw+Math.PI+Math.sin(t*.7)*sw),0);a.object.visible=false;occl=.4;setScope(true);finish(dt,C.scopeFov,14);return}
@@ -66,9 +66,9 @@ export default function create(G){
     let rise=0;if(a.camRise&&a.motion&&G.time<a.camRise.t+a.camRise.dur+.3){const r=a.camRise;rise=EASE.inout(clamp((G.time-r.t)/r.dur))*r.h}const tx=a.pos.x,ty=a.pos.y+a.stepOff+rise+height-dipV,tz=a.pos.z;
     if(!ready||Math.abs(piv.x-tx)+Math.abs(piv.z-tz)>7)piv.set(tx,ty,tz);else{piv.x=damp(piv.x,tx,24,dt);piv.z=damp(piv.z,tz,24,dt);piv.y=damp(piv.y,ty,a.grounded?13:22,dt)}
     const K=s.camDist==='near'?.74:s.camDist==='far'?1.22:1;   // over the shoulder: the figure stands left or right of the middle
-    dist=damp(dist,aim?(inside?1.5:1.85):inside?2.5*Math.min(1,K):a.swimming?4.8:(sprint?4.1:3.45)*K,aim?13:6,dt);side=damp(side,aim?.58:inside?.34:sprint?.42:.55,aim?13:5,dt);
+    dist=damp(dist,aim?(inside?1.5:1.85):inside?2.5*Math.min(1,K):a.swimming?4.8:(sprint?5.0:4.25)*K,aim?13:6,dt);side=damp(side,aim?.58:inside?.34:sprint?.42:.55,aim?13:5,dt);
     place(dt);if(C.free<.75)a.object.visible=false;
-    finish(dt,aim?(G.combat?.weapons?.[a.weapon]?.zoom||44):(inside?64:sprint?66:60)+(s.fov||0),aim?13:6)}
+    finish(dt,aim?(G.combat?.weapons?.[a.weapon]?.zoom||44):(inside?62:sprint?55:50)+(s.fov||0),aim?13:6)}
 
   const near=n=>{if(cam.near!==n){cam.near=n;cam.updateProjectionMatrix()}};let near0=.2;
   /** driver's eye inside a real cabin; the head follows the chassis, look input turns it */
@@ -120,7 +120,7 @@ export default function create(G){
     /** back to gameplay; smooth=true glides instead of cutting */
     release(smooth_=false){const was=cut.on;cut.on=false;if(cut.done){const d=cut.done;cut.done=null;d()}target=null;death=null;if(was){ready=false;if(smooth_===true){blend=1;bP.copy(cam.position);bQ.copy(cam.quaternion)}}},
     setTarget(o,opts={}){target=o&&o!==G.player?o:null;topt=opts;if(o&&o.yaw!=null)C.yaw=o.yaw},
-    snap(){ready=false;occl=1e9;blend=0;manual=0;const p=G.player;if(p){C.yaw=p.yaw;C.pitch=.16;wasVeh=null}},
+    snap(){ready=false;occl=1e9;blend=0;manual=0;const p=G.player;if(p){C.yaw=p.yaw;C.pitch=.1;wasVeh=null}},
     deathCam(by){death={t:0};if(by&&by.pos&&by!==G.player){C.yaw=Math.atan2(G.player.pos.x-by.pos.x,G.player.pos.z-by.pos.z)+Math.PI+.35}C.pitch=.12;occl=3},
     lateUpdate(dt){t+=dt;try{G.actors.syncSeats?.(dt)}catch(e){console.error('[seats]',e)}const a=G.player;if(!a)return;if(C.inCar&&(cut.on||target||death))leaveCab();if(cut.on){stepCut(dt);return}if(target){follow(dt,target);return}if(death){deathView(dt,a);return}if(a.vehicle)vehicle(dt,a);else{if(C.inCar)leaveCab();if(wasVeh){wasVeh=null}foot(dt,a)}},
     always(dt){if(G.paused&&cut.on){t+=dt;stepCut(dt)}},

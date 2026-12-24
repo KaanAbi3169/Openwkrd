@@ -3,7 +3,7 @@
 //             thumbnail(object3D,{w,h,yaw,pitch,dist,bg,key,fill})->dataURL, stats, shadowFocus (Vector3|null override)}
 // r.info describes the main scene pass only (no shadow, env or post calls); stats.shadowCalls has the shadow pass.
 import * as THREE from 'three';
-import {patchShading} from './shading.js';import {TIERS,PROFILES,guessTier,topTier,AutoQuality,isDesktop} from './quality.js';import {createPost,GRADES} from './post.js';import {createProbe} from './probe.js';
+import {patchShading} from './shading.js';import {TIERS,PROFILES,guessTier,topTier,AutoQuality,isDesktop} from './quality.js';import {createPost,GRADES} from './post.js';import {createProbe} from './probe.js';import {createCitySun} from './citysun.js';
 import {clamp} from '../core/util.js';
 patchShading();
 export default function create(G){
@@ -29,7 +29,7 @@ export default function create(G){
       const s=sun.shadow;if(T.shadow&&s.mapSize.x!==Math.min(T.shadowSize,r.capabilities.maxTextureSize)){s.mapSize.setScalar(Math.min(T.shadowSize,r.capabilities.maxTextureSize));if(s.map){s.map.dispose();s.map=null}}
       s.radius=T.pcf;s.normalBias=T.shadow?T.shadowRadius*2/T.shadowSize*.9:0;const R=T.shadowRadius||10;Object.assign(s.camera,{left:-R,right:R,top:R,bottom:-R,near:1,far:620});s.camera.updateProjectionMatrix();shadowAge=99;
       cam.updateProjectionMatrix();css();G.bus.emit('quality',quality)}}
-  let shadowAge=99;
+  let shadowAge=99,citySun=null;
   const forced=G.Q.get('tier'),KEY='bordstein.level',BAD='bordstein.gpucrash',RUN='bordstein.running',aq=new AutoQuality(1,(t,s)=>{apply(t,s);if(aq.auto)try{localStorage.setItem(KEY,t)}catch{}});   // the level this device settled on is where the next visit starts
   /* ---- crash memory: a level that lost the graphics stays out of reach of the automatic mode for two weeks ---- */
   const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}},read=k=>{try{return localStorage.getItem(k)}catch{return null}};
@@ -61,7 +61,7 @@ export default function create(G){
     sun.target.position.copy(f);sun.position.copy(f).addScaledVector(L.dir,380);sun.target.updateMatrixWorld();return true}
 
   /* ---- grade, flash, hurt ---- */
-  const g={sat:.96,con:1.05,vig:.28,tint:[1,1,1]},flashC=new THREE.Color(),fl={a:0,k:3};let gName='normal',gTo=GRADES.normal,gK=4,hurt=0,cssOn=false,overlay=null;
+  const g={sat:.74,con:1.1,vig:.3,tint:[1,1,1]},flashC=new THREE.Color(),fl={a:0,k:3};let gName='normal',gTo=GRADES.normal,gK=4,hurt=0,cssOn=false,overlay=null;
   function css(){const on=!T.post&&gName!=='normal';if(on!==cssOn||on){cssOn=on;G.canvas.style.filter=on?`saturate(${gTo.sat}) contrast(${gTo.con}) brightness(${(gTo.tint[0]+gTo.tint[1]+gTo.tint[2])/3})`:''}}
   function soft(){ // tier 0 has no post pass: one DOM layer replaces flash and hurt vignette
     const a=T.post?0:Math.max(fl.a,0),h=T.post?0:post.U.hurt.value;if(!overlay){if(a<.01&&h<.01)return;overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0';G.canvas.after(overlay)}
@@ -92,6 +92,7 @@ export default function create(G){
     if(G.sky&&G.sky.beforeRender)G.sky.beforeRender(r,quality);
     r.toneMappingExposure=post.U.exposure.value=L.exposure;post.U.bloom.value=L.bloom;stats.shadowCalls=stats.shadowTris=0;
     probe.update(Math.min(raw,.1),quality.tier>1&&fxOk);const W=G.buildings&&G.buildings.windows;if(W)W.update();   // needs the final camera: a stale one leaves holes in the walls
+    if(G.city&&G.city.buildings&&!(G.interiors&&G.interiors.current))(citySun=citySun||createCitySun(G,r)).update(L,raw);
     const sh=placeSun(L);if(sh)r.shadowMap.needsUpdate=true;
     if(G.studio)G.studio.before(cam);   // shop sets: room reflections
     if(T.post){r.setRenderTarget(post.target);r.render(scene,cam);const i=r.info.render,c=i.calls,t=i.triangles,p=i.points,l=i.lines;

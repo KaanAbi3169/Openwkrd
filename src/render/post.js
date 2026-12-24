@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {TONE_GLSL} from './shading.js';
 const VS=`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 export const GRADES={ // sat, contrast, vignette, tint rgb, gain
-  normal:{sat:.86,con:1.04,vig:.28,tint:[1,1,1]},
+  normal:{sat:.74,con:1.1,vig:.3,tint:[1,1,1]},
   wasted:{sat:.06,con:1.07,vig:.5,tint:[1.02,.93,.9]},
   busted:{sat:.25,con:1.05,vig:.45,tint:[.86,.95,1.14]},
   title:{sat:1.12,con:1.06,vig:.55,tint:[1.05,.97,.95]},
@@ -84,7 +84,7 @@ void main(){
  c+=texture2D(b,vUv).rgb*bloom;vec2 q=(vUv-.5)*vec2(mix(1.,asp,.35),1.);float r2=dot(q,q);
  float su=c.r+c.g+c.b;if(!(su>=0.&&su<1e5))c=vec3(.02); /* one invalid pixel must never reach the screen */
  c*=exposure*(1.-vig*smoothstep(.12,.75,r2)*1.25);c=bdTone(c);
- float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat)*tint;c=mix(vec3(.18),c,con);
+ float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat)*tint*mix(vec3(.93,1.,.97),vec3(1.045,1.005,.9),smoothstep(.04,.62,l));c=.18*pow(max(c,vec3(0.))/.18,vec3(con));
  float e=smoothstep(.1,.6,r2)*hurt;c=mix(c,vec3(.42,.012,.006),e);c=mix(c,flash.rgb,flash.a);
  c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(.41666))-.055,step(.0031308,c));
  c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))+seed))-.5)/255.;gl_FragColor=vec4(c,1.);}`;

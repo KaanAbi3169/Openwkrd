@@ -13,11 +13,11 @@ const MIX={
  suedpier:{truck:2.5,van:2.5,pickup:2.5,sedan:1.5,hatchback:1.5,offroad:.8},
  strand:{coupe:3,sport:2,compact:2,suv:2,sedan:2,taxi:1.6,bus:.5,bike2:.8,offroad:1},
  neon:{taxi:9,sport:2.6,coupe:2.6,sedan:2,suv:2,limo:.8,compact:1.4,bike2:.8,bus:.4}};
-const PAINT=['#e8e8e6','#c9ccd0','#8d9298','#2b2d31','#17181b','#7d1f22','#b3261e','#1f3f78','#2f6fae','#2f5a3c','#8a7a55','#d3b26a','#c65a1e','#5b3a6e','#48626b'];
+const PAINT=['#d9d8d2','#b4b6b6','#8b8f92','#5c6165','#2b2d31','#17181b','#101113','#1c1f24','#4c1a1c','#6e2420','#1d2c47','#33475c','#2a3a30','#6f6450','#9a8a68','#3f4a4c'];
 const SHADY=['#7a5a3c','#6d6f5a','#8b8e86','#7d2a22','#4a5f72','#a59a78','#5c5148','#9a9da0'];
 const FLASH=['#d81e2c','#f2c200','#f4f4f4','#0f1012','#ff6a13','#0c8f8f','#1446c8','#6b1fb0'];
 const BUSY={gosse:.75,altstadt:.85,sonnenberg:.45,hafen:.7,downtown:1.1,gartenstadt:.65,suedpier:.65,strand:.85,neon:.9};
-const MOVING=[11,16,20,22],PARKED=[8,12,16,20],DRIVERS=[2,3,5,7];
+const MOVING=[11,17,23,27],PARKED=[10,18,28,34],DRIVERS=[2,3,5,7];
 const S=14,SMP=3;                                   // path samples ahead / spacing in m
 
 export default function create(G){

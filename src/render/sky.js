@@ -9,24 +9,24 @@ import {FOG,FOG_GLSL} from './shading.js';import {createSkyline} from './skyline
 const lin=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b]};
 // hour, zenith, horizon, horizon glow towards sun, glow strength, key light, intensity, hemi sky, hemi ground, hemi intensity, exposure, cloud lit, cloud shade
 const K=[
- [0,   '#060a16','#2b2a30','#4a4040',.10,'#aebbe0',.75,'#8794ad','#51483f',1.0,1.3,'#3a3a44','#14161f'],
- [4.6, '#0a1122','#34313a','#5a4650',.15,'#aebbe0',.68,'#8996af','#51483f',1.02, 1.3,'#404150','#171a26'],
- [5.6, '#27386f','#9a6f7e','#ff8a4a',.55,'#ff9a66',.25, '#a2adc2','#645a54',1.7,1.28, '#c98a86','#4a4a70'],
- [6.4, '#416db0','#dba489','#ff9a48',1.0,'#ffa868',2.5, '#c9cccf','#92826f',2.7, 1.18,'#ffc79a','#7f7a98'],
- [8,   '#5b88b2','#b3c4cc','#ffd9a0',.55,'#ffd9ab',3.7, '#d3d9de','#a08a70',3.1,1.06, '#fff0dc','#93a5c0'],
- [12,  '#5684b0','#a6c2d2','#fff0d0',.30,'#fff0da',4.3, '#d6dce0','#a8937a',3.2, 1.04,'#ffffff','#a3b5cc'],
- [16,  '#5885b0','#b2c4cc','#ffe0a8',.45,'#ffe2b8',4.1, '#d4dadd','#a8917a',3.2, 1.05,'#fff6e6','#9dabc2'],
- [18.2,'#4579b8','#dcbf9d','#ffb25c',.95,'#ffbd78',3.7, '#cfd2d4','#a08870',3.0,1.12,'#ffdcae','#8d8aa6'],
- [19.5,'#40549c','#d98a72','#ff7a30',1.35,'#ff9e60',2.7,'#bcbcc2','#8a7464',2.35,1.16, '#ff9f78','#6a5a88'],
- [20.2,'#2c3a72','#77677b','#ff7048',.6, '#ff7a58',.35, '#9ca6bf','#62584f',1.85,1.24, '#a88288','#41445c'],
- [21.2,'#0f1730','#3d3440','#744a50',.25,'#aebbe0',.45, '#8d96ae','#55473f',1.08, 1.28,'#48404e','#1b1d2c'],
- [22.5,'#070b18','#2d2b32','#4a4040',.10,'#aebbe0',.75,'#8794ad','#51483f',1.0,1.3,'#3b3b46','#141620']
+ [0,   '#090c14','#33302c','#5a4636',.10,'#a9b8d2',.6,'#7f8a9a','#4a4038',1.25,1.3,'#3a3a40','#14161c'],
+ [4.6, '#0c111c','#3a3631','#66503c',.15,'#a9b8d2',.55,'#808b9b','#4a4038',1.28, 1.3,'#404148','#171a22'],
+ [5.6, '#34425f','#94806f','#e8965a',.45,'#ff9a66',.35, '#8f9cab','#564c44',1.39,1.26, '#b98a7c','#4a4c60'],
+ [6.4, '#5f7a94','#c3a688','#ffab66',.85,'#ffad70',3.4, '#a3adb6','#6e6050',1.78, 1.14,'#efc2a0','#7f7d8c'],
+ [8,   '#7690a2','#bbb9a8','#ffdca8',.5,'#ffdcb2',5.6, '#a9b6c0','#7c6c58',2.05,1.04, '#f7ecdc','#98a2ac'],
+ [12,  '#7892a4','#b9bdb2','#fff0d0',.32,'#fff0d8',6.4, '#adb9c2','#857560',2.24, 1.0,'#fbf8f0','#a3adb4'],
+ [16,  '#768fa1','#c0bba6','#ffe2a8',.5,'#ffe0b0',6.1, '#a9b4bc','#82705a',2.14, 1.03,'#fbf0dc','#9ba2a8'],
+ [18.2,'#6b829a','#ccae86','#ffb866',.95,'#ffbd78',5.0, '#a2a9b0','#7a6650',1.91,1.1,'#f8d6a6','#8a8896'],
+ [19.5,'#50597a','#c08c68','#ff8a42',1.2,'#ff9e60',3.4,'#939aa8','#665648',1.52,1.16, '#ee9c76','#665d78'],
+ [20.2,'#33405c','#77675f','#f07a4c',.6, '#ff7a58',.4, '#8691a2','#50483f',1.32,1.24, '#a08078','#42444f'],
+ [21.2,'#131927','#433a35','#7a5644',.25,'#a9b8d2',.4, '#7d8898','#4a4038',1.31, 1.28,'#48424a','#1b1d26'],
+ [22.5,'#0a0e17','#35312c','#5a4636',.10,'#a9b8d2',.6,'#7f8a9a','#4a4038',1.25,1.3,'#3b3b42','#14161c']
 ].map(k=>[k[0],...lin(k[1]),...lin(k[2]),...lin(k[3]),k[4],...lin(k[5]),k[6],...lin(k[7]),...lin(k[8]),k[9],k[10],...lin(k[11]),...lin(k[12])]);
 K.push([24,...K[0].slice(1)]);const NK=K[0].length;
 //            cover  dark  sunMul fogEnd(m) haze(1/m) rain wet wind storm  (world is ~1900 m corner to corner: clear air shows all of it)
-const WX={clear:[.41,  0,   1,    2600, .00095,  0,  0,  2.2, 0],
-  cloudy:       [.70,  .34, .42,  2300, .0014,   0,  0,  4,   0],
-  rain:         [1.06,  .66, .13,  1300, .0030,   .7, 1,  6,   0],
+const WX={clear:[.5,   0,   1,    2300, .0021,   0,  0,  2.2, 0],
+  cloudy:       [.70,  .34, .42,  2000, .0027,   0,  0,  4,   0],
+  rain:         [1.06,  .66, .13,  1200, .0038,   .7, 1,  6,   0],
   fog:          [.90,  .46, .16,  300, .0095,   0,  .35,1,   0],
   storm:        [1.2,  .9, .06,  1000, .0038,   1,  1,  11,  1]};
 const NEXT={clear:[['clear',3.5],['cloudy',4],['fog',.6]],cloudy:[['clear',5],['rain',3],['storm',.9],['fog',.7]],rain:[['cloudy',4],['clear',2],['storm',1]],fog:[['clear',3],['cloudy',2]],storm:[['rain',3],['cloudy',3]]};
@@ -132,7 +132,7 @@ export default function create(G){
     light.bloom=lerp(.26,.42,sky.night);light.threshold=lerp(1.15,.85,sky.night);
     U.uLit.value.setRGB(k[23],k[24],k[25]);U.uShade.value.setRGB(k[26],k[27],k[28]);mixGray(U.uLit.value,dark,1);U.uLit.value.multiplyScalar(1-dark*.84);U.uShade.value.multiplyScalar(1-dark*.72);
     U.uSunC.value.setRGB(k[11],k[12],k[13]).multiplyScalar(2.6);U.uDisc.value=smooth(-.03,.03,day?sd.y:-1)*(1-clamp(dark*1.5));U.uMoon.value=(day?0:smooth(-.02,.08,md.y))*(1-dark);
-    U.uStars.value=smooth(.8,1,1-smooth(-.12,.02,day?sd.y:-Math.min(1,Math.min(Math.abs(t-SUNRISE),Math.abs(t-SUNSET))*.16)))*(1-dark*.8);U.uDark.value=clamp(dark*1.5);U.uCover.value=cover;U.uMist.value=clamp((haze-.0014)/.0065)*.95;U.uGround.value.copy(light.hemiGnd).multiplyScalar(.2+.3*(1-sky.night));
+    U.uStars.value=smooth(.8,1,1-smooth(-.12,.02,day?sd.y:-Math.min(1,Math.min(Math.abs(t-SUNRISE),Math.abs(t-SUNSET))*.16)))*(1-dark*.8);U.uDark.value=clamp(dark*1.5);U.uCover.value=cover;U.uMist.value=clamp((haze-.0024)/.0065)*.95;U.uGround.value.copy(light.hemiGnd).multiplyScalar(.2+.3*(1-sky.night));
     uniforms.uNight.value=sky.night;uniforms.uLamp.value=lamp;uniforms.uWet.value=sky.wet;uniforms.uWind.value.set(cur[7]*.86,cur[7]*.5);
     // fog
     const F=scene.fog;if(F){F.color.copy(hz);F.far=fogEnd;F.near=fogEnd*.12}

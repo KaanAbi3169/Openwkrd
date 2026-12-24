@@ -24,7 +24,9 @@ export function createMap(G,ui){
     g.lineCap='butt';g.beginPath();br.forEach(seg);g.lineWidth=12;g.strokeStyle='#a5a39c';g.stroke();
     for(const d in HOUSE){g.beginPath();for(const b of c.buildings)if(b.district===d)g.rect(b.x-b.hx,b.z-b.hz,b.hx*2,b.hz*2);g.fillStyle=HOUSE[d];g.fill();if(detail){g.lineWidth=px;g.strokeStyle='rgba(0,0,0,.45)';g.stroke()}}
     const s=c.statue;if(s){g.beginPath();for(let i=0;i<11;i++){const a=i*Math.PI/5.5+.28,r=i%2?s.r*.32:s.r*.55;g[i?'lineTo':'moveTo'](s.x+Math.sin(a)*r,s.z-Math.cos(a)*r)}g.closePath();g.fillStyle='#8fc7ae';g.fill()}};
-  const pre=document.createElement('canvas');pre.width=SX*P|0;pre.height=SZ*P|0;const paintPre=()=>{const g=pre.getContext('2d');g.setTransform(P,0,0,P,0,0);g.translate(-X0,-Z0);base(g,1/P,false)};paintPre();G.bus.on('gpuRestored',paintPre);pre.addEventListener('contextrestored',paintPre);
+  // paper map: nearly without colour, so that only routes and symbols catch the eye
+  const grey=(g,a)=>{g.save();g.globalCompositeOperation='saturation';g.globalAlpha=a;g.fillStyle='#777';g.fillRect(X0,Z0,SX,SZ);g.globalCompositeOperation='screen';g.globalAlpha=1;g.fillStyle='#30312e';g.fillRect(X0,Z0,SX,SZ);g.restore()};
+  const pre=document.createElement('canvas');pre.width=SX*P|0;pre.height=SZ*P|0;const paintPre=()=>{const g=pre.getContext('2d');g.setTransform(P,0,0,P,0,0);g.translate(-X0,-Z0);base(g,1/P,false);grey(g,.86)};paintPre();G.bus.on('gpuRestored',paintPre);pre.addEventListener('contextrestored',paintPre);
   // district captions: one per connected group of blocks, so split districts (midtown / financial) are named twice
   const caps=[];{const seen=new Set(),near=(a,b)=>a.x0<b.x1+24&&b.x0<a.x1+24&&a.z0<b.z1+24&&b.z0<a.z1+24;for(const b of c.blocks){if(seen.has(b)||b.open==='park')continue;const grp=[],st=[b];seen.add(b);while(st.length){const q=st.pop();grp.push(q);for(const o of c.blocks)if(!seen.has(o)&&o.open!=='park'&&o.district===b.district&&near(q,o)){seen.add(o);st.push(o)}}if(grp.length<2)continue;let x=0,z=0,n=0;for(const q of grp){const a=(q.x1-q.x0)*(q.z1-q.z0);x+=(q.x0+q.x1)/2*a;z+=(q.z0+q.z1)/2*a;n+=a}caps.push([DN(b.district),x/n,z/n,0])}
     for(const b of c.blocks)if(b.open&&b.name)caps.push([b.name,(b.x0+b.x1)/2,(b.z0+b.z1)/2,b.open==='park'?1:2]);if(c.statue)caps.push(['Statueninsel',c.statue.x,c.statue.z+c.statue.r+16,1])}
@@ -36,7 +38,7 @@ export function createMap(G,ui){
   M.update=(id,o)=>{const m=marks.get(id);if(!m)return;const mv=('x'in o&&o.x!==m.x)||('z'in o&&o.z!==m.z)||('r'in o&&o.r!==m.r)||('color'in o&&o.color!==m.color);Object.assign(m,o);if(mv){fxOff(m);fxOn(m)}};
   M.remove=id=>{const m=marks.get(id);if(!m)return;fxOff(m);m.tag?.remove();marks.delete(id);full.dirty=true};
   const pois=[];for(const k in c.pois)if(POI[k])for(const id of c.pois[k]){const b=c.buildings[id];pois.push({x:b.door.x,z:b.door.z,label:b.name||POI[k][1],sub:POI[k][1],blip:POI[k][0],group:POI[k][2],color:COL[POI[k][2]],b,kind:k})}M.pois=pois;
-  const sprites=new Map(),sprite=(name,col,s)=>{const k=name+col+s;let q=sprites.get(k);if(!q){q=document.createElement('canvas');q.width=q.height=s;const g=q.getContext('2d');g.fillStyle='#0c0d10';g.beginPath();g.roundRect(0,0,s,s,s*.24);g.fill();g.fillStyle=col;g.beginPath();g.roundRect(s*.07,s*.07,s*.86,s*.86,s*.19);g.fill();const dark=/^#(4b86e8|d65db1|2f8cff|ff3b30)/i.test(col);drawIcon(g,name,s/2,s/2,s*.66,dark?'#fff':'#14120c');sprites.set(k,q)}return q};
+  const sprites=new Map(),sprite=(name,col,s)=>{const k=name+col+s;let q=sprites.get(k);if(!q){q=document.createElement('canvas');q.width=q.height=s;const g=q.getContext('2d');const m=/^#(4b86e8|d65db1|2f8cff|ff3b30|d8453a|6fb1ff)/i.test(col)?col:'#f1eee4';g.shadowColor='#000';g.shadowBlur=s*.12;for(let i=0;i<3;i++)drawIcon(g,name,s/2,s/2,s*.8,'#0b0c0d');g.shadowBlur=0;drawIcon(g,name,s/2,s/2,s*.76,name==='star'||name==='flag'||name==='dot'?col:m);sprites.set(k,q)}return q};
   const arrow=(g,x,y,a,s)=>{g.save();g.translate(x,y);g.rotate(a);g.beginPath();g.moveTo(0,-s);g.lineTo(s*.72,s*.8);g.lineTo(0,s*.4);g.lineTo(-s*.72,s*.8);g.closePath();g.fillStyle='#fff';g.strokeStyle='#0c0d10';g.lineWidth=s*.28;g.lineJoin='round';g.stroke();g.fill();g.restore()};
 
   /* ---- GPS ---- */
@@ -49,7 +51,7 @@ export function createMap(G,ui){
 
   /* ---- minimap ---- */
   const cv=el('canvas'),g=cv.getContext('2d',{alpha:false});let W=0,Hh=0,D=1;
-  M.canvas=cv;M.resize=()=>{D=Math.min(3,(window.devicePixelRatio||1)*(ui.scale||1));if(ui.dev==='touch')D=Math.min(2,D);W=innerWidth<innerHeight?136:150;Hh=104;cv.width=Math.round(W*D);cv.height=Math.round(Hh*D)};M.resize();
+  M.canvas=cv;M.resize=()=>{D=Math.min(3,(window.devicePixelRatio||1)*(ui.scale||1));if(ui.dev==='touch')D=Math.min(2,D);W=Hh=116;cv.width=Math.round(W*D);cv.height=Math.round(Hh*D)};M.resize();
   let zoom=1.1,mt=0;const cops=[];let copT=0;const copOf=()=>{const n=performance.now();if(n-copT>90){copT=n;cops.length=0;try{G.police.blips?.(cops)}catch(e){if(!M.pe){M.pe=1;console.warn('[ui.map]',e)}}}return cops};
   M.search=()=>{const p=G.police,s=p?.stars>0?p.search:null;return s&&s.r?s:null};
   // police layer, shared by both maps: pulsing search area and units. World (x,z) -> pixel (A*x+C*z+ex, B*x+E*z+ey); real clock, so it also pulses while paused.
@@ -57,19 +59,23 @@ export function createMap(G,ui){
     if(sr){const x=A*sr.x+C*sr.z+ex,y=B*sr.x+E*sr.z+ey,r=sr.r*k,w=t*.75%1;g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=`rgba(255,59,48,${(.2+.09*Math.sin(t*4.7)).toFixed(3)})`;g.fill();g.lineWidth=2*D;g.strokeStyle='#ff3b30';g.stroke();g.beginPath();g.arc(x,y,r*w,0,7);g.strokeStyle=`rgba(255,120,110,${((1-w)*.8).toFixed(3)})`;g.stroke()}
     const f=(t*4|0)%2;for(const q of copOf()){const x=A*q.x+C*q.z+ex,y=B*q.x+E*q.z+ey;if(x<-20||y<-20||x>g.canvas.width+20||y>g.canvas.height+20)continue;const col=q.alert&&f?'#ff3b30':'#2f8cff';if(q.type==='heli'){const z=Math.round(17*D);g.drawImage(sprite('heli',col,z),x-z/2,y-z/2);continue}
       g.lineWidth=1.2*D;g.strokeStyle='#0c0d10';g.fillStyle=col;if(q.type==='car'){const a=Math.sin(q.yaw),b=Math.cos(q.yaw);g.save();g.translate(x,y);g.rotate(Math.atan2(A*a+C*b,-(B*a+E*b)));g.beginPath();g.roundRect(-3.4*D,-5.6*D,6.8*D,11.2*D,2*D);g.fill();g.stroke();g.fillStyle='#fff';g.fillRect(-2.2*D,-2.6*D,4.4*D,2.2*D);g.restore()}else{g.beginPath();g.arc(x,y,3.4*D,0,7);g.fill();g.stroke()}}};
+  // health (left half) and armour (right half) run around the radar
+  const ring=(g,cx,cy,hw)=>{const p=G.player,h=clamp(p.health/(p.maxHealth||100)),a=clamp((p.armor||0)/100),r=hw-2.5*D,low=h<.25&&performance.now()%600<300;g.lineCap='butt';g.lineWidth=5*D;g.strokeStyle='#0b0c0d';g.beginPath();g.arc(cx,cy,r,0,7);g.stroke();
+    const S=Math.PI/2+.07,L=Math.PI-.14,arc=(f,dir,col,bg)=>{g.lineWidth=3.4*D;g.strokeStyle=bg;g.beginPath();dir>0?g.arc(cx,cy,r,S,S+L):g.arc(cx,cy,r,S-.14-L,S-.14);g.stroke();if(f<=0)return;g.strokeStyle=col;g.beginPath();dir>0?g.arc(cx,cy,r,S,S+L*f):g.arc(cx,cy,r,S-.14-L*f,S-.14);g.stroke()};
+    arc(h,1,low?'#e9e4d8':h<.25?'#c23b2e':'#6f9a62','#26332a');arc(a,-1,'#5f8fb0','#222b32')};
   M.draw=dt=>{mt-=dt;const v=G.player.vehicle;const tz=v?clamp(1.05-Math.abs(v.speed||0)*.012,.55,1.05):1.35;zoom+=(tz-zoom)*Math.min(1,dt*1.5);if(mt>0)return;mt=.05;
-    const pl=place(),rot=G.state.d.settings.mapRotate!==false?(pl.inside?Math.PI:G.camera?.yaw??pl.yaw):Math.PI,s=zoom*D,cs=Math.cos(rot),sn=Math.sin(rot),cx=W*D/2,cy=Hh*D*.6;
+    const pl=place(),rot=G.state.d.settings.mapRotate!==false?(pl.inside?Math.PI:G.camera?.yaw??pl.yaw):Math.PI,s=zoom*D,cs=Math.cos(rot),sn=Math.sin(rot),cx=W*D/2,cy=Hh*D*.5;
     const A=-cs*s,B=-sn*s,C=sn*s,E=-cs*s,ex=cx-(A*pl.x+C*pl.z),ey=cy-(B*pl.x+E*pl.z);
-    g.setTransform(1,0,0,1,0,0);g.fillStyle='#14303d';g.fillRect(0,0,cv.width,cv.height);g.setTransform(A,B,C,E,ex,ey);
+    g.setTransform(1,0,0,1,0,0);g.fillStyle='#23282a';g.fillRect(0,0,cv.width,cv.height);g.setTransform(A,B,C,E,ex,ey);
     const R=105/zoom,qx=clamp(pl.x-R,X0,Bd.x1-1),qz=clamp(pl.z-R,Z0,Bd.z1-1),qw=Math.min(pl.x+R,Bd.x1)-qx,qh=Math.min(pl.z+R,Bd.z1)-qz;if(qw>1&&qh>1)g.drawImage(pre,(qx-X0)*P,(qz-Z0)*P,qw*P,qh*P,qx,qz,qw,qh);
     drawRoute(g,routes.mission,4.2/zoom);drawRoute(g,routes.way,4.2/zoom);g.setTransform(1,0,0,1,0,0);
-    const bs=Math.round(17*D),hw=cv.width/2,put=(m,edge,size=bs)=>{let x=A*m.x+C*m.z+ex,y=B*m.x+E*m.z+ey;const pad=size/2+1;if(x<pad||y<pad||x>cv.width-pad||y>cv.height-pad){if(!edge)return;const dx=x-cx,dy=y-cy,k=Math.min(dx?((dx>0?cv.width-pad:pad)-cx)/dx:1e9,dy?((dy>0?cv.height-pad:pad)-cy)/dy:1e9);x=cx+dx*k;y=cy+dy*k}g.drawImage(sprite(m.blip||'dot',m.color,size),x-size/2,y-size/2)};
+    const bs=Math.round(17*D),hw=cv.width/2,put=(m,edge,size=bs)=>{let x=A*m.x+C*m.z+ex,y=B*m.x+E*m.z+ey;const dx=x-cx,dy=y-cy,l=Math.hypot(dx,dy),lim=hw-7*D-size/2;if(l>lim){if(!edge)return;x=cx+dx/l*lim;y=cy+dy/l*lim}g.drawImage(sprite(m.blip||'dot',m.color,size),x-size/2,y-size/2)};
     for(const p of pois)if(Math.abs(p.x-pl.x)<150&&Math.abs(p.z-pl.z)<150)put(p,false,Math.round(14*D));
     for(const m of marks.values())if(m.blip!==false&&m.x<1500&&(m.edge||Math.abs(m.x-pl.x)<260&&Math.abs(m.z-pl.z)<260))put(m,m.edge);
     if(routes.way)put({x:routes.way.x,z:routes.way.z,color:'#6fb1ff',blip:'pin'},true);
     drawPolice(g,A,B,C,E,ex,ey,s,D);
     const fx=Math.sin(pl.yaw),fz=Math.cos(pl.yaw);arrow(g,cx,cy,Math.atan2(A*fx+C*fz,-(B*fx+E*fz)),8*D);
-    const nx=-C/s,ny=-E/s,k=Math.min((hw-9*D)/Math.max(.01,Math.abs(nx)),((ny<0?cy:cv.height-cy)-9*D)/Math.max(.01,Math.abs(ny))),X=cx+nx*k,Y=cy+ny*k;g.fillStyle='#0c0d10';g.beginPath();g.arc(X,Y,7*D,0,7);g.fill();g.fillStyle='#f3efe6';g.font=`900 ${12*D}px "Sofia Sans Extra Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',X,Y+D*.5)};
+    const nx=-C/s,ny=-E/s,k=hw-13*D,X=cx+nx*k,Y=cy+ny*k;g.fillStyle='#0c0d10';g.beginPath();g.arc(X,Y,7*D,0,7);g.fill();g.fillStyle='#f3efe6';g.font=`900 ${12*D}px "Sofia Sans Extra Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',X,Y+D*.5);ring(g,cx,cy,hw)};
 
   /* ---- full map ---- */
   const hide=new Set();let F=null;
@@ -95,7 +101,7 @@ export function createMap(G,ui){
     can.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
     F.onNav=(dx,dy)=>{if(card)return false;v.x+=dx*70/v.s;v.z+=dy*70/v.s;lim();return true};F.onAccept=()=>{if(card)return false;const x=v.x,z=v.z;if(c.height(x,z)>=c.SEA)select({x,z,label:M.street(x,z)});return true};
     const police=()=>{const on=G.police?.stars>0;if(!on&&!ovOn)return;ovOn=on;oc.clearRect(0,0,ov.width,ov.height);const d=ov.width/innerWidth,k=v.s*d;drawPolice(oc,k,0,0,k,ov.width/2-v.x*k,ov.height/2-v.z*k,k,d*1.25)};
-    full.draw=()=>{police();if(!full.dirty)return;full.dirty=false;const d=can.width/innerWidth,k=v.s*d;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#14303d';ctx.fillRect(0,0,can.width,can.height);ctx.setTransform(k,0,0,k,can.width/2-v.x*k,can.height/2-v.z*k);base(ctx,1/k,v.s>1.2);
+    full.draw=()=>{police();if(!full.dirty)return;full.dirty=false;const d=can.width/innerWidth,k=v.s*d;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#1c2224';ctx.fillRect(0,0,can.width,can.height);ctx.setTransform(k,0,0,k,can.width/2-v.x*k,can.height/2-v.z*k);base(ctx,1/k,v.s>1.2);grey(ctx,.7);
       drawRoute(ctx,routes.mission,5/v.s);drawRoute(ctx,routes.way,5/v.s);ctx.setTransform(d,0,0,d,0,0);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
       const label=(t,x,y,f,col,rot)=>{if(x<-150||y<-150||x>innerWidth+150||y>innerHeight+150)return;ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(-Math.PI/2);ctx.font=f;ctx.lineWidth=3.5;ctx.strokeStyle='rgba(12,13,16,.8)';ctx.strokeText(t,0,0);ctx.fillStyle=col;ctx.fillText(t,0,0);ctx.restore()};
       if(v.s>1.3){const f='700 13px "Sofia Sans Semi Condensed",sans-serif';for(const e of c.edges){const A=nodes[e.a],B=nodes[e.b];if(e.bridge||(e.axis==='x'?A.i%2===0:A.j%3===(A.i%2)*2))label(edgeName(e),sx((A.x+B.x)/2),sy((A.z+B.z)/2),f,'#f3efe6',e.axis==='z')}}

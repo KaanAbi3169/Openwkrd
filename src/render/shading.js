@@ -8,6 +8,7 @@ import * as THREE from 'three';
 const shared=v=>{v.clone=function(){return this};return v};
 export const FOG={sun:shared(new THREE.Vector4(0,1,0,0)),      // xyz direction to the sun/moon glow, w = haze density (1/m)
   lm:shared(new THREE.Texture()),lb:shared(new THREE.Vector4(0,0,0,0)),lk:shared(new THREE.Vector3()),   // street light map of the terrain (night): texture, world xz -> uv, x = strength
+  sm:null,sb:shared(new THREE.Vector4(0,0,0,0)),sk:shared(new THREE.Vector3()),   // city sun map (citysun.js): texture, world xz -> uv, x = strength of the shadow, y = strength of the street canyon
   col:shared(new THREE.Vector3())};                            // glow colour added to the fog in the sun's direction
 export const FOG_GLSL=/*glsl*/`
 vec3 bdLamp(vec3 t){t*=t*4.;t=mix(vec3(dot(t,vec3(.35,.5,.15))),t,.62);return t/(1.+2.4*max(t.r,max(t.g,t.b)));}   // street light map -> light, with a soft shoulder where many lamps overlap
@@ -16,13 +17,19 @@ vec3 bdFogColor(vec3 base,vec3 dir){float s=max(dot(dir,bdFogSun.xyz),0.);float 
 export const TONE_GLSL=/*glsl*/`
 vec3 bdTone(vec3 c){c=max(c,vec3(0.));c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
  float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.84);c*=mix(vec3(.985,1.01,.985),vec3(1.03,1.,.94),smoothstep(0.,.7,l));return clamp(c,0.,1.);}`;
+FOG.rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+FOG.sm=shared(FOG.rt.texture);FOG.sm.isRenderTargetTexture=false;   // otherwise cloneUniforms drops it
 let done=false;
 export function patchShading(){
   if(done)return;done=true;const C=THREE.ShaderChunk;
   const rep=(k,a,b)=>{if(!C[k].includes(a)){console.error('[shading] three chunk changed: '+k);return}C[k]=C[k].replace(a,b)};
   C.fog_pars_vertex=`#ifdef USE_FOG\nvarying float vFogDepth;varying vec3 vFogW;\n#endif\n`;
   C.fog_vertex=`#ifdef USE_FOG\nvFogDepth=-mvPosition.z;vFogW=mvPosition.xyz*mat3(viewMatrix);\n#endif\n`;   // v*M = transpose(M)*v : view -> world rotation
-  C.fog_pars_fragment=`#ifdef USE_FOG\nuniform vec3 fogColor;uniform sampler2D bdLm;uniform vec4 bdLb;uniform vec3 bdLk;varying float vFogDepth;varying vec3 vFogW;${FOG_GLSL}\n#ifdef FOG_EXP2\nuniform float fogDensity;\n#else\nuniform float fogNear;uniform float fogFar;\n#endif\n#endif\n`;
+  C.fog_pars_fragment=`#ifdef USE_FOG\nuniform vec3 fogColor;uniform sampler2D bdLm;uniform vec4 bdLb;uniform vec3 bdLk;uniform sampler2D bdSm;uniform vec4 bdSb;uniform vec3 bdSk;varying float vFogDepth;varying vec3 vFogW;${FOG_GLSL}\n#ifdef FOG_EXP2\nuniform float fogDensity;\n#else\nuniform float fogNear;uniform float fogFar;\n#endif\n#endif\n`;
+  // shadow of the houses over the whole city + less sky light at the bottom of a street canyon
+  C.lights_fragment_begin='\nfloat bdSun=1.,bdSky=1.;\n#ifdef USE_FOG\n{vec3 sw=vFogW+cameraPosition,sn=inverseTransformDirection(normal,viewMatrix);vec2 su=(sw.xz+sn.xz*1.7-bdSb.xy)*bdSb.zw;if(su.x>0.&&su.y>0.&&su.x<1.&&su.y<1.){vec2 sh=texture2D(bdSm,su).rg;bdSun=1.-bdSk.x*smoothstep(.7,2.6,sh.r-sw.y);bdSky=1.-bdSk.y*.52*clamp((sh.g-sw.y)/(sh.g+7.),0.,1.);}}\n#endif\n'+C.lights_fragment_begin;
+  rep('lights_fragment_begin','getDirectionalLightInfo( directionalLight, directLight );','getDirectionalLightInfo( directionalLight, directLight );directLight.color*=bdSun;');
+  C.lights_fragment_begin+='\n#if defined(RE_IndirectDiffuse)\nirradiance*=bdSky;\n#endif\n';
   // street lamps, shop windows and neon also light people, cars, trees and facades, not only the ground
   C.lights_fragment_begin+=`
 #if defined(USE_FOG) && defined(RE_IndirectDiffuse) && !defined(BD_NOLAMP)
@@ -39,7 +46,7 @@ float fogFactor=1.-(1.-smoothstep(fogNear,fogFar,fd))*exp(-fd*bdFogSun.w);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,bdFogColor(fogColor,vFogW/max(fd,1e-3)),fogFactor);}
 #endif
 `;
-  const add=u=>{if(u&&!u.bdFogSun){u.bdFogSun={value:FOG.sun};u.bdFogCol={value:FOG.col};u.bdLm={value:FOG.lm};u.bdLb={value:FOG.lb};u.bdLk={value:FOG.lk}}};
+  const add=u=>{if(u&&!u.bdFogSun){u.bdFogSun={value:FOG.sun};u.bdFogCol={value:FOG.col};u.bdLm={value:FOG.lm};u.bdLb={value:FOG.lb};u.bdLk={value:FOG.lk};u.bdSm={value:FOG.sm};u.bdSb={value:FOG.sb};u.bdSk={value:FOG.sk}}};
   add(THREE.UniformsLib.fog);for(const k in THREE.ShaderLib)if(THREE.ShaderLib[k].uniforms&&THREE.ShaderLib[k].uniforms.fogColor)add(THREE.ShaderLib[k].uniforms);
   rep('tonemapping_pars_fragment','vec3 CustomToneMapping( vec3 color ) { return color; }',TONE_GLSL+'\nvec3 CustomToneMapping(vec3 color){return bdTone(color*toneMappingExposure);}');
   const s=C.shadowmap_pars_fragment,a=s.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'),b=s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');

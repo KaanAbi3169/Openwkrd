@@ -38,9 +38,9 @@ export class Ragdoll{
   /** body axes: chest F forward, U up, L left; pelvis F2, U2, L2 */
   axes(){const p=this.p;U[0]=(p[6]+p[9])/2-p[39];U[1]=(p[7]+p[10])/2-p[40];U[2]=(p[8]+p[11])/2-p[41];L[0]=p[6]-p[9];L[1]=p[7]-p[10];L[2]=p[8]-p[11];norm(cross(F,L,U));norm(L);norm(U);
     U2[0]=p[39]-(p[0]+p[3])/2;U2[1]=p[40]-(p[1]+p[4])/2;U2[2]=p[41]-(p[2]+p[5])/2;L2[0]=p[0]-p[3];L2[1]=p[1]-p[4];L2[2]=p[2]-p[5];norm(cross(F2,L2,U2));norm(L2);norm(U2)}
-  sub(h,env){const p=this.p,o=this.o,v=this.v,k0=this.k;
+  sub(h,env){const p=this.p,o=this.o,v=this.v,k0=this.k;let e0=0,e1=0;this.pushed=false;
     this.muscles(h);
-    const dm=1-Math.min(.5,(.25+this.damp*7+Math.max(0,this.rest_-.5)*22)*h);for(let i=0;i<N;i++){const k=i*3;v[k+1]-=12.5*h;v[k]*=dm;v[k+1]*=dm;v[k+2]*=dm;o[k]=p[k];o[k+1]=p[k+1];o[k+2]=p[k+2];p[k]+=v[k]*h;p[k+1]+=v[k+1]*h;p[k+2]+=v[k+2]*h}
+    const dm=1-Math.min(.5,(.25+this.damp*7+Math.max(0,this.rest_-.5)*22)*h);for(let i=0;i<N;i++){const k=i*3;v[k+1]-=12.5*h;v[k]*=dm;v[k+1]*=dm;v[k+2]*=dm;e0+=v[k]*v[k]+v[k+1]*v[k+1]+v[k+2]*v[k+2];o[k]=p[k];o[k+1]=p[k+1];o[k+2]=p[k+2];p[k]+=v[k]*h;p[k+1]+=v[k+1]*h;p[k+2]+=v[k+2]*h}
     for(let it=0;it<7;it++){let n=0;for(let i=0;i<FIX.length;i++)this.link(FIX[i][0],FIX[i][1],this.rest[n++],0);for(let i=0;i<LIMB.length;i++)this.link(LIMB[i][0],LIMB[i][1],this.rest[n++],0);
       for(let i=0;i<RANGE.length;i++){const q=RANGE[i],r=this.up[i];this.link(q[0],q[1],r*q[2],1);this.link(q[0],q[1],r*q[3],-1)}for(let i=0;i<MIN.length;i++){const q=MIN[i];this.link(q[0],q[1],q[2]*k0,1)}
       if(this.legs>.02&&this.t<.8){this.link(0,11,this.rest[FIX.length+4]*(1.2+.75*this.legs),1);this.link(1,12,this.rest[FIX.length+4]*(1.2+.75*this.legs),1)}
@@ -49,7 +49,9 @@ export class Ragdoll{
       for(let i=0;i<N;i++){const y=this.fh[i]+RAD[i]*k0;if(p[i*3+1]<y)p[i*3+1]=y}}
     const ih=1/h;for(let i=0;i<N;i++){const k=i*3;let vx=(p[k]-o[k])*ih,vy=(p[k+1]-o[k+1])*ih,vz=(p[k+2]-o[k+2])*ih;if(p[k+1]<=this.fh[i]+RAD[i]*k0+.004){ // contact: friction, hardly any bounce
         const im=-v[k+1];if(im>1.2&&i<5){this.hit=Math.max(this.hit,1);if(im>this.bump)this.bump=im}else if(i<5)this.hit=Math.max(this.hit,.5);if(vy>0)vy*=.25;const f=1-Math.min(1,FRIC[i]*h*60*(1-.55*clamp(Math.hypot(vx,vz)/8)));vx*=f;vz*=f}
-      const s2=vx*vx+vy*vy+vz*vz;if(s2>900){const s=30/Math.sqrt(s2);vx*=s;vy*=s;vz*=s}v[k]=vx;v[k+1]=vy;v[k+2]=vz}}
+      const s2=vx*vx+vy*vy+vz*vz;if(s2>900){const s=30/Math.sqrt(s2);vx*=s;vy*=s;vz*=s}v[k]=vx;v[k+1]=vy;v[k+2]=vz;e1+=vx*vx+vy*vy+vz*vz}
+    // joints and limits may stop or redirect a limb but never add energy: otherwise a folded body springs up again after landing (only a car may)
+    if(!this.pushed&&e1>e0){const q=Math.sqrt(e0/e1);for(let i=0;i<N*3;i++)v[i]*=q}}
   /** r: rest length; mode 0 exact, 1 at least r, -1 at most r */
   link(a,b,r,mode){const p=this.p;a*=3;b*=3;const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],d=Math.sqrt(x*x+y*y+z*z)||1e-5;if(mode>0&&d>=r||mode<0&&d<=r)return;const k=(d-r)/d*.5;p[a]+=x*k;p[a+1]+=y*k;p[a+2]+=z*k;p[b]-=x*k;p[b+1]-=y*k;p[b+2]-=z*k}
   /** push joint m along n by q, its neighbours a and b back by half of it */
@@ -60,7 +62,7 @@ export class Ragdoll{
     // knees are hinges that bend one way (axis: pelvis left), hips have a cone
     for(let s=0;s<2;s++){const a=s*3,m=27+s*3,b=33+s*3;C[0]=p[b]-p[a];C[1]=p[b+1]-p[a+1];C[2]=p[b+2]-p[a+2];const dd=C[0]*C[0]+C[1]*C[1]+C[2]*C[2]||1,kx=p[m]-p[a],ky=p[m+1]-p[a+1],kz=p[m+2]-p[a+2],t=(kx*C[0]+ky*C[1]+kz*C[2])/dd,ox=kx-C[0]*t,oy=ky-C[1]*t,oz=kz-C[2]*t;norm(cross(V,C,L2));const q=ox*V[0]+oy*V[1]+oz*V[2],e=.026*k0;
       if(q<e)this.bendBy(9+s,s,11+s,V,(e-q)*1.1);
-      const sg=s?-1:1,sd=(ox*L2[0]+oy*L2[1]+oz*L2[2])*sg,mx=.03*k0+Math.max(0,q)*.9;if(sd>mx||sd<-mx*.7){const u=sd>mx?mx-sd:-mx*.7-sd;V[0]=L2[0]*sg;V[1]=L2[1]*sg;V[2]=L2[2]*sg;this.bendBy(9+s,s,11+s,V,u*.8)}
+      const sg=s?-1:1,cl=(C[0]*L2[0]+C[1]*L2[1]+C[2]*L2[2])/dd;let wx=(L2[0]-C[0]*cl)*sg,wy=(L2[1]-C[1]*cl)*sg,wz=(L2[2]-C[2]*cl)*sg;const wl=Math.sqrt(wx*wx+wy*wy+wz*wz)||1;wx/=wl;wy/=wl;wz/=wl;const sd=ox*wx+oy*wy+oz*wz,mx=.03*k0+Math.max(0,q)*.7;if(sd>mx||sd<-mx*.5){const u=sd>mx?mx-sd:-mx*.5-sd;V[0]=wx;V[1]=wy;V[2]=wz;this.bendBy(9+s,s,11+s,V,u*.8)}
       if(!all)continue;const l=this.rest[FIX.length+4],fw=(kx*F2[0]+ky*F2[1]+kz*F2[2])/l,u2=(kx*U2[0]+ky*U2[1]+kz*U2[2])/l,out=(kx*L2[0]+ky*L2[1]+kz*L2[2])*sg/l;
       if(fw<-.36)this.turnLimb(a,m,F2,(-.36-fw)*l);if(u2>.42)this.turnLimb(a,m,U2,(.42-u2)*l);if(out>.72){this.turnLimb(a,m,L2,(.72-out)*l*sg)}else if(out<-.34)this.turnLimb(a,m,L2,(-.34-out)*l*sg)}
     // elbows stay on the back or outer side
@@ -89,7 +91,7 @@ export class Ragdoll{
       let nx=0,ny=0,nz=0,d;const lead=Math.sign(lz)===Math.sign(c.v)||c.v===0?1:1.6;if(py<px*1.05&&py<pz*(1.25*lead)||y>top*.93){ny=1;d=py;const sl=c.slope(lz/c.hz);if(sl){nz=sl;const l=Math.hypot(1,sl);ny/=l;nz/=l;d*=ny}}else if(px<pz*lead*.9){nx=Math.sign(lx)||1;d=px}else{nz=Math.sign(lz)||1;d=pz}
       const wx=nx*c.c+nz*c.s,wz=-nx*c.s+nz*c.c;d=Math.min(d,.35);p[k]+=wx*d;p[k+1]+=ny*d;p[k+2]+=wz*d;
       // painted sheet metal is slippery: friction only up to a third of the weight, so a braking car sheds the body
-      const rx=c.vx*h-(p[k]-o[k]),rz=c.vz*h-(p[k+2]-o[k+2]),fr=ny>.5?Math.min(.05,3.4*h*h/(Math.sqrt(rx*rx+rz*rz)+1e-9)):.12;p[k]+=rx*fr;p[k+2]+=rz*fr;if(i<5){this.touch=1;if(ny>.5&&this.hit<.5)this.hit=.5}}}
+      const rx=c.vx*h-(p[k]-o[k]),rz=c.vz*h-(p[k+2]-o[k+2]),fr=ny>.5?Math.min(.05,3.4*h*h/(Math.sqrt(rx*rx+rz*rz)+1e-9)):.12;p[k]+=rx*fr;p[k+2]+=rz*fr;this.pushed=true;if(i<5){this.touch=1;if(ny>.5&&this.hit<.5)this.hit=.5}}}
   /** chest facing up? */
   get faceUp(){this.axes();return F[1]>=0}
   /** direction from head to feet on the ground */
@@ -120,4 +122,4 @@ export class Ragdoll{
       // foot: follows the shin, toes relaxed, never through the ground
       const l=(ul+1)*4;Q[8]=.24;Q[9]=0;Q[10]=0;Q[11]=.97;const t=(ul+2)*4;qmul(D,t,D,l,Q,8);const f0=(this.fh[ft]+oy)*ik+.02;for(let n=0;n<2;n++){rot(D,t,0,0,.19);const y=P[(ul+2)*3+1]+R[1];if(y<f0){const fl=Math.hypot(R[0],R[2])||1,s0=clamp(R[1]/.19,-1,1),s1=clamp((f0-P[(ul+2)*3+1])/.19,-1,1),an=Math.asin(s1)-Math.asin(s0),ax=R[2]/fl,az=-R[0]/fl,s=Math.sin(-an/2);Q[12]=ax*s;Q[13]=0;Q[14]=az*s;Q[15]=Math.cos(an/2);qmul(D,t,Q,12,D,t)}}}}
 }
-const LIM=.02,WALL=[4,0,3,2,1,9,10],ARMS=[[7,8,5,7,10],[11,12,6,8,14]],LEGS=[[15,9,11],[18,10,12]];
+const LIM=.08,WALL=[4,0,3,2,1,9,10],ARMS=[[7,8,5,7,10],[11,12,6,8,14]],LEGS=[[15,9,11],[18,10,12]];

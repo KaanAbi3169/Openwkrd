@@ -9,7 +9,7 @@ The outside world measures 4.90 x 4.56 km (`WORLD` in `src/world/land.js`: x -26
 | Westufer | x -2100..-520 | refinery, power station with two cooling towers, rail yard, container quay with three gantries; suburb Birkenfeld; 545 houses | Westbrücke, ring |
 | Kliffhöhe | north, z < -700 | wooded hills up to 224 m, serpentine, reservoir with dam that can be driven, observatory, cliffs, 25 villas | ring, Klippenauffahrt |
 | Varro Airport | x 900..2100 | runways, terminal with forecourt and car parks, tower, three hangars, six parked aircraft (scenery), motels | Flughafendamm |
-| Südbucht | south, z > 760 | funfair pier with a turning Ferris wheel and a running roller coaster (both cannot be ridden), fishing village with harbour, dunes, salt marsh with boardwalks, lighthouse island; about 100 houses | ring, dam road |
+| Südbucht | south, z > 760 | funfair pier with a Ferris wheel to ride and a running roller coaster (only to look at), fishing village with harbour, dunes, salt marsh with boardwalks, lighthouse island; about 100 houses | ring, dam road |
 | Hinterland | north-west and west | small town Brackenau, farms with barns, silos and fields, wind turbines, quarry, trailer park, prison (outside only); about 130 houses | Landstraße 7 |
 
 Together: 41.8 km of new roads (all curved, none on the old grid), 831 new houses (all can be entered with the existing interiors), 239 junctions in one connected graph.

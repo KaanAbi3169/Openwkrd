@@ -28,8 +28,8 @@ export function createHouses(G,index,group){const A=G.buildings;if(!A||!A.materi
   let tilesHas=()=>true;
   const api={missing:[],marks,solid,bind(f){tilesHas=f},
     /** next piece of work: walls of the nearest tile, then its details */
-    next(tiles){let a=null,b=null;const r=range();for(const t of tiles.values()){if(!t.ready)continue;if(!t.hbuilt){if(!a||t.d<a.d)a=t}else if(!t.pbuilt&&t.d<r&&t.houses.length&&(!b||t.d<b.d))b=t}
-      if(a&&!(b&&b.d<40&&a.d>150))return{t:a,g:walls(a),k:'walls',n:0};return b?{t:b,g:porches(b),k:'porches',n:0}:null},
+    next(tiles,near=150){let a=null,b=null;const r=range();for(const t of tiles.values()){if(!t.ready)continue;if(!t.hbuilt){if(!a||t.d<a.d)a=t}else if(!t.pbuilt&&t.d<r&&t.houses.length&&(!b||t.d<b.d))b=t}
+      if(a&&!(b&&b.d<40&&a.d>=near))return{t:a,g:walls(a),k:'walls',n:0};return b?{t:b,g:porches(b),k:'porches',n:0}:null},
     look(t){if(t.house)t.house.castShadow=t.d<90;if(t.porch){t.porch.visible=t.d<range()+25;t.porch.castShadow=t.d<30;if(t.d>range()+110){free(t.porch);t.porch=null;t.pbuilt=false}}},
     drop(t){for(const k of['house','porch','signs'])if(t[k]){free(t[k]);t[k]=null}solid(t,false)}};
   const free=m=>{group.remove(m);m.geometry.dispose()};

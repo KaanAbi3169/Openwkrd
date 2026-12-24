@@ -1,10 +1,10 @@
 // Character motion in numbers: foot slide, latency, stopping, turning, kerbs and stairs, falls, getting up, cost.
-// usage: node qa/test-motion.mjs [part,part…] [--raw]   parts: gait start stop turn ground rag push car cost. --raw prints without limits (for comparisons)
+// usage: node qa/test-motion.mjs [part,part…] [--raw]   parts: gait start stop turn ground rag push enter car cost. --raw prints without limits (for comparisons)
 import fs from 'fs';import {launch} from './lib.mjs';
 const raw=process.argv.includes('--raw'),want=(process.argv.slice(2).find(a=>!a.startsWith('--'))||'').split(',').filter(Boolean),on=p=>!want.length||want.includes(p);
 const g=await launch({q:'tier=0&off=traffic,peds,missions,activities,police',w:320,h:240,seed:11});let bad=0;const ok=(c,m,x='')=>{if(raw){console.log('     '+m+'  '+x);return}if(!c)bad++;console.log((c?'  ok ':'FAIL ')+m+(x!==''?'  ['+x+']':''))};
 await g.page.evaluate(fs.readFileSync(new URL('./motion-lib.js',import.meta.url),'utf8'));const F=await g.ev(()=>MO.flat());console.log('flat',F);const js=o=>JSON.stringify(o).replace(/"/g,'');
-if(on('gait'))for(const m of ['walk','run','sprint']){const r=await g.ev(([F,m])=>MO.gait(F,m),[F,m]);ok(r.slideCm<1.5&&r.worstCm<4,'foot slide '+m,js(r))}
+if(on('gait'))for(const m of ['walk','run','sprint','crouch']){const r=await g.ev(([F,m])=>MO.gait(F,m),[F,m]);ok(r.slideCm<1.5&&r.worstCm<4,'foot slide '+m,js(r))}
 if(on('start'))for(const m of ['walk','run','sprint']){const r=await g.ev(([F,m])=>MO.start(F,m),[F,m]);ok(r.react2cmMs<=66&&r.react5cmMs<100,'input reaction '+m,js(r))}
 if(on('stop'))for(const [m,lim] of [['walk',.35],['run',1],['sprint',2.3]]){const r=await g.ev(([F,m])=>MO.stop(F,m),[F,m]);ok(r.distM<lim&&r.distM>.05,'stopping '+m,js(r))}
 if(on('turn'))for(const [m,d,lim] of [['walk',90,500],['run',90,600],['sprint',90,900],['run',180,900],['sprint',180,1300]]){const r=await g.ev(([F,m,d])=>MO.turn(F,m,d),[F,m,d]);ok(r.facingMs>60&&r.facingMs<lim,`turn ${m} ${d}`,js(r))}

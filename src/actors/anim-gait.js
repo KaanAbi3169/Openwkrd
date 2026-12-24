@@ -11,15 +11,15 @@ export function cadence(v){for(let i=1;i<HZ.length;i++)if(v<HZ[i][0]){const a=HZ
 export class Gait{
   constructor(){this.X=new Float64Array(6);this.Y=new Float64Array(2);this.pi=new Float32Array(2);this.sl=new Float32Array(2);this.E=new Float64Array(6);this.st=new Uint8Array(2);this.u=new Float32Array(2);this.dur=new Float32Array(2);this.h0=new Float64Array(2);this.h1=new Float64Array(2);this.lift=new Float32Array(2);
     this.go=false;this.on=false;this.ph=Math.random();this.px=0;this.pz=0;this.T=new Float64Array(5);this.home=new Float32Array(8);this.tick=0;
-    this.D=.6;this.S=.5;this.a=.46;this.H=.04;this.r=0;this.sp=0;this.k=0;this.bend=0;this.contact=new Float32Array(2);this.lx=new Float64Array(2).fill(1e9);this.lz=new Float64Array(2);this.bk=new Float32Array(2);this.bt=new Float32Array(2);this.fb=new Float64Array(2);this.sd=new Float32Array(2);this.steps=0;
+    this.ret=.4;this.D=.6;this.S=.5;this.a=.46;this.H=.04;this.r=0;this.sp=0;this.k=0;this.bend=0;this.contact=new Float32Array(2);this.lx=new Float64Array(2).fill(1e9);this.lz=new Float64Array(2);this.bk=new Float32Array(2);this.bt=new Float32Array(2);this.fb=new Float64Array(2);this.sd=new Float32Array(2);this.steps=0;
     // personal: cadence factor, track width, toes out, foot lift
     this.tempo=1;this.width=1;this.toe=.12;this.liftK=1}
   /** shape of the cycle at model speed v; r run weight, sp sprint weight, acc forward acceleration, cw crouch */
   shape(v,r,sp,acc,cw,rev=1){const hz=cadence(v)*this.tempo*(1+cw*.12),m=(1.1-.13*r)*(1-.2*cw)/Math.sqrt(this.tempo),s0=.66*v/hz,s4=s0*s0*s0*s0,m4=m*m*m*m;this.hz=hz;this.S=v>.01?s0*m/Math.sqrt(Math.sqrt(s4+m4)):0;this.D=v>.01?clamp(this.S*hz/v,.22,.68):.66;this.a=clamp(.45-.07*r-.03*sp-acc*.008,.24,.62);
-    const q=clamp(v/1.3,.35,1);this.r=r;this.sp=sp;this.H=(.062+.235*r+.12*sp)*q*this.liftK*(1-.2*cw);this.P0=(50+13*r+4*sp)*q*D2R;this.P1=(-19+12*r+8*sp)*q*D2R;this.Pk=(58+38*r+14*sp)*q*D2R;this.uk=.1+.2*r;if(rev<0){this.P0*=.35;this.P1=13*q*D2R;this.Pk*=.5}}
+    const q=clamp(v/1.3,.35,1);this.r=r;this.sp=sp;this.H=(.062+.235*r+.12*sp)*q*this.liftK*(1+.45*cw);this.P0=(50+13*r+4*sp)*q*D2R;this.P1=(-19+12*r+8*sp)*q*D2R;this.Pk=(58+38*r+14*sp)*q*D2R;this.uk=.1+.2*r;this.ret=.4+1.1*cw;if(rev<0){this.P0*=.35;this.P1=13*q*D2R;this.Pk*=.5}}
   /** flat frame along the travel direction, height, pitch at phase f (0 = touchdown) -> T[0..2]; T[3]=swing progress or -1 */
   path(f,v){const D=this.D,S=this.S,T=this.T,A=this.a*S,B=(1-this.a)*S;if(f<D){const q=f/D;T[0]=A-S*q;T[1]=0;const w=.16,qr=.56-.12*this.r;T[2]=q<w?this.P1*(1-ease(q/w)):q>qr?this.P0*Math.pow((q-qr)/(1-qr),1.7):0;T[3]=-1;return T}
-    const u=(f-D)/(1-D),u2=u*u,u3=u2*u,vt=v*(1-D)/this.hz,m0=-vt*.45,m1=-vt*.4;T[0]=(2*u3-3*u2+1)*-B+(u3-2*u2+u)*m0+(-2*u3+3*u2)*A+(u3-u2)*m1;T[1]=this.H*Math.sin(PI*Math.pow(u,.78));T[2]=this.swingPitch(u);T[3]=u;return T}
+    const u=(f-D)/(1-D),u2=u*u,u3=u2*u,vt=v*(1-D)/this.hz,m0=-vt*.45,m1=-vt*this.ret;T[0]=(2*u3-3*u2+1)*-B+(u3-2*u2+u)*m0+(-2*u3+3*u2)*A+(u3-u2)*m1;T[1]=this.H*Math.sin(PI*Math.pow(u,.78));T[2]=this.swingPitch(u);T[3]=u;return T}
   swingPitch(u){const uk=this.uk,ue=.8-.03*this.r;return u<uk?this.P0+(this.Pk-this.P0)*Math.sin(PI/2*u/uk):u<ue?this.P1+(this.Pk-this.P1)*(1-ease((u-uk)/(ue-uk))):this.P1}
   /** ankle offset (forward, up) of a foot rolled by pitch p */
   static off(p,o){if(p>0){const c=Math.cos(p),s=Math.sin(p),b=p>.21?TIP:BALL,a=p>.21?.01:ANK;o[0]=b-b*c+a*s;o[1]=b*s+a*c}else{const c=Math.cos(p),s=Math.sin(-p);o[0]=HEEL*c-HEEL-ANK*s;o[1]=HEEL*s+ANK*c}return o}

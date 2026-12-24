@@ -12,7 +12,7 @@ M.flat=()=>{const C=G.collision;for(let x=0;x<9000;x++){const px=-110+(x*3%220),
 const I=G.input;M.stick=(x,y)=>{I.touchMove=x||y?{x,y}:null};
 M.reset=(x,z,yaw=0)=>{M.stick(0,0);I.held.clear();const p=G.player;p.health=100;p.stamina=1;p.crouch=false;p.teleport(x,z,yaw);G.camera.yaw=yaw;for(let i=0;i<40;i++){G.camera.yaw=yaw;G.step(DT)}};
 /** run a gait at constant input; returns foot slide per step (cm), cadence, step length, head and pelvis motion */
-M.gait=(F,mode,sec=mode==='sprint'?2.2:3.2)=>{const p=G.player;M.reset(F[0],F[1]-9,0);const m=mode==='walk'?.45:1;if(mode==='sprint')I.held.add('sprint');M.stick(0,m);for(let i=0;i<70;i++){G.camera.yaw=0;p.stamina=1;G.step(DT)}
+M.gait=(F,mode,sec=mode==='sprint'?2.2:3.2)=>{const p=G.player;M.reset(F[0],F[1]-9,0);const m=mode==='walk'?.45:1;if(mode==='sprint')I.held.add('sprint');if(mode==='crouch')p.crouch=true;M.stick(0,m);for(let i=0;i<70;i++){G.camera.yaw=0;p.stamina=1;G.step(DT)}
   return M.measure(p,sec,()=>{G.camera.yaw=0;p.stamina=1})};
 M.measure=(p,sec,each)=>{const st=[0,1].map(()=>({on:false,pt:0,x:0,z:0,sl:0,n:0,lz:0,lx:0,steps:[],worst:0,len:[],dig:0,flo:0,k:0}));let hy=[9,-9],by=[9,-9],hx=0,n=0,sp=0,x0=p.pos.x,z0=p.pos.z,tw=[9,-9],arm=[9,-9],pl=0;const N=Math.round(sec/DT);
   for(let i=0;i<N;i++){each&&each(i);G.step(DT);sp+=p.speed;n++;const j=M.joints(p);const h=j[19]-p.object.position.y,b=j[1]-p.object.position.y;hy[0]=Math.min(hy[0],h);hy[1]=Math.max(hy[1],h);by[0]=Math.min(by[0],b);by[1]=Math.max(by[1],b);

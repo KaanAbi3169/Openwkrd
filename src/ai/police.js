@@ -38,7 +38,7 @@ export default function create(G){
 
   /* ================= heat and stars ================= */
   function setLevel(n,reason){const prev=S.stars;n=clamp(n|0,0,5);S.stars=P.stars=n;if(n===prev)return;wantT=0;if(n>0)P.lastStars=n;
-    if(n>prev){if(!prev)grace=11;/* callers keep the dispatcher informed until the first car arrives */dispT=Math.min(dispT,prev?1.2:2.4);arriveT=0;call(()=>G.audio?.play?.('wanted'))}
+    if(n>prev){if(!prev)grace=11;/* callers keep the dispatcher informed until the first car arrives */dispT=Math.min(dispT,prev?1.2:2.4);arriveT=0}
     if(!n){S.hidden=P.hidden=false;S.search=P.search=null;P.evade=0;P.heat=0;bust=0;disguised=false;stopBust()}
     G.bus.emit('wanted',{stars:n,prev,hidden:S.hidden,reason})}
   function sighted(pos){const h=S.hidden;S.hidden=P.hidden=false;S.search=P.search=null;seenT=0;P.evade=0;wantT=0;remember();if(h)G.bus.emit('policeSearch',{hidden:false})

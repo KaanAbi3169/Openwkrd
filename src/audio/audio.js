@@ -6,13 +6,13 @@
 //   weapon(id,'fire'|'reload'|'empty',actor)   voice.mode = 'synth'|'browser'|'off'   setVolume({sfx,music,voice,mute})   unlock()   radio
 //   Engines, tyres, sirens, wind, ambience, rain, footsteps of pedestrians and music drive themselves from game state; loops requested with {vehicle} therefore
 //   return a silent handle. Rain is owned here (sky.noRainSound), thunder by sky.
-import {createEngine} from './engine.js';import {createMotors} from './motors.js';import {createAmbience} from './ambience.js';import {createRadio} from './radio.js';import {createHorns} from './horns.js';import {createCrash,materialOf} from './crash.js';import {createPeople} from './people.js';
+import {createEngine} from './engine.js';import {createMotors} from './motors.js';import {createAmbience} from './ambience.js';import {createRadio} from './radio.js';import {createHorns} from './horns.js';import {createCrash,materialOf} from './crash.js';import {createPeople} from './people.js';import {pick} from '../ai/barks.js';import {DISTRICTS} from '../world/city.js';
 const NOP={set(){},stop(){}},clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 /** reload = the real handling steps; times as part of the reload time */
 const RELOAD={pistol:[[.12,'w_magout'],[.6,'w_magin'],[.86,'w_rack']],smg:[[.12,'w_magout'],[.6,'w_magin'],[.86,'w_rack']],rifle:[[.14,'w_magout'],[.58,'w_magin'],[.84,'w_bolt']],revolver:[[.08,'w_cyl'],[.3,'casing'],[.36,'casing'],[.55,'w_shell'],[.66,'w_shell'],[.9,'w_cyl']],shotgun:[[.14,'w_shell'],[.32,'w_shell'],[.5,'w_shell'],[.68,'w_shell'],[.9,'pump']],sawed:[[.08,'w_cyl'],[.28,'shell'],[.5,'w_shell'],[.64,'w_shell'],[.9,'w_cyl']],sniper:[[.12,'w_magout'],[.55,'w_magin'],[.82,'w_bolt']],rocket:[[.2,'w_tube'],[.7,'w_tube']],grenade:[[.1,'w_pin']]};
 const LIKE={pistol2:'pistol',smg2:'smg',rifle2:'rifle'},MELEE={fists:'swing',knife:'swing',bat:'swing_heavy'};
 export default function create(G){
-  const E=createEngine(G),M=createMotors(G,E),H=createHorns(G,E),X=createCrash(G,E),P=createPeople(G,E,M),A=createAmbience(G,E,M,H),radio=createRadio(G,E);let acc=0,unlocked=false,stars=0,beat=0,tMoney=-9,worldOn=true,cost=0;
+  const E=createEngine(G),M=createMotors(G,E),H=createHorns(G,E),X=createCrash(G,E),P=createPeople(G,E,M),A=createAmbience(G,E,M,H),radio=createRadio(G,E);let acc=0,unlocked=false,stars=0,beat=0,radioT=0,call=null,tMoney=-9,worldOn=true,cost=0;
   if(G.sky&&typeof G.sky==='object')G.sky.noRainSound=true;
   const safe=f=>{try{return f()}catch(e){console.warn('[audio]',e)}};
   const volumes=s=>({sfx:s?.sfx,music:s?.music,voice:s?.voice??1,mute:!!s?.mute}),apply=()=>{const s=G.state.d.settings||{};E.setVolume(volumes(s));P.mode=s.voices||'synth'};
@@ -55,11 +55,14 @@ export default function create(G){
       L.in=!!G.interiors?.current;E.slow=G.timeScale<.95?Math.max(.45,Math.sqrt(G.timeScale)):1;
       const on=G.started&&!G.paused;if(on!==worldOn){worldOn=on;if(!on&&!P.dialog)P.hush();E.world.gain.setTargetAtTime(on?1:0,E.ctx.currentTime,.06)}
       if(on){safe(()=>M.update(h));safe(()=>A.update(h));safe(()=>H.update(h));safe(X.update);safe(()=>P.update(h));
-        const a=G.player,low=a&&!a.dead&&a.health>0&&a.health<(a.maxHealth||100)*.25;if(low&&E.now()>beat){const k=clamp(a.health/((a.maxHealth||100)*.25));beat=E.now()+.62+.33*k;E.play('heartbeat',{vol:.9-.4*k})}}
+        const a=G.player,low=a&&!a.dead&&a.health>0&&a.health<(a.maxHealth||100)*.25;if(low&&E.now()>beat){const k=clamp(a.health/((a.maxHealth||100)*.25));beat=E.now()+.62+.33*k;E.play('heartbeat',{vol:.9-.4*k})}
+        if(call&&E.now()>call.t){const c=call;call=null;if(!P.dialog)P.speak(c.text,{who:'radio',phone:true,mood:'hurry',vol:.55})}}
       E.updateLoops();E.musicBytes=radio.bytes?.()||0;safe(()=>radio.update(h));cost+=(performance.now()-t0-cost)*.02}};
   /* ---- self-driven one-shots ---- */
   const on=(e,f)=>G.bus.on(e,d=>safe(()=>f(d||{})));
-  on('wanted',({stars:n=0})=>{if(n>stars)E.play('wanted',{vol:.7+.06*n,rate:1+.02*n,cd:1});stars=n});
+  /* wanted level: one sting, then the police radio reports it (small loudspeaker, never over a dialogue, at most every nine seconds) */
+  const cop=(k,wait=1.1)=>{const t=E.now();if(!G.started||t<radioT||P.dialog)return;radioT=t+9;const name=DISTRICTS[G.city?.districtAt?.(E.L.x,E.L.z)]?.name||'Port Varro';call={t:t+wait,text:pick(k).replace('{d}',name)}};
+  on('wanted',({stars:n=0,prev=stars})=>{if(n>prev){E.play('wanted',{vol:.7+.06*n,rate:1+.02*n,cd:1});cop(n)}else if(!n&&prev>1)cop('clear',.4);stars=n});on('policeSearch',({hidden})=>{if(hidden&&stars>1)cop('hidden',.5)});
   on('money',({delta=0})=>{const t=G.time;if(!G.started||!delta||t-tMoney<1.2)return;tMoney=t;if(delta>0)E.play('cash',{vol:delta<50?.6:1,cd:.3});else E.play('ui_buy',{vol:.9,cd:.3})});
   on('vehicleHit',({vehicle:v,impulse=0,actor,other,box,x,z})=>{if(!v)return;if(actor){X.crash({pos:v.pos,impulse:Math.min(8,impulse),a:'body',b:'body',mass:1400});return}X.crash({pos:x!==undefined?{x,y:v.pos.y+.6,z}:v.pos,impulse,a:'metal',b:other||box||undefined,mass:v.mass||1400})});
   on('vehicleLand',({vehicle:v,speed=4})=>E.play('car_land',{vol:clamp(speed/9,.25,1),cd:.3}));

@@ -50,5 +50,12 @@ export const CHATS=[
  ['Ich hab im Casino gewonnen!','Wie viel?','Den Mut, wieder hinzugehen.'],['Wo wohnst du jetzt?','Gosse.','Oh. Tut mir leid.'],['Die Polizei war gestern bei uns.','Und?','Hat nach dem Weg gefragt.'],
  ['Du schuldest mir noch zwanzig.','Fünfzehn.','Dreißig.'],['Mein Cousin fährt jetzt Taxi.','Kann der das?','Nein.'],['Hast du den Turm gesehen? 34 Stockwerke!','Und der Aufzug?','Zwei davon.'],
  ['Ich mach jetzt Diät.','Seit wann?','Seit dem Kuchen eben.'],['Früher war hier ein Kino.','Und jetzt?','Jetzt ist hier ein Loch mit Miete.'],['Glaubst du an Karma?','Nein.','Der mit dem Sportwagen auch nicht.']];
+/** police radio, heard over a small loudspeaker; {d} = name of the district. 1..5 = stars, hidden = lost him, clear = over */
+export const RADIO={1:['Zentrale an Streife. Verdächtige Person. Einsatzort: {d}.','Ein Zeuge hat angerufen. Einsatzort: {d}. Wer ist in der Nähe?'],
+ 2:['An alle Wagen. Täter flüchtig. Letzter Standort: {d}.','Verstärkung angefordert. Einsatzort: {d}.'],
+ 3:['Schüsse gemeldet! Einsatzort: {d}. Alle verfügbaren Kräfte!','Täter ist bewaffnet. Weste an und Kopf runter.'],
+ 4:['Hubschrauber ist in der Luft. Zielgebiet: {d}.','Straßensperren aufbauen! Hier kommt keiner mehr raus.'],
+ 5:['Großlage. Zielgebiet: {d}. Heute hat keiner mehr Feierabend.','Das ist Bordstein! Alles, was Räder hat, sofort los!'],
+ hidden:['Sichtkontakt verloren. Letzter Standort: {d}.','Er ist weg. Der war doch eben noch da!'],clear:['Fahndung eingestellt. Berichte bis morgen früh.','Lage beendet. Ich brauch einen Kaffee.']};
 const last={};
-export function pick(k){const l=B[k];if(!l||!l.length)return'';let i=Math.random()*l.length|0;if(i===last[k])i=(i+1)%l.length;last[k]=i;return l[i]}
+export function pick(k){const l=B[k]||RADIO[k];if(!l||!l.length)return'';let i=Math.random()*l.length|0;if(i===last[k])i=(i+1)%l.length;last[k]=i;return l[i]}

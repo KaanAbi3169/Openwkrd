@@ -124,7 +124,9 @@ if(vDm.x>.02){vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
 if(vLP.w>.01){vec3 q=vLP.xyz*9.;normal=normalize(normal+(vec3(vn(q.zy+3.),vn(q.xz),vn(q.yx+7.))-.5)*vLP.w*.55);}
 `;
 const FE=/*glsl*/`
-{vec3 V=normalize(vViewPosition);vec3 Rw=inverseTransformDirection(reflect(-V,normal),viewMatrix);float nv=clamp(dot(normal,V),0.,1.);float fr=bdF0+(1.-bdF0)*pow(1.-nv,5.);vec3 wp=(-vViewPosition)*mat3(viewMatrix)+cameraPosition;float isC=step(vSlot,.5)+step(10.5,vSlot)*step(vSlot,11.5)+step(23.5,vSlot);float rough=isC>.5?(vT0.a>.5&&vT0.a<1.5?4.5:0.):clamp(4.-bdShin*.02,0.,4.);vec3 e=envC(Rw,wp,rough);
+{vec3 V=normalize(vViewPosition);vec3 Rw=inverseTransformDirection(reflect(-V,normal),viewMatrix);float nv=clamp(dot(normal,V),0.,1.);float fr=bdF0+(1.-bdF0)*pow(1.-nv,5.);vec3 wp=(-vViewPosition)*mat3(viewMatrix)+cameraPosition;float isC=step(vSlot,.5)+step(10.5,vSlot)*step(vSlot,11.5)+step(23.5,vSlot);float rough=isC>.5?(vT0.a>.5&&vT0.a<1.5?4.5:0.):clamp(4.-bdShin*.02,0.,4.);
+ rough=max(max(rough,isC*.9),min(4.5,log2(max(length(fwidth(Rw))*150.,1.))));   // one pixel mirrors a whole patch of the street on tight curves: take the matching mip, otherwise creases sparkle
+ vec3 e=envC(Rw,wp,rough);
  if(isC>.5&&vT0.a<.5||vT0.a>1.5&&isC>.5){float cc=.045+.955*pow(1.-nv,5.);   // clear coat over a rough flake layer
   vec3 nw=inverseTransformDirection(normal,viewMatrix);vec3 base=envC(normalize(mix(Rw,nw,.35)),wp,4.)*bdPaint*1.5;outgoingLight+=base*bdMetal*bdRefl*.55*bdAO;outgoingLight*=1.-cc*bdRefl*.8;}
  vec3 tint=mix(vec3(1.),bdPaint*1.6,isC>.5?0.:bdMetal);if(vT0.a>2.5&&vSlot<.5)tint=mix(tint,bdPaint.gbr*1.8+.1,(1.-nv)*.8);

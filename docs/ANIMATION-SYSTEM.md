@@ -70,7 +70,7 @@ Median of three runs, µs per person and frame near the camera, everything inclu
 - A person who falls does not hold on to anything, does not roll on purpose and does not grab a car.
 - The falling body has no collision between its own limbs apart from minimum distances. An arm can lie partly inside the trunk.
 - Hair and jackets do not move on their own.
-- After hits by a car a knee can be bent the wrong way for up to 0.4 s. When somebody is thrown upwards, this happens in about one of five falls, in rare cases for more than a second.
+- A knee can be bent the wrong way for one or two frames (56 falls measured: mean 0 to 2 ms, longest 33 ms; before the direction of the knee was kept in the frame of the pelvis: up to 950 ms). In return a joint may dip into the ground for up to two frames in a tumble.
 - After hard falls a body can come to rest in a contorted pose, for example with a foot beside the head.
 - After being thrown far by a car, passers-by can take 6 s to lie still and 8 s to stand.
 - Hands reach the area of the door handle (14 to 22 cm away), not the exact handle: vehicles do not provide its position.

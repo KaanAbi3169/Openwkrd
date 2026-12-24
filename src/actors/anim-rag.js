@@ -105,8 +105,10 @@ export class Ragdoll{
   detach(R0){this.asleep=true;this.v.fill(0);this.free=[this.org[0]-R0[0],this.org[1]-R0[1],this.org[2]-R0[2]]}
   /** bend direction of a knee for display -> F: never behind the plane of thigh and hip axis (V = forward of this leg), at most sideways */
   pole(p,kn,ft,P,a,sg){norm(cross(V,C,L));for(let k=0;k<3;k++)F[k]=p[kn*3+k]-(P[a+k]+p[ft*3+k])/2+V[k]*.03;const dd=C[0]*C[0]+C[1]*C[1]+C[2]*C[2]||1,t=(F[0]*C[0]+F[1]*C[1]+F[2]*C[2])/dd;for(let k=0;k<3;k++)F[k]-=C[k]*t;const f=F[0]*V[0]+F[1]*V[1]+F[2]*V[2],l=Math.sqrt(F[0]*F[0]+F[1]*F[1]+F[2]*F[2])||1,m=.35*l;if(f<m)for(let k=0;k<3;k++)F[k]+=V[k]*(m-f)+L[k]*sg*.01}
+  /** knee and elbow directions in model space, for the movement that takes over (call it right after pose) */
+  bends(S){const q=this.pd,D=S.D,x=D[0],y=D[1],z=D[2],w=D[3];for(let e=0;e<6;e+=3){const a=q[e],b=q[e+1],c=q[e+2],u=2*(y*c-z*b),v=2*(z*a-x*c),t=2*(x*b-y*a);q[e]=a+w*u+y*t-z*v;q[e+1]=b+w*v+z*u-x*t;q[e+2]=c+w*t+x*v-y*u}return q}
   /** write the points into the solver (globals, model space). R0 [x,y,z,scale], yaw of the model */
-  pose(S,R0,yaw){if(yaw!==this.py){const d=this.py===undefined?0:yaw-this.py,c=Math.cos(d),n=Math.sin(d),q=this.pd;for(let k=0;k<12;k+=3){const x=q[k],z=q[k+2];q[k]=x*c-z*n;q[k+2]=x*n+z*c}this.py=yaw}
+  pose(S,R0,yaw){if(yaw!==this.py){const d=this.py===undefined?0:yaw-this.py,c=Math.cos(d),n=Math.sin(d),q=this.pd;for(let k=6;k<12;k+=3){const x=q[k],z=q[k+2];q[k]=x*c-z*n;q[k+2]=x*n+z*c}this.py=yaw}
     const D=S.D,P=S.P,r=S.rig,b=r.b,p=PM,cs=Math.cos(yaw),sn=Math.sin(yaw),ik=1/R0[3],fr=this.free,ox=fr?fr[0]:this.org[0]-R0[0],oy=fr?fr[1]:this.org[1]-R0[1],oz=fr?fr[2]:this.org[2]-R0[2];for(let i=0;i<N;i++){const k=i*3,x=this.p[k]+ox,z=this.p[k+2]+oz;p[k]=(x*cs-z*sn)*ik;p[k+1]=(this.p[k+1]+oy)*ik;p[k+2]=(x*sn+z*cs)*ik}
     const hm=q=>(p[q]+p[3+q])/2,sm=q=>(p[6+q]+p[9+q])/2,ux=p[39]-hm(0),uy=p[40]-hm(1),uz=p[41]-hm(2),wx=sm(0)-p[39],wy=sm(1)-p[40],wz=sm(2)-p[41];
     // the joints of the bind pose are not exactly on the straight line: same frames there
@@ -122,7 +124,12 @@ export class Ragdoll{
     rot(D,16,1,0,0);L[0]=R[0];L[1]=R[1];L[2]=R[2];rot(D,16,0,0,1);const fx=R[0],fy=R[1],fz=R[2];rot(D,0,0,0,1);const gx=R[0],gy=R[1],gz=R[2];
     for(const [sh,ua,e,h,w] of ARMS){for(let k=0;k<4;k++)D[sh*4+k]=D[16+k];rot(D,16,o[sh*3],o[sh*3+1],o[sh*3+2]);for(let k=0;k<3;k++)P[sh*3+k]=P[12+k]+R[k];rot(D,sh*4,o[ua*3],o[ua*3+1],o[ua*3+2]);for(let k=0;k<3;k++)P[ua*3+k]=P[sh*3+k]+R[k];
       const a=ua*3;F[0]=p[e*3]-(P[a]+p[h*3])/2-fx*.03;F[1]=p[e*3+1]-(P[a+1]+p[h*3+1])/2-fy*.03;F[2]=p[e*3+2]-(P[a+2]+p[h*3+2])/2-fz*.03;C[0]=p[h*3]-P[a];C[1]=p[h*3+1]-P[a+1];C[2]=p[h*3+2]-P[a+2];swivel(this.pd,ua===8?6:9,C,F,ua===8?1:-1);S.limb(ua,p[h*3],p[h*3+1],p[h*3+2],F[0],F[1],F[2],r.arm);for(let k=0;k<4;k++)D[w*4+k]=D[(w-1)*4+k]}
-    for(const [ul,kn,ft] of LEGS){rot(D,0,o[ul*3],o[ul*3+1],o[ul*3+2]);for(let k=0;k<3;k++)P[ul*3+k]=P[k]+R[k];const a=ul*3;C[0]=p[ft*3]-P[a];C[1]=p[ft*3+1]-P[a+1];C[2]=p[ft*3+2]-P[a+2];rot(D,0,1,0,0);L[0]=R[0];L[1]=R[1];L[2]=R[2];this.pole(p,kn,ft,P,a,ul===15?1:-1);swivel(this.pd,ul===15?0:3,C,F,ul===15?1:-1);{const h=Math.sqrt(Math.max(.0001,.22-(C[0]*C[0]+C[1]*C[1]+C[2]*C[2])/4)),n=Math.min(.9,((this.fh[kn]+oy)*ik+.05-(P[a+1]+p[ft*3+1])/2)/h);if(F[1]<n){const m=Math.sqrt((1-n*n)/Math.max(1e-4,F[0]*F[0]+F[2]*F[2]));F[0]*=m;F[2]*=m;F[1]=n;const q=this.pd,e=ul===15?0:3;q[e]=F[0];q[e+1]=n;q[e+2]=F[2]}}S.limb(ul,p[ft*3],p[ft*3+1],p[ft*3+2],F[0],F[1],F[2],r.leg);
+    for(const [ul,kn,ft] of LEGS){rot(D,0,o[ul*3],o[ul*3+1],o[ul*3+2]);for(let k=0;k<3;k++)P[ul*3+k]=P[k]+R[k];const a=ul*3;C[0]=p[ft*3]-P[a];C[1]=p[ft*3+1]-P[a+1];C[2]=p[ft*3+2]-P[a+2];rot(D,0,1,0,0);L[0]=R[0];L[1]=R[1];L[2]=R[2];this.pole(p,kn,ft,P,a,ul===15?1:-1);
+      // the remembered knee direction is kept in the pelvis frame: a body that spins takes it along. It turns towards the new one, but never through the back
+      const q=this.pd,e=ul===15?0:3;if(q[e]||q[e+1]||q[e+2]){rot(D,0,q[e],q[e+1],q[e+2]);q[e]=R[0];q[e+1]=R[1];q[e+2]=R[2]}swivel(q,e,C,F,ul===15?1:-1);
+      {const f=F[0]*V[0]+F[1]*V[1]+F[2]*V[2];if(f<.12){for(let k=0;k<3;k++)F[k]+=V[k]*(.12-f);norm(F)}}
+      {const h=Math.sqrt(Math.max(.0001,.22-(C[0]*C[0]+C[1]*C[1]+C[2]*C[2])/4)),n=Math.min(.9,((this.fh[kn]+oy)*ik+.05-(P[a+1]+p[ft*3+1])/2)/h);if(F[1]<n){const m=Math.sqrt((1-n*n)/Math.max(1e-4,F[0]*F[0]+F[2]*F[2]));F[0]*=m;F[2]*=m;F[1]=n}}
+      D[0]*=-1;D[1]*=-1;D[2]*=-1;rot(D,0,F[0],F[1],F[2]);D[0]*=-1;D[1]*=-1;D[2]*=-1;q[e]=R[0];q[e+1]=R[1];q[e+2]=R[2];S.limb(ul,p[ft*3],p[ft*3+1],p[ft*3+2],F[0],F[1],F[2],r.leg);
       // foot: follows the shin, toes relaxed, never through the ground
       const l=(ul+1)*4;Q[8]=.24;Q[9]=0;Q[10]=0;Q[11]=.97;const t=(ul+2)*4;qmul(D,t,D,l,Q,8);const f0=(this.fh[ft]+oy)*ik+.02;for(let n=0;n<2;n++){rot(D,t,0,0,.19);const y=P[(ul+2)*3+1]+R[1];if(y<f0){const fl=Math.hypot(R[0],R[2])||1,s0=clamp(R[1]/.19,-1,1),s1=clamp((f0-P[(ul+2)*3+1])/.19,-1,1),an=Math.asin(s1)-Math.asin(s0),ax=R[2]/fl,az=-R[0]/fl,s=Math.sin(-an/2);Q[12]=ax*s;Q[13]=0;Q[14]=az*s;Q[15]=Math.cos(an/2);qmul(D,t,Q,12,D,t)}}}}
 }

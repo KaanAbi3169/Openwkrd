@@ -21,4 +21,5 @@ export const CAST={
   guest:{name:'Kundin',color:'#d9d9d9',icon:'🍔'},debtor:{name:'Schuldner',color:'#d9d9d9',icon:'💸'},vip:{name:'Donna Benedetta',color:'#ffd86b',icon:'💎'},
   foreman:{name:'Vorarbeiter Knut',color:'#d9d9d9',icon:'👷'},crew:{name:'Abrisstrupp',color:'#d9d9d9',icon:'🚧'},boss:{name:'Sicherheitschef Reuter',color:'#d9d9d9',icon:'🕶️'},
 };
+for(const id of ['mika','hilde','ede','kralle','jo','voltage','brandl','falkenhorst'])CAST[id].portrait='assets/face_'+id+'.webp';   // made in the game by tools/portraits.mjs
 export const line=l=>{const c=CAST[l[0]]||{name:l[0]};return{who:c.name,text:l[1],color:c.color,portrait:c.portrait||null,icon:c.icon,id:l[0],mood:l[2]||null}};

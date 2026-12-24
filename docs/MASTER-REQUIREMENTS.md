@@ -22,12 +22,12 @@ A status only counts with the evidence in the last column. Nothing here was meas
 | R-18 | 18 | Weighty vehicle physics per class | TESTED | `qa/test-vehicles.mjs` |
 | R-19 | 19 to 21 | Hero character, full-body animation, planted feet | IN PROGRESS | |
 | R-22 | 22 | Varied citizens, daily routines, physical reactions | IN PROGRESS | |
-| R-23 | 23 to 25 | Dialogue system, cutscenes, robust missions | IN PROGRESS | missions tested, staging is plain |
+| R-23 | 23 to 25 | Dialogue system, cutscenes, robust missions | TESTED | `DIALOGUE-SYSTEM.md`, `CHARACTER-BIBLE.md`, `qa/test-scenes.mjs` (24 conversations, about 180 shots, both orientations), `qa/test-missions.mjs`; talks in cars and references to earlier answers are open |
 | R-26 | 26, 27 | Weapon models, destructible surroundings | IN PROGRESS | street furniture breaks, shop windows and fences partly |
 | R-28 | 28, 29 | Traffic and police behaviour | IN PROGRESS | |
 | R-30 | 30 | Interiors | IN PROGRESS | |
 | R-31 | 31 to 34 | Light, weather, vegetation, water without filters as a substitute | IN PROGRESS | stripe fix kept, `qa/test-stripes.mjs` |
-| R-35 | 35 | Own sound per vehicle, weapon, horn, collision | IN PROGRESS | |
+| R-35 | 35 | Own sound per vehicle, weapon, horn, collision | TESTED | `AUDIO.md`, `qa/test-sound.mjs`; measured, not yet judged by ear, not tested on a phone |
 | R-36 | 36 | HUD and touch controls adjustable | TESTED | position and size of every button per mode and orientation, overall size, opacity, look speed, hands, text size; `qa/test-pads.mjs`, `qa/test-textsize.mjs` |
 | R-37 | 37 | Camera | TESTED | `qa/test-camera.mjs` |
 | R-38 | 38 to 42 | Budgets, streaming, quality tiers | IN PROGRESS | real phone frame rate: BLOCKED, no device |

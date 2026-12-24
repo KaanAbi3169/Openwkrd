@@ -41,7 +41,19 @@ export function createPeople(G){
     for(let i=0;i<n;i++){p.pos[i*3]=P.getX(i)*2;p.pos[i*3+1]=P.getY(i)*2;p.pos[i*3+2]=P.getZ(i)*2;p.uv[i*2]=Math.round(U.getX(i)*65535);p.uv[i*2+1]=Math.round(U.getY(i)*65535);const s=S.getX(i);p.slot[i]=s===0?skin:s;for(let q=0;q<4;q++){p.nor[i*4+q]=Math.round(N.getComponent(i,q)*127);p.si[i*4+q]=I.getComponent(i,q);p.sw[i*4+q]=Math.round(W.getComponent(i,q)*255)}}
     if(A._m0)addMorph(p,A);
     if(id==='justman'&&r==='T')for(let i=0;i<n;i++){const y=p.pos[i*3+1],h=lo?1.12:1.04;if(y<h&&Math.abs(p.pos[i*3])<.3){p.pos[i*3+1]=y-(lo?.09:.05)*sst(h,h-.07,y)}} // the jacket reaches over every waistband
+    if(r==='T'&&!lo)scraps(p);if(!lo&&r!=='H')patch(p);if(r==='H'&&A._m0)for(let i=0;i<n;i++){const u=p.uv[i*2]/65535,v=p.uv[i*2+1]/65535;if(p.slot[i]===0&&u>.75&&u<.92&&v>.8)p.uv[i*2+1]=(1.6-v)*65535} // the skin patch of the neck ends at .81, below it the picture is black
+    if(id==='work'&&r==='T')for(let i=0;i<n;i++)if(p.slot[i]===9&&p.pos[i*3+1]>1.18)for(let q=0;q<3;q++)p.pos[i*3+q]+=p.nor[i*4+q]/127*.008; // the braces lie on the shirt, not in it
     g.dispose();delete pack[k];bits.set(k,p);return p}
+  /** closes small holes: triangles that got lost when the garment was reduced */
+  function patch(p){const P=p.pos,I=p.idx,E=new Map(),key=i=>Math.round(P[i*3]*2500)+','+Math.round(P[i*3+1]*2500)+','+Math.round(P[i*3+2]*2500);for(let t=0;t<I.length;t+=3)for(let e=0;e<3;e++){const a=I[t+e],b=I[t+(e+1)%3],x=key(a),y=key(b);if(x===y)continue;const back=E.get(y+'|'+x);if(back&&back.length)back.pop();else{const k=x+'|'+y;(E.get(k)||E.set(k,[]).get(k)).push([a,b,x,y])}}
+    const from=new Map();for(const l of E.values())for(const e of l)(from.get(e[2])||from.set(e[2],[]).get(e[2])).push(e);const used=new Set(),add=[];
+    for(const l of from.values())for(const e of l){if(used.has(e))continue;const loop=[e];let q=e;while(loop.length<7&&q[3]!==e[2]){const n=(from.get(q[3])||[]).filter(c=>!used.has(c)&&!loop.includes(c));if(n.length!==1)break;loop.push(q=n[0])}
+      if(q[3]!==e[2]||loop.length<3||loop.length>6)continue;loop.forEach(c=>used.add(c));for(let i=1;i<loop.length-1;i++)add.push(loop[0][0],loop[i+1][0],loop[i][0])}
+    p.holes=add.length/3;if(add.length)p.idx=Uint16Array.from([...I,...add])}
+  /** drops loose crumbs of skin that float on a garment (left over from separating skin and cloth) */
+  function scraps(p){const P=p.pos,I=p.idx,par=[],at=new Map(),nr=i=>{const k=Math.round(P[i*3]*2500)+','+Math.round(P[i*3+1]*2500)+','+Math.round(P[i*3+2]*2500);let v=at.get(k);if(v===undefined){at.set(k,v=par.length);par.push(v)}return v},root=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a};
+    for(let t=0;t<I.length;t+=3){const a=root(nr(I[t]));par[root(nr(I[t+1]))]=a;par[root(nr(I[t+2]))]=a}const N=new Map(),R=[];for(let t=0;t<I.length;t+=3){const a=root(nr(I[t]));R.push(a);N.set(a,(N.get(a)||0)+1)}
+    const out=[];R.forEach((a,k)=>{if(p.slot[I[k*3]]===2&&N.get(a)<8)return;out.push(I[k*3],I[k*3+1],I[k*3+2])});if(out.length<I.length)p.idx=Uint16Array.from(out)}
   /* face targets: one small texture for all heads, 11 texels per vertex; index 0 = no targets */
   const names=Object.keys(G.assets.meta.people.morph||{}),scale=names.map(n=>G.assets.meta.people.morph[n]);let mTex=null,mN=1;
   function addMorph(p,A){const w=2046,at=mN,old=mTex&&mTex.image.data;mN+=p.n;const h=Math.ceil(mN*11/w),d=new Int8Array(w*4*h);if(old)d.set(old);for(let k=0;k<11;k++){const q=A['_m'+k];for(let i=0;i<p.n;i++)for(let c=0;c<4;c++)d[((at+i)*11+k)*4+c]=Math.round(q.getComponent(i,c)*127)}
@@ -57,8 +69,8 @@ export function createPeople(G){
   /** top under an own head: that head brings its neck, the neck of the garment's source goes */
   function top(id,lo,h){const q=bit(id,'T',lo);if(!q||!meta[h].own||id==='gang1')return q;const k='neck'+id+lo;let o=heads.get(k);if(o)return o;const I=q.idx,out=[];for(let t=0;t<I.length;t+=3){const a=I[t],b=I[t+1],c=I[t+2],P=q.pos;if(q.slot[a]===1||q.slot[a]===2&&Math.min(P[a*3+1],P[b*3+1],P[c*3+1])>(id==='joe'?1.455:1.44)&&Math.abs(P[a*3])<.135)continue;out.push(a,b,c)}o={...q,idx:Uint16Array.from(out)};heads.set(k,o);return o}
   /** how far from the neck axis the cloth of a garment starts: 32 directions, 1 cm steps from y=1.30; a head of its own stays inside it */
-  const CN=32,CH=30,CZ=.018;function collar(id,lo){const k='collar'+id+(lo?1:0);let c=heads.get(k);if(c)return c;c=new Float32Array(CN*CH).fill(9);heads.set(k,c);const q=bit(id,'T',lo);if(!q)return c;const I=q.idx,P=q.pos;
-    for(let t=0;t<I.length;t+=3){const s=q.slot[I[t]];if(s<6&&s!==0)continue;const [a,b,d]=[I[t]*3,I[t+1]*3,I[t+2]*3];if(Math.max(P[a+1],P[b+1],P[d+1])<1.3||Math.min(Math.abs(P[a]),Math.abs(P[b]),Math.abs(P[d]))>.2)continue;
+  const CN=32,CH=30,CZ=.018;function collar(id,lo,skin){const k='collar'+id+(lo?1:0)+(skin?'s':'');let c=heads.get(k);if(c)return c;c=new Float32Array(CN*CH).fill(9);heads.set(k,c);const q=bit(id,'T',lo);if(!q)return c;const I=q.idx,P=q.pos;
+    for(let t=0;t<I.length;t+=3){const s=q.slot[I[t]];if(s<6&&s!==0&&!(skin&&s===2))continue;const [a,b,d]=[I[t]*3,I[t+1]*3,I[t+2]*3];if(Math.max(P[a+1],P[b+1],P[d+1])<1.3||Math.min(Math.abs(P[a]),Math.abs(P[b]),Math.abs(P[d]))>.2)continue;
       for(let i=0;i<=5;i++)for(let j=0;j<=5-i;j++){const u=i/5,v=j/5,w=1-u-v,x=P[a]*w+P[b]*u+P[d]*v,y=P[a+1]*w+P[b+1]*u+P[d+1]*v,z=P[a+2]*w+P[b+2]*u+P[d+2]*v-CZ,r=Math.hypot(x,z),h=Math.floor((y-1.3)*100);if(h<0||h>=CH||r<.045)continue;const n=(Math.floor((Math.atan2(x,z)/6.28319+1)*CN)%CN)*CH+h;if(r<c[n])c[n]=r}}
     for(let n=0;n<CN;n++)for(let h=1;h<CH;h++)c[n*CH+h]=Math.min(c[n*CH+h],c[n*CH+h-1]+.010);return c}
   /** head with hair cut, beard, room for a hat, ski mask or neckerchief */
@@ -74,7 +86,15 @@ export function createPeople(G){
       if(cloth&&y<1.545&&y>1.2&&q.slot[i]!==1&&(y<1.5||P[a+2]<.075)){const dz=P[a+2]-CZ,r=Math.hypot(P[a],dz),e=(Math.atan2(P[a],dz)/6.28319+1)*CN,h=Math.max(0,Math.min(CH-1,Math.floor((y-1.3)*100)));let R=9;for(let n=-1;n<2;n++)R=Math.min(R,cloth[((Math.floor(e)+n)%CN)*CH+h],h?cloth[((Math.floor(e)+n)%CN)*CH+h-1]:9);R-=.006;if(r>R){const f=Math.max(.03,R)/r;P[a]*=f;P[a+2]=CZ+dz*f}}}
     const I=q.idx,out=[],cards=own(id)?cut==='cards'||cut==='long'||meta[id].own&&(cut==='crop'||cut==='wild'||cut==='mohawk'):true;for(let t=0;t<I.length;t+=3){if(q.slot[I[t]]===1){if(!cards)continue;if(hat&&meta[id].alpha&&(P[I[t]*3+1]+P[I[t+1]*3+1]+P[I[t+2]*3+1])/3>eye+.045)continue;if(l.Mask==='ski')continue;if(cut==='mohawk'&&meta[id].own&&Math.abs(q.pos[I[t]*3])>.026)continue}
       if(lo&&meta[id].own&&c.T!=='joe'&&Math.max(P[I[t]*3+1],P[I[t+1]*3+1],P[I[t+2]*3+1])<(P[I[t]*3+2]<zc?1.53:1.47))continue;out.push(I[t],I[t+1],I[t+2])}
-    o.idx=Uint16Array.from(out);h=l.Mask?masked(o,l.Mask,eye,zc,m):o;heads.set(k,h);return h}
+    o.idx=Uint16Array.from(out);if(!lo&&meta[id].own&&c.T!=='gang1'&&c.T!==id)bib(o,collar(c.T,lo,true));h=l.Mask?masked(o,l.Mask,eye,zc,m):o;heads.set(k,h);return h}
+  /** the skin goes on below the neck, just inside the garment: no look into an empty collar */
+  function bib(o,cloth){const P=o.pos,I=o.idx,K=['pos','nor','uv','si','sw','slot','mid'].filter(k=>o[k]),W={pos:3,nor:4,uv:2,si:4,sw:4,slot:1,mid:1},key=i=>Math.round(P[i*3]*2500)+','+Math.round(P[i*3+1]*2500)+','+Math.round(P[i*3+2]*2500),E=new Map();
+    for(let t=0;t<I.length;t+=3){if(o.slot[I[t]]!==0||Math.min(P[I[t]*3+1],P[I[t+1]*3+1],P[I[t+2]*3+1])>1.56)continue;for(let e=0;e<3;e++){const a=I[t+e],b=I[t+(e+1)%3],x=key(a),y=key(b),k=x<y?x+'|'+y:y+'|'+x,q=E.get(k);if(q)q.n++;else E.set(k,{n:1,a,b})}}
+    const rim=[...E.values()].filter(e=>e.n===1&&Math.max(P[e.a*3+1],P[e.b*3+1])<1.56);if(rim.length<12)return;const RING=[[.03,.004],[.065,.014],[.11,.03]],n0=o.n,vs=new Map();for(const e of rim)for(const v of[e.a,e.b])if(!vs.has(v))vs.set(v,vs.size);const m=vs.size,n=n0+m*RING.length;
+    for(const k of K){const A=new o[k].constructor(n*W[k]);A.set(o[k]);o[k]=A}const Q=o.pos;
+    for(const [v,i] of vs){const x=Q[v*3],y=Q[v*3+1],z=Q[v*3+2]-CZ,r=Math.hypot(x,z)||.01,e=(Math.atan2(x,z)/6.28319+1)*CN;RING.forEach(([d,w],j)=>{const t=n0+j*m+i,yy=y-d,h=clamp(Math.floor((yy-1.3)*100),0,CH-1);let R=9;for(let q=-1;q<2;q++)R=Math.min(R,cloth[((Math.floor(e)+q)%CN)*CH+h]);const rr=R<9?clamp(R-.007,r*.8,r+w*2.4):r+w;
+        for(const k of K)for(let q=0;q<W[k];q++)o[k][t*W[k]+q]=o[k][v*W[k]+q];Q[t*3]=x/r*rr;Q[t*3+1]=yy;Q[t*3+2]=CZ+z/r*rr;const l=Math.hypot(1,.45);o.nor[t*4]=x/r/l*127;o.nor[t*4+1]=.45/l*127;o.nor[t*4+2]=z/r/l*127;o.nor[t*4+3]=0;o.uv[t*2+1]=o.uv[v*2+1];if(o.mid)o.mid[t]=0})}
+    const add=[];for(const {a,b} of rim){let p=a,q=b;for(let j=0;j<RING.length;j++){const c=n0+j*m+vs.get(a),d=n0+j*m+vs.get(b);add.push(q,p,c,q,c,d);p=c;q=d}}o.n=n;o.idx=Uint16Array.from([...I,...add])}
   /** cloth over the face: polygons are cut at the eye window so the edge is clean */
   function masked(q,type,eye,zc,m){const V=[],NV=11,at=i=>[q.pos[i*3],q.pos[i*3+1],q.pos[i*3+2],q.nor[i*4],q.nor[i*4+1],q.nor[i*4+2],q.nor[i*4+3],q.uv[i*2],q.uv[i*2+1],i,q.slot[i]],mixv=(a,b,t)=>{const o=a.map((x,k)=>x+(b[k]-x)*t);const s=t<.5?a:b;o[9]=s[9];o[10]=s[10];return o};
     const cut=(P,ax,h)=>{const A=[],B=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],da=a[ax]-h,db=b[ax]-h;(da<0?A:B).push(a);if(da<0!==db<0){const e=mixv(a,b,da/(da-db));A.push(e);B.push(e)}}return[A,B]};
@@ -101,7 +121,7 @@ export function createPeople(G){
     const dye=(s,id,hex)=>{const m=A[id].mean[s];if(!m||!hex)return;lin.set(hex);const k=1/(lum(m)+E);M[o+s*4]=lin.r*k;M[o+s*4+1]=lin.g*k;M[o+s*4+2]=lin.b*k;M[o+s*4+3]=gloss[s]+10};
     for(const s of [0,1,2,3,4,5,6,8,9,10,13,17])mul(s,1,1,1);
     let t=[1,1,1];if(!SCANS.has(c.H)&&C[0]){lin.set(C[0]);t=[clamp(lin.r/REF.r,.08,1.6),clamp(lin.g/REF.g,.08,1.6),clamp(lin.b/REF.b,.08,1.6)];mul(0,...t)}
-    const h=A[c.H].skin.H;for(const [r,s] of [['T',2],['L',3],['F',4]]){const p=A[c[r]].skin[r];if(c[r]===c.H||!p||!h)mul(s,...t);else mul(s,...[0,1,2].map(k=>clamp(h[k]/p[k],.25,2.4)*t[k]))}
+    const h=A[c.H].skin.H;for(const [r,s] of [['T',2],['L',3],['F',4]]){const p=A[c[r]].skin[r];if(c[r]===c.H||!p||!h)mul(s,...t);else{const e=c[r]==='carla'?.35:1,u=lum(h)/lum(p);mul(s,...[0,1,2].map(k=>clamp((h[k]/p[k])**e*u**(1-e),.25,2.4)*t[k]))}} // her decollete is paler than her hands: mostly brightness is matched
     if(!SCANS.has(c.H))dye(1,c.H,C[1]);if(C[1])lin.set(C[1]);else{const m=A[c.H].mean[1]||[.02,.013,.009];lin.setRGB(m[0]*1.4,m[1]*1.4,m[2]*1.4)}mul(37,lin.r*.8,lin.g*.8,lin.b*.8);
     const x=l.sex==='f'?'f':'m',col=(p,d)=>C[MAINOF[`${x}_${p}_${l[p]}`]??d];
     const legs=col('Legs',13);if(c.T==='work'){dye(9,'work',l.Body==='farmer'?C[9]:legs);dye(8,'work',l.Body==='worker'?C[10]:C[8])}else{dye(8,c.T,l.Body==='worker'?C[8]:col('Body',8));dye(9,c.T,C[9]);dye(10,c.T,C[10])}

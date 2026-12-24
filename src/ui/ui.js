@@ -46,7 +46,7 @@ export default function create(G){
 
   let saveT=150;const autosave=()=>{if(!G.started||Q.get('auto')||G.missions?.active||G.heists?.active||G.activities?.active||G.player?.dead||G.police?.stars>0||G.interiors?.current)return false;return G.state.save()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden){autosave();if(G.started&&!ui.busy&&!Q.get('auto'))ui.pause()}});
-  Object.assign(ui,{init(){title.merge();title.apply();rotCheck();if(!Q.get('auto'))title.title()},
+  Object.assign(ui,{titleSet:title.set,init(){title.merge();title.apply();rotCheck();if(!Q.get('auto'))title.title()},
     onStart(mode){title.merge();title.apply();hud.reset();map.setWaypoint(null);title.resetTips();if(mode==='new'&&!G.state.d.flags.sms)G.state.d.flags.sms=[{f:'Oma',t:'Der Schlüssel liegt unterm Blumentopf. Im Kühlschrank ist noch Suppe. Und such dir endlich was Anständiges, oder wenigstens was Einträgliches.',d:1,h:8}];hud.badge(phone.unread())},
     update(dt){hud.update(dt);title.tips(dt);if((saveT-=dt)<0){saveT=150;autosave()}},
     always(dt){const rd=dt/(G.timeScale||1);for(const w of [...waits])if((w.t-=rd)<=0)w.f();if(lazyQ.length)try{lazyQ.shift()()}catch(e){console.warn('[ui.lazy]',e)}for(const f of ui.ticks)f(rd);ctl.always(rd);hud.always(rd);if(bt>0){bt-=rd;if(bt<.35)ban.classList.add('gone');if(bt<=0){bt=0;nextB()}}

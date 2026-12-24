@@ -10,8 +10,8 @@ A status only counts with the evidence in the last column. Nothing here was meas
 | R-04 | 4 | Only original or correctly licensed assets | TESTED | `ASSET-LICENSES.md`, `CREDITS.md`; names in the game checked by `qa/test-credits.mjs` |
 | R-05 | 5 | Asset register with grades A to D, replace C and D | OPEN | register missing |
 | R-07 | 7 | Reference district of 200 x 200 m | OPEN | |
-| R-08 | 8 | Facades with real depth, balconies, cornices, roofs | IN PROGRESS | windows are geometry since `windows3d.js`; balconies, entrances and silhouettes missing |
-| R-09 | 9 | Identity per district | IN PROGRESS | |
+| R-08 | 8 | Facades with real depth, balconies, cornices, roofs | IN PROGRESS | silhouettes, balconies, roofs, bays, corner towers: `building-parts.js`, `qa/test-houses.mjs`, rules in `ART-BIBLE.md`; entrances and distant shop windows still open |
+| R-09 | 9 | Identity per district | IN PROGRESS | house types per district in `ART-BIBLE.md`; street furniture and ground per district open |
 | R-10 | 10 | Huge world, streets and infrastructure | IN PROGRESS | `MAP-PLAN.md`, 5.0 x 4.6 km |
 | R-11 | 11 | Local, lasting, geometric deformation | VERIFIED | `DAMAGE-SYSTEM.md`, `qa/test-crash.mjs`, pictures from `qa/crash-shots.mjs` |
 | R-12 | 12 | Separate parts that loosen and come off | VERIFIED | same; rear doors, bike and boat parts missing |

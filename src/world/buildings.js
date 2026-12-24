@@ -18,8 +18,9 @@ export default function create(G){
     base(g,sg,b,s,lo);(byBlock.get(b.block)||byBlock.set(b.block,[]).get(b.block)).push(b);
     /* collision: footprint with a shallow niche at the door */
     const D=DOORS[s.door],R=.45,add=(lx,lz,hx,hz,y0,y1,tag='building')=>col({x:b.x+lx*cs+lz*sn,z:b.z-lx*sn+lz*cs,hx:sn?hz:hx,hz:sn?hx:hz,y0:b.y+y0,y1:b.y+y1,tag,data:b});
-    s.vols.forEach((v,i)=>{if(i||v.gar){add(v.x,v.z,v.w/2,v.d/2,i&&!v.gar?v.y0:lo-3,v.y1);return}
+    s.vols.forEach((v,i)=>{if(i||v.gar){add(v.x,v.z,v.w/2,v.d/2,i&&v.y0>0?v.y0:lo-3,v.y1);return}
       add(v.x,v.z-R/2,v.w/2,v.d/2-R/2,lo-3,v.y1);const x0=v.x-v.w/2,x1=v.x+v.w/2,z=v.d/2-R/2;for(const[a,e]of[[x0,-D.w/2],[D.w/2,x1]])if(e-a>.05)add((a+e)/2,z,(e-a)/2,R/2,lo-3,v.y1)});
+    for(const[x0,x1,y0,y1,z0,z1]of s.solid)add((x0+x1)/2,(z0+z1)/2,(x1-x0)/2,(z1-z0)/2,y0,y1,'roof');   // stair houses, tanks, plant, mansards
     for(const f of s.fill||[])add((f[0]+f[1])/2,(f[2]+f[3])/2,(f[1]-f[0])/2,(f[3]-f[2])/2,lo-3,f[4]);
     if(s.st==='varro'){add(0,0,b.w*.36,b.w*.36,s.vols[0].y1,b.h-.9);const D=14;add(0,0,D,D,b.h-.9,b.h);add(0,0,4.6,4.6,b.h,b.h+9,'crown');for(const e of[-D+.12,D-.12]){add(0,e,D,.12,b.h,b.h+1.1,'rail');add(e,0,.12,D,b.h,b.h+1.1,'rail')}}
     const loc=(x,z)=>[b.door.x+x*cs+z*sn,b.door.z-x*sn+z*cs];

@@ -10,10 +10,12 @@ const ALIAS={Punch:'Punch_Right',punch:'Punch_Right',punch_left:'Punch_Left',kic
 const PROP={phone:'phone',text:'phone',radio:'radio',smoke:'cig',drink:'bottle',eat:'food',bag:'bag',curl:null};
 const HOLD=new Set(['fall_back','fall_front','lie_back','lie_front']);
 /** damped spring towards x: s[k] value, s[k+1] velocity; w stiffness (1/s), z damping ratio */
+/** 1-exp(-k*dt) for whole k: the same few values for every actor of a frame, so they are kept per dt */
+const KDT=[0,1,2,3].map(()=>({dt:-1,v:new Float64Array(48)}));let kdn=0,kdc=KDT[0];const kdt=dt=>{if(kdc.dt===dt)return;for(const t of KDT)if(t.dt===dt){kdc=t;return}kdc=KDT[kdn=kdn+1&3];kdc.dt=dt;for(let k=0;k<48;k++)kdc.v[k]=1-Math.exp(-k*dt)},KD=k=>kdc.v[k];
 const spring=(s,k,x,w,z,dt)=>{const n=dt>.034?2:1,h=dt/n;for(let i=0;i<n;i++){s[k+1]+=(w*w*(x-s[k])-2*z*w*s[k+1])*h;s[k]+=s[k+1]*h}return s[k]};
 export class Anim{
   constructor(rig){this.rig=rig;this.S=new Solver(rig);this.out=new Float32Array(FS);this.snap=new Float32Array(FS);this.fade=0;this.fadeT=1;
-    this.loco={speed:0,strafe:0,aiming:false,aimPitch:0,aimYaw:0,crouch:false,air:false,swim:false,drive:false,steer:0,sit:false,seatY:null,pose:null,combat:false,drunk:0,injured:0,look:null,panic:false};
+    this.loco={speed:0,strafe:0,aiming:false,aimPitch:0,aimYaw:0,crouch:false,air:false,swim:false,drive:false,steer:0,sit:false,seatY:null,pose:null,combat:false,drunk:0,injured:0,look:null,panic:false,grips:null,seat:null,upright:0,talk:0,idle:null,root:null,at:null,floor:null,bal:null};
     this.R=new Float64Array([0,0,0,1]);this.key='';this.keyT=0;this.ph=Math.random();this.time=Math.random()*20;this.act=null;this.up=null;this.v=0;this.th=0;this.rev=1;this.aw=0;this.gw=0;this.cw=0;this.ap=0;this.ay=0;this.lean=0;this.pit=0;this.vp=0;this.sq=0;this.sv=0;this.ly=0;this.lp=0;this.yaw=null;this.yr=0;this.kick=0;this.fx=0;this.fxv=0;this.fz=0;this.fzv=0;this.steer=0;
     this.gun=null;this.gk=null;this.rl=0;this.rlD=1;this.rag=null;this.down=null;this.idleClip='idle';this.first=true;this.trig=0;this.onStep=null;this.gq=new Float32Array(4);this.gp=new Float32Array(3);this.prop=null;this.yOff=0;this.poseClip=null;this.g=new Gait();this.sp=new Float32Array(14);this.mv=0;this.rw=0;this.sw2=0;this.vz=0;this.vx=0;this.af=0;this.al=0;this.effort=0;this.armK=1;this.posture=0;this.shrug=0;this.tk=0;this.wob=0;this.drop=0;this.dv=0;this.ic='';this.io='';this.ib=1;this.rc=[0,1].map(()=>({w:0,to:0,x:0,y:0,z:0,up:1}));this.pn=[0,1].map(()=>({on:false,x:0,y:0,z:0,a:0}))}
   /* ---- public ---- */
@@ -53,7 +55,7 @@ export class Anim{
   getUp(o={}){const r=this.rag&&this.rag.on?this.rag:null,front=o.front??(r?!r.faceUp:this.down==='front');if(r){r.pose(this.S,this.R,this.yaw||0);this.S.store(this.out);r.on=false;this.S.pk=r.pd}this.rag=null;const n=front?'getup_front':'getup_back',c=this.rig.clip(n).data;let m=0;for(let j=0;j<21;j++){const k=j*4,d=Math.abs(this.out[k]*c[k]+this.out[k+1]*c[k+1]+this.out[k+2]*c[k+2]+this.out[k+3]*c[k+3]);m=Math.max(m,2*Math.acos(Math.min(1,d)))}
     const T=clamp(.3+m*.2,.34,.9),sp=o.speed||1;this.act=null;this.fade=0;const d=this.play(n,{...o,fade:0,at:-T*.55*sp});this.act.w=1;this.snapshot(T);return d+T*.55}
   /* ---- update ---- */
-  update(dt,yaw){const L=this.loco;this.time+=dt;if(this.yaw===null)this.yaw=yaw;const yr=dt>0?clamp(ang(yaw-this.yaw)/dt,-9,9):0;this.yaw=yaw;const kd=(k)=>1-Math.exp(-k*dt);this.yr+=(yr-this.yr)*kd(8);
+  update(dt,yaw){const L=this.loco;this.time+=dt;if(this.yaw===null)this.yaw=yaw;const yr=dt>0?clamp(ang(yaw-this.yaw)/dt,-9,9):0;this.yaw=yaw;kdt(dt);const kd=KD;this.yr+=(yr-this.yr)*kd(8);
     if(this.rag&&this.rag.on){const r=this.rag;if(!r.ext)r.step(dt,this.env);if(!r.done){r.pose(this.S,this.R,yaw);this.S.store(this.out);this.out[GL]=this.out[GR]=.1;r.done=r.asleep}return}
     let key='stand';if(L.drive)key=typeof L.drive!=='string'||L.drive==='car'?'drive':L.drive;else if(L.sit)key=typeof L.sit!=='string'?'sit':L.sit;else if(L.swim)key='swim';else if(L.air)key='air';else if(L.pose)key='pose:'+L.pose;
     if(key!=='stand')this.g.on=false;if(key!==this.key){if(!this.first){const was=this.key;this.snapshot(key==='air'?.1:was==='air'?.09:key==='drive'||was==='drive'?.25:.3);if(was==='air'&&key==='stand')this.land(this.keyT>.9?1.7:.8)}this.key=key;this.keyT=0}else this.keyT+=dt;
@@ -83,7 +85,7 @@ export class Anim{
     this.additive(B,dt,kd,key);
     const S=this.S;S.torso(B);this.place(dt,B,key,kd)}
   /** standing, walking, running, sneaking: upper body and pelvis from the authored cycles, feet from the footwork module */
-  stand(B,dt){const L=this.loco,rig=this.rig,g=this.g,kd=k=>1-Math.exp(-k*dt),sc=L.root?L.root[3]:1,vt=Math.hypot(L.speed,L.strafe)/sc;this.v+=(vt-this.v)*kd(32);const v=this.v;
+  stand(B,dt){const L=this.loco,rig=this.rig,g=this.g,kd=KD,sc=L.root?L.root[3]:1,vt=Math.hypot(L.speed,L.strafe)/sc;this.v+=(vt-this.v)*kd(32);const v=this.v;
     if(vt>.15){let t=Math.atan2(-L.strafe,L.speed);if(v<.3)this.th=t;const lim=this.rev<0?1.75:1.92;const back=Math.abs(t)>lim;this.rev=back?-1:1;this.th+=ang(t-this.th)*kd(14)}
     this.cw+=((L.crouch?1:0)-this.cw)*kd(9);const cw=this.cw>.004?this.cw:0;
     const idle=L.combat&&!L.aiming&&!this.long?'guard':L.idle||(this.effort>.72&&v<.3?'pant':this.idleClip);
@@ -96,7 +98,7 @@ export class Anim{
     const w=ease((v-1.9)/1.4)*(1-cw);g.shape(v,w,st,this.af*Math.cos(th)-this.al*Math.sin(th),cw,this.rev);g.wide=.03*cw+.02*this.aw+.05*(L.drunk||0);
     if(mv>0){const M=mv<1?F3:B,ph=this.rev<0?.5-g.ph:g.ph;if(rw<1)sample(M,rig.clip('walk_u'),ph,true);
       if(rw>0){const R=rw<1?F2:M;if(sw<1)sample(R,rig.clip('run_u'),ph,true);if(sw>0){const Z=sw<1?F4:R;sample(Z,rig.clip('sprint_u'),ph,true);if(sw<1)mix(R,R,Z,sw)}if(rw<1)mix(M,M,R,rw)}
-      const ak=this.armK*(rw<.5?clamp(.35+v*.42):1);if(ak<.98){const h=rig.hang||(rig.hang=hang(rig));mix(M,h,M,ak+(1-ak)*rw,M_ARMS)}
+      const ak=this.armK*(rw<.5?clamp(.35+v*.42):1),aq=(1-ak)*(1-rw);if(aq>.02)mix(M,M,rig.hang||(rig.hang=hang(rig)),aq,M_ARMS)
       if(cw){sample(F2,rig.clip('crouch_walk'),ph,true);mix(M,M,F2,ease(cw))}
       if(py){Q[0]=0;Q[1]=Math.sin(py/2);Q[2]=0;Q[3]=Math.cos(py/2);qmul(M,0,Q,0,M,0);const h=Math.sin(-py/6),hc=Math.cos(py/6);Q[4]=0;Q[5]=h;Q[6]=0;Q[7]=hc;for(const j of [2,3,4])qmul(M,j*4,Q,4,M,j*4)}
       const inj=L.injured||0;if(inj>0){const d=Math.max(0,Math.sin(g.ph*TAU+PI*.6));M[PB+1]-=.07*inj*d;qeuler(Q,0,.05*inj,0,-.12*inj*d);qmul(M,0,M,0,Q,0)}
@@ -106,7 +108,7 @@ export class Anim{
   /** everything that rides on top of the pose: inertia of trunk, arms and head, landing, hits, breathing, posture, look-at */
   additive(B,dt,kd,key){const L=this.loco,X=this.sp,g=this.g;
     this.sv+=(-160*this.sq-17*this.sv)*dt;this.sq=clamp(this.sq+this.sv*dt,-.05,.34);this.fxv+=(-140*this.fx-15*this.fxv)*dt;this.fx+=this.fxv*dt;this.fzv+=(-140*this.fz-15*this.fzv)*dt;this.fz+=this.fzv*dt;this.kick*=Math.exp(-13*dt);this.trig=Math.max(0,this.trig-dt*3);if(this.rl>0)this.rl=Math.max(0,this.rl-dt);
-    const stand=key==='stand',free=stand&&!this.act;let roll=0,pitch=0;
+    const stand=key==='stand',free=stand&&!this.act;let roll=0,pitch=0,sx=0,sy=0,sz=0,nx=0,ny=0,nz=0;   // s: each of the three spine joints, n: neck; small turns are added up and applied once
     // acceleration of the body in its own frame, forward and to the left
     if(stand&&dt>0){const vz=L.speed,vx=-L.strafe,af=clamp((vz-this.vz)/dt+0*this.yr*vx,-22,22),al=clamp((vx-this.vx)/dt+this.yr*this.v,-22,22);this.vz=vz;this.vx=vx;this.af+=(af-this.af)*kd(22);this.al+=(al-this.al)*kd(16)}else{this.vz=L.speed;this.vx=-L.strafe;this.af*=1-kd(10);this.al*=1-kd(10)}
     const on=free?1:0,bal=L.bal&&L.bal.on?L.bal:null;
@@ -114,18 +116,20 @@ export class Anim{
     pitch=spring(X,0,clamp(this.af*.0165*(bal?.3:1),-.24,.3)*on+bz,11,.58,dt);roll=spring(X,2,clamp(-this.al*.017*(bal?.3:1),-.3,.3)*on+bx,10,.62,dt);const tw=spring(X,4,clamp(this.yr*.035,-.22,.22)*on,9,.5,dt),sag=spring(X,6,clamp(-this.af*.006,-.12,.12)*on,9,.32,dt),sas=spring(X,8,clamp(this.al*.005,-.1,.1)*on,9,.34,dt);
     const fl=spring(X,10,bal?clamp(bal.k,0,1):0,bal?16:6,.8,dt);
     const dr=L.drunk||0;if(dr>0&&stand){const t=this.time;roll+=dr*(.13*Math.sin(t*1.7)+.06*Math.sin(t*2.9+1));pitch+=dr*(.05+.08*Math.sin(t*1.13+2));B[PB]+=dr*.05*Math.sin(t*1.7+.4);qeuler(Q,0,.18*dr,.12*dr*Math.sin(t*.9),.16*dr*Math.sin(t*1.3+1));qmul(B,24,B,24,Q,0)}
-    if(Math.abs(roll)+Math.abs(pitch)+Math.abs(this.fx)+Math.abs(this.fz)+Math.abs(tw)>.002){qeuler(Q,0,pitch*.62+this.fx*.1,0,roll*.75+this.fz*.1);qmul(B,0,Q,0,B,0);qeuler(Q,0,pitch*.14-this.fx*.26,tw*.33,roll*.1-this.fz*.22);for(const j of [2,3,4])qmul(B,j*4,Q,0,B,j*4);if(on){qeuler(Q,0,-pitch*.6,0,-roll*.55);qmul(B,20,Q,0,B,20)}}
+    if(Math.abs(roll)+Math.abs(pitch)+Math.abs(this.fx)+Math.abs(this.fz)+Math.abs(tw)>.002){qeuler(Q,0,pitch*.62+this.fx*.1,0,roll*.75+this.fz*.1);qmul(B,0,Q,0,B,0);sx=pitch*.14-this.fx*.26;sy=tw*.33;sz=roll*.1-this.fz*.22;if(on){nx=-pitch*.6;nz=-roll*.55}}
     if(this.sq){B[PB+1]-=this.sq;qeuler(Q,0,this.sq*.7,0,0);qmul(B,8,Q,0,B,8);qmul(B,12,Q,0,B,12);qeuler(Q,0,-this.sq*1.1,0,0);qmul(B,24,B,24,Q,0)}
     // breathing: calm at rest, deep and fast after a sprint; posture of this person
     if(dt>0)this.effort=clamp(this.effort+(this.v>5.2?dt/7:-dt/13));
-    if(stand){this.bt=(this.bt||0)+dt*(.27+.55*this.effort);const e=this.effort,br=Math.sin(this.bt*TAU),k=(.008+.045*e)*(1-.5*this.mv),up=k*br+this.shrug;qeuler(Q,0,this.posture/3-k*br*.5+.05*e*(1-this.mv),0,0);for(const j of [2,3,4])qmul(B,j*4,Q,0,B,j*4);qeuler(Q,0,-this.posture*.8+k*br,0,0);qmul(B,20,Q,0,B,20);qeuler(Q,0,0,0,up);qmul(B,28,Q,0,B,28);qeuler(Q,0,0,0,-up);qmul(B,44,Q,0,B,44)}
+    if(stand){this.bt=(this.bt||0)+dt*(.27+.55*this.effort);const e=this.effort,br=Math.sin(this.bt*TAU),k=(.008+.045*e)*(1-.5*this.mv),up=k*br+this.shrug;sx+=this.posture/3-k*br*.5+.05*e*(1-this.mv);nx+=-this.posture*.8+k*br;const u=up*.5;Q[0]=Q[1]=0;Q[2]=u;Q[3]=1-u*u*.5;qmul(B,28,Q,0,B,28);Q[2]=-u;qmul(B,44,Q,0,B,44)}
+    if(sx||sy||sz){qeuler(Q,0,sx,sy,sz);qmul(B,8,Q,0,B,8);qmul(B,12,Q,0,B,12);qmul(B,16,Q,0,B,16)}
     // arms trail behind the trunk, and fly out when the balance goes
     const lk=1-Math.max(this.aw,this.gw);if(free&&lk>.05&&(Math.abs(sag)+Math.abs(sas)+fl>.004)){const f=fl*lk;const w=f>.01?Math.sin(this.time*13)*.22*f:0;qeuler(Q,0,sag*lk-f*.35+w,0,sas*lk+f*.95);qmul(B,32,Q,0,B,32);qeuler(Q,0,sag*lk-f*.35-w,0,sas*lk-f*.95);qmul(B,48,Q,0,B,48)}
     // talking: small nods, and a hand that talks along when nothing else keeps it busy
     if(L.talk||this.tk>.01){this.tk+=((L.talk?1:0)-this.tk)*kd(5);const w=this.tk,t=this.time,n=Math.sin(t*5.3)*Math.sin(t*1.9+1);if(free&&!this.up&&lk>.5&&key==='stand'){sample(F2,this.rig.clip('talk1'),t,true);mix(B,B,F2,ease(w)*.8*(1-this.rw),M_RARM)}qeuler(Q,0,(.03+.05*n)*w,.05*w*Math.sin(t*2.3),.02*w*n);qmul(B,24,B,24,Q,0)}
     // look-at: the head leads into a turn
     let ly=0,lp=0;const k=L.look;if(k&&!this.down&&!(this.act&&!this.act.loop)){ly=clamp(ang(k.yaw||0),-1.25,1.25);lp=clamp(k.pitch||0,-.7,.7);if(Math.abs(ang(k.yaw||0))>2.2)ly=lp=0}if(on)ly=clamp(ly+clamp(this.yr*.11,-.5,.5),-1.25,1.25);this.ly+=(ly-this.ly)*kd(7);this.lp+=(lp-this.lp)*kd(7);
-    const lw=1-this.aw;if(Math.abs(this.ly)+Math.abs(this.lp)>.004&&lw>0){const y=this.ly*lw,p=-this.lp*lw;qeuler(Q,0,p*.35,y*.38,0);qmul(B,20,Q,0,B,20);qeuler(Q,0,p*.65,y*.5,0);qmul(B,24,Q,0,B,24);qeuler(Q,0,0,y*.12,0);qmul(B,16,Q,0,B,16)}}
+    const lw=1-this.aw,lk2=Math.abs(this.ly)+Math.abs(this.lp)>.004&&lw>0;if(lk2){nx-=this.lp*lw*.35;ny=this.ly*lw*.38}if(nx||ny||nz){qeuler(Q,0,nx,ny,nz);qmul(B,20,Q,0,B,20)}
+    if(lk2){const y=this.ly*lw,p=-this.lp*lw;qeuler(Q,0,p*.65,y*.5,0);qmul(B,24,Q,0,B,24);qeuler(Q,0,0,y*.12,0);qmul(B,16,Q,0,B,16)}}
   /** weapon handling on top of the solved torso, then the legs */
   place(dt,B,key,kd){const S=this.S,D=S.D,P=S.P,L=this.loco;if(!B)return;const g=this.gk,long=!!(g&&g.long);this.long=long;
     const busy=!!(this.act&&!(this.act.loop&&this.act.name==='idle'))||key==='swim'||key==='bike'||(key==='drive'&&!L.aiming)||(this.prop&&!L.aiming);const upb=this.up&&!this.up.end;
